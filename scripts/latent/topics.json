@@ -1,0 +1,76 @@
+{
+	"_comment": "Topic labels for the latent space. Each topic is the centroid of its seed documents' embeddings; every section (including new posts) is coloured by its nearest centroid. Add or move seeds here, then re-run `npm run embed`.",
+	"topics": [
+		{
+			"id": "agents",
+			"label": "agents & LLMs",
+			"seeds": [
+				"blog/agents-are-just-a-while-loop",
+				"blog/choosing-an-agent-framework",
+				"blog/prompting-an-agent",
+				"blog/tools-as-ux-for-the-model",
+				"talks/building-effective-agents"
+			]
+		},
+		{
+			"id": "rl",
+			"label": "reinforcement learning",
+			"seeds": [
+				"blog/mdp-bo",
+				"blog/ppo",
+				"projects/deep-knots-rl",
+				"talks/theoretical-math-and-deep-rl"
+			]
+		},
+		{
+			"id": "optimization",
+			"label": "optimization",
+			"seeds": [
+				"blog/gradient-descent",
+				"blog/unconstrained-opt",
+				"blog/convex-linear-opt-cvxpy"
+			]
+		},
+		{
+			"id": "trees",
+			"label": "trees & boosting",
+			"seeds": [
+				"blog/decision-trees",
+				"blog/random-forests",
+				"blog/gradient-boosting",
+				"blog/xgboost"
+			]
+		},
+		{
+			"id": "statistics",
+			"label": "statistics",
+			"seeds": [
+				"blog/linear-regression",
+				"blog/mle",
+				"blog/aic-bic",
+				"blog/feature-selection-l1-aic",
+				"blog/kernel-density-estimation",
+				"blog/one-factor-anova-r"
+			]
+		},
+		{
+			"id": "topology",
+			"label": "knots & topology",
+			"seeds": [
+				"blog/intro-to-knots",
+				"blog/braids",
+				"blog/slice-surface-genus"
+			]
+		},
+		{
+			"id": "applied",
+			"label": "applied ML",
+			"seeds": [
+				"projects/pitch-predictor",
+				"projects/trash-detector",
+				"projects/causal-inference",
+				"projects/nhl-predictor"
+			]
+		}
+	]
+}
