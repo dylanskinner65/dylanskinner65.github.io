@@ -28,6 +28,9 @@ const DynamicTalk = lazy(() =>
 const NhlPredictor = lazy(() =>
 	import("./pages/NhlPredictor").then((m) => ({ default: m.NhlPredictor })),
 );
+const LatentLab = lazy(() =>
+	import("./pages/LatentLab").then((m) => ({ default: m.LatentLab })),
+);
 const Search = lazy(() =>
 	import("./pages/Search").then((m) => ({ default: m.Search })),
 );
@@ -48,6 +51,7 @@ function App() {
 							<Route path="talks/:slug" element={<DynamicTalk />} />
 							<Route path="live-nhl" element={<NhlPredictor />} />
 							<Route path="search" element={<Search />} />
+							<Route path="lab/latent" element={<LatentLab />} />
 						</Route>
 					</Routes>
 				</BrowserRouter>

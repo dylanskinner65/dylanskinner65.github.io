@@ -406,6 +406,7 @@ def main():
 
     # keep the map oriented like the previous build, so new posts don't spin it
     prev_path = OUT / "layout.json"
+    keep_layout: dict | None = None
     if prev_path.exists():
         prev = json.loads(prev_path.read_text())
         prev_pos = {c["id"]: c["p"] for c in prev["chunks"]}
@@ -416,6 +417,13 @@ def main():
             R = procrustes_rotation(A - A.mean(0), B - B.mean(0))
             frames = [F @ R for F in frames]
             print(f"aligned to previous layout on {len(shared)} shared sections")
+            # Same sections and the same t-SNE result up to rounding: keep the
+            # committed layout and trajectory byte-for-byte, so a rebuild with
+            # no real change leaves no diff.
+            same_ids = [c["id"] for c in chunks] == [c["id"] for c in prev["chunks"]]
+            if same_ids and np.abs(frames[-1] - B).max() < 1e-3:
+                keep_layout = prev_pos
+                print("layout unchanged; keeping layout positions and trajectory.bin")
 
     # neighbour edges, measured in the original embedding space
     sims = SL @ SL.T
@@ -463,7 +471,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     final = frames[-1]
     for i, c in enumerate(chunks):
-        c["p"] = [round(float(x), 4) for x in final[i]]
+        c["p"] = keep_layout[c["id"]] if keep_layout else [round(float(x), 4) for x in final[i]]
         c["topic"] = int(chunk_topic[i])
 
     model, q, scale, vocab, unk = tables[args.search_model]
@@ -479,12 +487,13 @@ def main():
     (OUT / "layout.json").write_text(json.dumps(layout, ensure_ascii=False, separators=(",", ":")))
 
     # trajectory: header (frames, points) + per-frame float32 iteration, then int16 xyz
-    with open(OUT / "trajectory.bin", "wb") as f:
-        f.write(struct.pack("<II", len(frames), len(chunks)))
-        its = sorted(frame_iters)
-        f.write(np.array(its, dtype=np.float32).tobytes())
-        for F in frames:
-            f.write(np.round(F.clip(-1, 1) * 32767).astype(np.int16).tobytes())
+    if not keep_layout:
+        with open(OUT / "trajectory.bin", "wb") as f:
+            f.write(struct.pack("<II", len(frames), len(chunks)))
+            its = sorted(frame_iters)
+            f.write(np.array(its, dtype=np.float32).tobytes())
+            for F in frames:
+                f.write(np.round(F.clip(-1, 1) * 32767).astype(np.int16).tobytes())
 
     # search: corpus vectors (int8, unit length * 127)
     (OUT / "search-vectors.bin").write_bytes(np.round(corpus_static * 127).astype(np.int8).tobytes())
@@ -506,13 +515,26 @@ def main():
     (OUT / "manifest.json").write_text(json.dumps(manifest, indent=2))
 
     # browser parity fixture: the JS tokenizer must reproduce these vectors
-    probe = queries[:6] + ["Nesterov's momentum, naïvely", "PPO's KL-penalty (β=0.01) vs. clipping", "UNK-ish: ∮ ⊗ 🤖 words"]
+    probe = queries + [
+        "Nesterov's momentum, naïvely",
+        "PPO's KL-penalty (β=0.01) vs. clipping",
+        "UNK-ish: ∮ ⊗ 🤖 words",
+        "Ünïcödé ÀÉÎÕÜ straße façade",
+        "CJK 中文字符 mixed with 日本語 text",
+        "tabs\tand\nnewlines\r\nand\u00a0nbsp\u200bzero-width",
+        "e^{i\\pi} + 1 = 0; f(x)=∑_{k}x_k — “quotes” ‘and’ «guillemets»",
+        "a" * 120 + " supercalifragilisticexpialidocious",
+        "",
+    ]
+    encode_ids = lambda t: [x for x in model.tokenizer.encode(t, add_special_tokens=False).ids if x != unk]
     fixture = {
         "model": args.search_model,
+        # token ids only, for every section snippet: broad coverage of real text
+        "sections": [{"text": c["snippet"], "ids": encode_ids(c["snippet"])} for c in chunks],
         "cases": [
             {
                 "text": t,
-                "ids": [x for x in model.tokenizer.encode(t, add_special_tokens=False).ids if x != unk],
+                "ids": encode_ids(t),
                 "vector": [round(float(x), 6) for x in v],
             }
             for t, v in zip(probe, static_encode(model, q, scale, unk, probe))

@@ -7,6 +7,7 @@
 		"dev": "vite",
 		"build": "tsc -b && vite build",
 		"embed": "uv run scripts/latent/build_latent.py",
+		"embed:check": "node scripts/latent/check_parity.mjs",
 		"lint": "biome check .",
 		"lint:fix": "biome check --write --unsafe .",
 		"format": "biome format --write src/",
@@ -39,6 +40,7 @@
 		"remark-gfm": "^4.0.1",
 		"remark-math": "^6.0.0",
 		"tailwindcss": "^4.2.1",
+		"three": "^0.187.0",
 		"unist-util-visit": "^5.1.0",
 		"yaml": "^2.9.0"
 	},
@@ -48,6 +50,7 @@
 		"@types/react": "^19.2.17",
 		"@types/react-dom": "^19.2.3",
 		"@types/react-syntax-highlighter": "^15.5.13",
+		"@types/three": "^0.187.0",
 		"@vitejs/plugin-react": "^5.1.1",
 		"husky": "9.1.7",
 		"lint-staged": "17.2.0",
