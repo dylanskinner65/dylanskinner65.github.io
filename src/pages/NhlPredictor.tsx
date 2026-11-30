@@ -62,9 +62,9 @@ export function NhlPredictor() {
 							NHL Live Predictor
 						</motion.h1>
 						<p className="text-base sm:text-lg md:text-xl text-foreground/50 italic font-light max-w-3xl leading-relaxed">
-							A real-time NHL win-probability engine: an XGBoost model trained on
-							play-by-play game states, running in a container on my home server
-							and updating during every game.
+							A real-time NHL win-probability engine: an XGBoost model trained
+							on play-by-play game states, running in a container on my home
+							server and updating during every game.
 						</p>
 					</div>
 
