@@ -62,9 +62,9 @@ export function NhlPredictor() {
 							NHL Live Predictor
 						</motion.h1>
 						<p className="text-base sm:text-lg md:text-xl text-foreground/50 italic font-light max-w-3xl leading-relaxed">
-							A containerized, real-time NHL live win probability engine powered
-							by rolling Bayesian Networks and XGBoost, running on a Raspberry
-							Pi Homelab.
+							A real-time NHL win-probability engine: an XGBoost model trained on
+							play-by-play game states, running in a container on my home server
+							and updating during every game.
 						</p>
 					</div>
 
@@ -74,7 +74,7 @@ export function NhlPredictor() {
 						className="shrink-0 flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-accent hover:opacity-85 transition-opacity pb-2 border-b-2 border-accent/20 hover:border-accent"
 					>
 						<BookOpen className="w-3.5 h-3.5" />
-						Read Architecture Write-up
+						Read the Original Project
 					</Link>
 				</div>
 			</header>
@@ -106,19 +106,19 @@ export function NhlPredictor() {
 							MATHEMATICS & ENGINEERING
 						</span>
 						<h3 className="text-lg sm:text-xl font-serif italic text-foreground leading-snug">
-							How does the predictor compute live probabilities?
+							Where this started
 						</h3>
 						<p className="text-xs text-foreground/60 leading-relaxed max-w-md">
-							Explore the conditional dependencies, GroupKFold validation,
-							carryover ratings, and the three primary modeling approaches
-							(Bayesian Network, XGBoost, and MCMC game simulation).
+							This began as a class project in which three friends and I
+							compared a Bayesian network, XGBoost and an MCMC game simulator.
+							The live version is a rebuild on a single XGBoost model.
 						</p>
 					</div>
 					<Link
 						to="/projects/nhl-predictor"
 						className="shrink-0 inline-flex items-center gap-2 px-6 py-4 bg-foreground text-background font-black uppercase tracking-widest text-[9px] hover:scale-[1.02] transition-all hover:bg-accent hover:text-white"
 					>
-						Read Technical Write-Up
+						Read the Original Project
 						<ArrowRight className="w-3.5 h-3.5" />
 					</Link>
 				</div>
