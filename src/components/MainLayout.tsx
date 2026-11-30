@@ -16,11 +16,11 @@ function RouteFallback() {
 
 export function MainLayout() {
 	const activeClass =
-		"text-accent underline underline-offset-8 decoration-2 opacity-100";
-	const inactiveClass = "hover:text-accent transition-colors opacity-60";
+		"text-primary underline underline-offset-8 decoration-2 opacity-100";
+	const inactiveClass = "hover:text-primary transition-colors opacity-60";
 
 	return (
-		<div className="min-h-screen bg-background text-foreground antialiased font-sans flex flex-col selection:bg-accent selection:text-white ambient-mesh-bg">
+		<div className="min-h-screen bg-background text-foreground antialiased font-sans flex flex-col selection:bg-primary selection:text-white ambient-mesh-bg">
 			<CommandPalette />
 
 			<header className="w-full max-w-7xl mx-auto px-4 sm:px-16 md:px-24 pt-8 sm:pt-16 md:pt-24 mb-8 sm:mb-12 text-foreground">
@@ -28,7 +28,7 @@ export function MainLayout() {
 					<div className="text-center md:text-left">
 						<RouterLink
 							to="/"
-							className="text-xl sm:text-2xl md:text-3xl lg:text-4xl font-serif italic tracking-tight hover:text-accent transition-colors group"
+							className="text-xl sm:text-2xl md:text-3xl lg:text-4xl font-serif italic tracking-tight hover:text-primary transition-colors group"
 						>
 							Dylan Skinner /{" "}
 							<span className="opacity-40 not-italic font-sans text-lg sm:text-xl md:text-2xl group-hover:opacity-100 transition-opacity">
@@ -47,7 +47,7 @@ export function MainLayout() {
 								});
 								document.dispatchEvent(down);
 							}}
-							className="flex items-center gap-2 opacity-40 hover:opacity-100 hover:text-accent transition-all cursor-pointer group"
+							className="flex items-center gap-2 opacity-40 hover:opacity-100 hover:text-primary transition-all cursor-pointer group"
 						>
 							<Search className="w-3.5 h-3.5 group-hover:scale-110 transition-transform" />
 							<span className="hidden sm:inline">SEARCH... (⌘K)</span>
@@ -130,7 +130,7 @@ export function MainLayout() {
 						<a
 							href="https://github.com/dylanskinner65"
 							target="_blank"
-							className="hover:text-accent transition-colors"
+							className="hover:text-primary transition-colors"
 							rel="noreferrer"
 						>
 							Github
@@ -138,14 +138,14 @@ export function MainLayout() {
 						<a
 							href="https://linkedin.com/in/dylanskinner65"
 							target="_blank"
-							className="hover:text-accent transition-colors"
+							className="hover:text-primary transition-colors"
 							rel="noreferrer"
 						>
 							LinkedIn
 						</a>
 						<a
 							href="mailto:DylanSkinner65@gmail.com"
-							className="hover:text-accent transition-colors"
+							className="hover:text-primary transition-colors"
 						>
 							Contact
 						</a>

@@ -71,23 +71,23 @@ export function Projects() {
 						id={project.slug}
 						// Include the current page in the query so we can construct a return link
 						to={`/projects/${project.slug}?fromPage=${currentPage}`}
-						className="bg-background p-8 sm:p-12 md:p-16 group hover:bg-accent-soft transition-all duration-500 block border-b md:border-b-0 border-foreground/5"
+						className="bg-background p-8 sm:p-12 md:p-16 group hover:bg-accent transition-all duration-500 block border-b md:border-b-0 border-foreground/5"
 					>
 						<div className="space-y-6">
 							<div className="flex justify-between items-start">
 								<div className="space-y-1">
-									<span className="text-[9px] font-bold text-accent uppercase tracking-widest italic block">
+									<span className="text-[9px] font-bold text-primary uppercase tracking-widest italic block">
 										{project.category.toUpperCase()}
 									</span>
 									<span className="text-[8px] font-black opacity-20 uppercase tracking-[0.3em]">
 										PROJ_00{sortedProjects.length - indexOfFirstItem - i}
 									</span>
 								</div>
-								<div className="w-8 h-8 border border-foreground/10 rounded-full flex items-center justify-center group-hover:bg-accent group-hover:border-accent group-hover:text-white transition-all text-foreground">
+								<div className="w-8 h-8 border border-foreground/10 rounded-full flex items-center justify-center group-hover:bg-primary group-hover:border-primary group-hover:text-white transition-all text-foreground">
 									→
 								</div>
 							</div>
-							<h2 className="text-2xl sm:text-3xl md:text-4xl italic md:group-hover:text-accent md:group-hover:translate-x-2 transition-all duration-500 text-foreground leading-tight">
+							<h2 className="text-2xl sm:text-3xl md:text-4xl italic md:group-hover:text-primary md:group-hover:translate-x-2 transition-all duration-500 text-foreground leading-tight">
 								<MarkdownText content={project.title} />
 							</h2>
 							<p className="text-base sm:text-lg font-light italic text-foreground opacity-60 line-clamp-3">
@@ -109,7 +109,7 @@ export function Projects() {
 						<span className="text-[9px] font-black uppercase tracking-widest opacity-40 block mb-1">
 							Back
 						</span>
-						<span className="text-lg sm:text-xl font-serif italic text-foreground group-hover:text-accent transition-colors">
+						<span className="text-lg sm:text-xl font-serif italic text-foreground group-hover:text-primary transition-colors">
 							Previous Page
 						</span>
 					</button>
@@ -125,7 +125,7 @@ export function Projects() {
 						disabled={currentPage === totalPages}
 						className="sm:col-span-4 p-8 sm:p-12 text-right transition-all group disabled:opacity-5 hover:bg-foreground hover:text-background"
 					>
-						<span className="text-[9px] font-black uppercase tracking-widest opacity-40 group-hover:text-accent block mb-1">
+						<span className="text-[9px] font-black uppercase tracking-widest opacity-40 group-hover:text-primary block mb-1">
 							Continue
 						</span>
 						<span className="text-lg sm:text-xl font-serif italic group-hover:text-current">

@@ -53,11 +53,11 @@ export function Blog() {
 					<RouterLink
 						key={post.slug}
 						to={`/blog/${post.slug}`}
-						className="bg-background p-8 sm:p-16 md:p-24 group hover:bg-accent-soft transition-all duration-500 block border-b border-foreground/5 last:border-0"
+						className="bg-background p-8 sm:p-16 md:p-24 group hover:bg-accent transition-all duration-500 block border-b border-foreground/5 last:border-0"
 					>
 						<div className="max-w-7xl mx-auto flex flex-col md:grid md:grid-cols-12 gap-6 md:gap-12 items-start md:items-center">
 							<div className="md:col-span-3">
-								<span className="text-[9px] sm:text-[10px] font-bold text-accent uppercase tracking-widest italic block mb-1 sm:mb-2">
+								<span className="text-[9px] sm:text-[10px] font-bold text-primary uppercase tracking-widest italic block mb-1 sm:mb-2">
 									{post.date.toUpperCase()}
 								</span>
 								<span className="text-[8px] sm:text-[9px] font-black opacity-20 uppercase tracking-[0.3em]">
@@ -65,7 +65,7 @@ export function Blog() {
 								</span>
 							</div>
 							<div className="md:col-span-7">
-								<h2 className="text-2xl sm:text-4xl md:text-5xl italic md:group-hover:text-accent md:group-hover:translate-x-4 transition-all duration-500 text-foreground leading-tight">
+								<h2 className="text-2xl sm:text-4xl md:text-5xl italic md:group-hover:text-primary md:group-hover:translate-x-4 transition-all duration-500 text-foreground leading-tight">
 									<MarkdownText content={post.title} />
 								</h2>
 								<p className="text-base sm:text-lg md:text-xl font-light italic mt-4 sm:mt-6 line-clamp-2 text-foreground">
@@ -73,7 +73,7 @@ export function Blog() {
 								</p>
 							</div>
 							<div className="md:col-span-2 hidden md:flex justify-end">
-								<div className="w-10 h-10 sm:w-12 sm:h-12 border border-foreground/10 rounded-full flex items-center justify-center group-hover:bg-accent group-hover:border-accent group-hover:text-white transition-all text-foreground">
+								<div className="w-10 h-10 sm:w-12 sm:h-12 border border-foreground/10 rounded-full flex items-center justify-center group-hover:bg-primary group-hover:border-primary group-hover:text-white transition-all text-foreground">
 									→
 								</div>
 							</div>
@@ -92,7 +92,7 @@ export function Blog() {
 							<span className="text-[9px] font-black uppercase tracking-widest opacity-40 block mb-1 sm:mb-2">
 								Back
 							</span>
-							<span className="text-lg sm:text-xl md:text-2xl font-serif italic text-foreground group-hover:text-accent transition-colors">
+							<span className="text-lg sm:text-xl md:text-2xl font-serif italic text-foreground group-hover:text-primary transition-colors">
 								Previous Page
 							</span>
 						</button>
@@ -108,7 +108,7 @@ export function Blog() {
 							disabled={currentPage === totalPages}
 							className="sm:col-span-4 p-8 sm:p-16 md:p-24 text-right transition-all group disabled:opacity-5 hover:bg-foreground hover:text-background"
 						>
-							<span className="text-[9px] font-black uppercase tracking-widest opacity-40 group-hover:text-accent block mb-1 sm:mb-2">
+							<span className="text-[9px] font-black uppercase tracking-widest opacity-40 group-hover:text-primary block mb-1 sm:mb-2">
 								Continue
 							</span>
 							<span className="text-lg sm:text-xl md:text-2xl font-serif italic group-hover:text-current">

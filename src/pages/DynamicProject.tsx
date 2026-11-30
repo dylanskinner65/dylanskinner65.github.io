@@ -5,16 +5,16 @@ import { getProjectBySlug, useContentBody } from "../hooks/useContent";
 
 function NhlPredictorCta() {
 	return (
-		<div className="mb-16 not-prose p-8 sm:p-12 border-2 border-accent/20 bg-accent-soft backdrop-blur-md rounded-none relative overflow-hidden flex flex-col md:flex-row justify-between items-start md:items-center gap-8 shadow-2xl group">
+		<div className="mb-16 not-prose p-8 sm:p-12 border-2 border-primary/20 bg-accent backdrop-blur-md rounded-none relative overflow-hidden flex flex-col md:flex-row justify-between items-start md:items-center gap-8 shadow-2xl group">
 			{/* Ambient accent background glow */}
-			<div className="absolute -right-24 -top-24 w-48 h-48 rounded-full bg-accent/10 blur-3xl pointer-events-none group-hover:scale-150 transition-transform duration-700"></div>
+			<div className="absolute -right-24 -top-24 w-48 h-48 rounded-full bg-primary/10 blur-3xl pointer-events-none group-hover:scale-150 transition-transform duration-700"></div>
 
 			<div className="space-y-4 relative z-10">
 				<div className="flex items-center gap-3">
-					<span className="text-[9px] font-black text-accent uppercase tracking-widest bg-accent/10 border border-accent/25 px-3 py-1 rounded-none flex items-center gap-1.5">
+					<span className="text-[9px] font-black text-primary uppercase tracking-widest bg-primary/10 border border-primary/25 px-3 py-1 rounded-none flex items-center gap-1.5">
 						<span className="relative flex h-1.5 w-1.5 shrink-0">
-							<span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent opacity-75"></span>
-							<span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-accent"></span>
+							<span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+							<span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-primary"></span>
 						</span>
 						Interactive Live Dashboard
 					</span>
@@ -36,7 +36,7 @@ function NhlPredictorCta() {
 
 			<Link
 				to="/live-nhl"
-				className="relative z-10 shrink-0 inline-flex items-center gap-3 px-8 py-5 bg-foreground text-background hover:bg-accent hover:text-white font-black uppercase tracking-widest text-[10px] sm:text-xs transition-all duration-300 hover:scale-[1.03] hover:shadow-xl shadow-lg border border-foreground/10"
+				className="relative z-10 shrink-0 inline-flex items-center gap-3 px-8 py-5 bg-foreground text-background hover:bg-primary hover:text-white font-black uppercase tracking-widest text-[10px] sm:text-xs transition-all duration-300 hover:scale-[1.03] hover:shadow-xl shadow-lg border border-foreground/10"
 			>
 				<Activity className="w-4 h-4" />
 				Launch Live App

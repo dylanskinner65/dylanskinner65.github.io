@@ -118,7 +118,7 @@ export function LatentLab() {
 	return (
 		<div className="space-y-6">
 			<header className="space-y-2">
-				<p className="font-mono text-[10px] uppercase tracking-[0.3em] text-accent">
+				<p className="font-mono text-[10px] uppercase tracking-[0.3em] text-primary">
 					lab · work in progress
 				</p>
 				<h1 className="font-serif text-4xl italic tracking-tight text-foreground sm:text-5xl">
@@ -190,7 +190,7 @@ export function LatentLab() {
 								if (top) navigate(layout.docs[top.doc].href);
 							}}
 						>
-							<span className="font-mono text-xs text-accent">/</span>
+							<span className="font-mono text-xs text-primary">/</span>
 							<input
 								ref={inputRef}
 								type="search"
@@ -273,7 +273,7 @@ function FallbackList({ layout }: { layout: LatentLayout }) {
 								<li key={d.id}>
 									<RouterLink
 										to={d.href}
-										className="text-foreground hover:text-accent"
+										className="text-foreground hover:text-primary"
 									>
 										{d.title}
 									</RouterLink>

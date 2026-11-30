@@ -2,6 +2,7 @@ import { MotionConfig } from "framer-motion";
 import { lazy } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { MainLayout } from "./components/MainLayout";
+import { TooltipProvider } from "./components/ui/tooltip";
 import { ThemeProvider } from "./hooks/ThemeContext";
 
 const Home = lazy(() =>
@@ -39,22 +40,24 @@ function App() {
 	return (
 		<MotionConfig reducedMotion="user">
 			<ThemeProvider>
-				<BrowserRouter>
-					<Routes>
-						<Route path="/" element={<MainLayout />}>
-							<Route index element={<Home />} />
-							<Route path="blog" element={<Blog />} />
-							<Route path="blog/:slug" element={<DynamicPost />} />
-							<Route path="projects" element={<Projects />} />
-							<Route path="projects/:slug" element={<DynamicProject />} />
-							<Route path="talks" element={<Talks />} />
-							<Route path="talks/:slug" element={<DynamicTalk />} />
-							<Route path="live-nhl" element={<NhlPredictor />} />
-							<Route path="search" element={<Search />} />
-							<Route path="lab/latent" element={<LatentLab />} />
-						</Route>
-					</Routes>
-				</BrowserRouter>
+				<TooltipProvider delayDuration={200}>
+					<BrowserRouter>
+						<Routes>
+							<Route path="/" element={<MainLayout />}>
+								<Route index element={<Home />} />
+								<Route path="blog" element={<Blog />} />
+								<Route path="blog/:slug" element={<DynamicPost />} />
+								<Route path="projects" element={<Projects />} />
+								<Route path="projects/:slug" element={<DynamicProject />} />
+								<Route path="talks" element={<Talks />} />
+								<Route path="talks/:slug" element={<DynamicTalk />} />
+								<Route path="live-nhl" element={<NhlPredictor />} />
+								<Route path="search" element={<Search />} />
+								<Route path="lab/latent" element={<LatentLab />} />
+							</Route>
+						</Routes>
+					</BrowserRouter>
+				</TooltipProvider>
 			</ThemeProvider>
 		</MotionConfig>
 	);

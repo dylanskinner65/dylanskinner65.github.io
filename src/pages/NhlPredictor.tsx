@@ -33,10 +33,10 @@ export function NhlPredictor() {
 	});
 
 	return (
-		<div className="space-y-12 pb-24 selection:bg-accent selection:text-white">
+		<div className="space-y-12 pb-24 selection:bg-primary selection:text-white">
 			{/* Page Header */}
 			<header className="space-y-6 border-b border-foreground/5 pb-8">
-				<div className="flex flex-wrap items-center gap-4 sm:gap-6 text-[10px] font-black text-accent uppercase tracking-[0.4em] italic">
+				<div className="flex flex-wrap items-center gap-4 sm:gap-6 text-[10px] font-black text-primary uppercase tracking-[0.4em] italic">
 					<span>APPLICATION</span>
 					<span className="opacity-20">/</span>
 					<span>LIVE TRACKING</span>
@@ -71,7 +71,7 @@ export function NhlPredictor() {
 					{/* Quick CTA to write-up in header */}
 					<Link
 						to="/projects/nhl-predictor"
-						className="shrink-0 flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-accent hover:opacity-85 transition-opacity pb-2 border-b-2 border-accent/20 hover:border-accent"
+						className="shrink-0 flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-primary hover:opacity-85 transition-opacity pb-2 border-b-2 border-primary/20 hover:border-primary"
 					>
 						<BookOpen className="w-3.5 h-3.5" />
 						Read the Original Project
@@ -102,7 +102,7 @@ export function NhlPredictor() {
 				{/* Beautiful Math/Write-up CTA Box */}
 				<div className="flex-1 max-w-2xl bg-foreground/[0.02] dark:bg-foreground/[0.01] border border-foreground/5 hover:border-foreground/10 p-8 sm:p-10 rounded-none transition-all flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6">
 					<div className="space-y-2">
-						<span className="text-[8px] font-black text-accent uppercase tracking-widest">
+						<span className="text-[8px] font-black text-primary uppercase tracking-widest">
 							MATHEMATICS & ENGINEERING
 						</span>
 						<h3 className="text-lg sm:text-xl font-serif italic text-foreground leading-snug">
@@ -116,7 +116,7 @@ export function NhlPredictor() {
 					</div>
 					<Link
 						to="/projects/nhl-predictor"
-						className="shrink-0 inline-flex items-center gap-2 px-6 py-4 bg-foreground text-background font-black uppercase tracking-widest text-[9px] hover:scale-[1.02] transition-all hover:bg-accent hover:text-white"
+						className="shrink-0 inline-flex items-center gap-2 px-6 py-4 bg-foreground text-background font-black uppercase tracking-widest text-[9px] hover:scale-[1.02] transition-all hover:bg-primary hover:text-white"
 					>
 						Read the Original Project
 						<ArrowRight className="w-3.5 h-3.5" />

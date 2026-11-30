@@ -68,7 +68,7 @@ export function CodeTabs({
 
 	return (
 		<div className="p-1 bg-foreground/10 my-12 not-prose shadow-xl border border-foreground/5 overflow-hidden rounded-lg">
-			<div className="flex justify-between items-center bg-surface border-b border-foreground/5 transition-colors duration-300">
+			<div className="flex justify-between items-center bg-card border-b border-foreground/5 transition-colors duration-300">
 				<div className="flex overflow-x-auto scrollbar-none">
 					{blocks.map((block) => (
 						<button
@@ -77,7 +77,7 @@ export function CodeTabs({
 							onClick={() => handleTabClick(block.lang)}
 							className={`px-6 sm:px-8 py-4 text-[10px] font-black uppercase tracking-widest transition-all duration-300 shrink-0 ${
 								activeLang === block.lang
-									? "bg-accent text-white"
+									? "bg-primary text-white"
 									: "text-foreground opacity-40 hover:opacity-100 hover:bg-foreground/5"
 							}`}
 						>
@@ -88,7 +88,7 @@ export function CodeTabs({
 				<button
 					type="button"
 					onClick={handleCopy}
-					className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-foreground opacity-40 hover:opacity-100 hover:text-accent transition-all duration-300 cursor-pointer active:scale-95 shrink-0"
+					className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-foreground opacity-40 hover:opacity-100 hover:text-primary transition-all duration-300 cursor-pointer active:scale-95 shrink-0"
 				>
 					{copied ? (
 						<span className="text-emerald-500 font-black">COPIED!</span>

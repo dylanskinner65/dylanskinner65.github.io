@@ -56,7 +56,7 @@ function CopyCodeBlock({
 				<button
 					type="button"
 					onClick={handleCopy}
-					className="flex items-center gap-2 hover:text-accent transition-colors duration-200 cursor-pointer active:scale-95 shrink-0"
+					className="flex items-center gap-2 hover:text-primary transition-colors duration-200 cursor-pointer active:scale-95 shrink-0"
 				>
 					{copied ? (
 						<span className="text-emerald-500 font-black">COPIED!</span>
@@ -286,7 +286,7 @@ const markdownComponents: Components & {
 		<ul className="list-disc list-outside space-y-2 my-8 ml-8">{children}</ul>
 	),
 	li: ({ children }) => (
-		<li className="text-foreground/80 leading-relaxed pl-2 marker:text-accent marker:font-bold">
+		<li className="text-foreground/80 leading-relaxed pl-2 marker:text-primary marker:font-bold">
 			{children}
 		</li>
 	),
@@ -309,7 +309,7 @@ const markdownComponents: Components & {
 		</div>
 	),
 	th: ({ children }) => (
-		<th className="p-3 md:p-6 border border-foreground/10 bg-emerald-900 !text-white dark:bg-emerald-500 dark:!text-emerald-950 uppercase text-[9px] md:text-[10px] font-black tracking-widest text-left">
+		<th className="p-3 md:p-6 border border-foreground/10 bg-primary !text-primary-foreground uppercase text-[9px] md:text-[10px] font-black tracking-widest text-left">
 			{children}
 		</th>
 	),
@@ -321,7 +321,7 @@ const markdownComponents: Components & {
 	pre: MarkdownPre,
 	code: ({ className, children, ...props }: any) => (
 		<code
-			className={`${className} px-1.5 py-0.5 rounded bg-foreground/10 text-accent font-semibold text-xs md:text-sm`}
+			className={`${className} px-1.5 py-0.5 rounded bg-foreground/10 text-primary font-semibold text-xs md:text-sm`}
 			{...props}
 		>
 			{children}
@@ -335,7 +335,7 @@ const markdownComponents: Components & {
 					href={href}
 					target="_blank"
 					rel="noopener noreferrer"
-					className="text-accent font-bold border-b-2 border-accent/20 hover:border-accent transition-colors"
+					className="text-primary font-bold border-b-2 border-primary/20 hover:border-primary transition-colors"
 					{...props}
 				>
 					{children}
@@ -357,7 +357,7 @@ const markdownComponents: Components & {
 							});
 						}
 					}}
-					className="text-accent font-bold border-b-2 border-accent/20 hover:border-accent transition-colors"
+					className="text-primary font-bold border-b-2 border-primary/20 hover:border-primary transition-colors"
 					{...props}
 				>
 					{children}
@@ -376,7 +376,7 @@ const markdownComponents: Components & {
 					href={href}
 					target="_blank"
 					rel="noopener noreferrer"
-					className="text-accent font-bold border-b-2 border-accent/20 hover:border-accent transition-colors"
+					className="text-primary font-bold border-b-2 border-primary/20 hover:border-primary transition-colors"
 					{...props}
 				>
 					{children}
@@ -386,7 +386,7 @@ const markdownComponents: Components & {
 		return (
 			<Link
 				to={href || "#"}
-				className="text-accent font-bold border-b-2 border-accent/20 hover:border-accent transition-colors"
+				className="text-primary font-bold border-b-2 border-primary/20 hover:border-primary transition-colors"
 				{...props}
 			>
 				{children}
@@ -474,7 +474,7 @@ export function MarkdownPage({
 						<button
 							type="button"
 							onClick={onRetryContent}
-							className="text-[10px] font-black uppercase tracking-widest border-b-2 border-accent hover:text-accent transition-colors pb-1 text-foreground"
+							className="text-[10px] font-black uppercase tracking-widest border-b-2 border-primary hover:text-primary transition-colors pb-1 text-foreground"
 						>
 							Try Again
 						</button>

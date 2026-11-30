@@ -14,13 +14,13 @@
     "perplexity": 15,
     "iters": 1000,
     "seed": 7,
-    "finalKL": 0.21357522989701205
+    "finalKL": 0.206301773057868
   },
   "sources": {
-    "src/content/blog/agents-are-just-a-while-loop.md": "a4fb37b95d9230e63b3045e52c1cb3d2ea2dcab77804fd0c4cf7dea975e334bb",
+    "src/content/blog/agents-are-just-a-while-loop.md": "455181a076b9e9292be293c52d39b29d812e785500659f120280e3d29b6ff754",
     "src/content/blog/aic-bic.md": "a1f9dfbd0fc43c1de68241812a9c875823e260b352adafff7d67b06467172886",
     "src/content/blog/braids.md": "c2b2f63fd8a5631f8610661df6c1ec193781062ea9cb034ae195b9320815c7c3",
-    "src/content/blog/choosing-an-agent-framework.md": "61ff4a51e70490f6cf0cac893f93e6ae9816e983cfa01321a4d73ffea4748ebb",
+    "src/content/blog/choosing-an-agent-framework.md": "539e3020b10ca7f100f5b109464191c7faaef3a52aea68f80ce419dfc335e0c9",
     "src/content/blog/convex-linear-opt-cvxpy.md": "c21e5d2c451bf1bec380006757f7e20604e7b991f76bd36c55297f6225220f50",
     "src/content/blog/decision-trees.md": "91a93a1a70df2b79498328e5e48351366b60e7bef054eaef58a17a4b471db224",
     "src/content/blog/feature-selection-l1-aic.md": "15cd49fde81d7d2f7e5bf9f07c21cd0ac7187f1721043cc489f15fee20efc403",

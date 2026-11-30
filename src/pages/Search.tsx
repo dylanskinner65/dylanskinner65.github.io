@@ -41,11 +41,11 @@ export function Search() {
 						<RouterLink
 							key={`${item.type}-${item.slug}`}
 							to={`/${item.type === "blog" ? "blog" : "projects"}/${item.slug}`}
-							className="bg-background p-12 md:p-16 group hover:bg-accent-soft transition-all duration-500 block border-b border-foreground/5 last:border-0"
+							className="bg-background p-12 md:p-16 group hover:bg-accent transition-all duration-500 block border-b border-foreground/5 last:border-0"
 						>
 							<div className="max-w-7xl mx-auto grid md:grid-cols-12 gap-12 items-center">
 								<div className="md:col-span-3">
-									<span className="text-[10px] font-bold text-accent uppercase tracking-widest italic block mb-2">
+									<span className="text-[10px] font-bold text-primary uppercase tracking-widest italic block mb-2">
 										{item.type.toUpperCase()} {/* // */}{" "}
 										{item.date.toUpperCase()}
 									</span>
@@ -54,7 +54,7 @@ export function Search() {
 									</span>
 								</div>
 								<div className="md:col-span-7">
-									<h2 className="text-4xl md:text-5xl italic group-hover:text-accent group-hover:translate-x-4 transition-all duration-500 text-foreground">
+									<h2 className="text-4xl md:text-5xl italic group-hover:text-primary group-hover:translate-x-4 transition-all duration-500 text-foreground">
 										<MarkdownText content={item.title} />
 									</h2>
 									<p className="text-lg opacity-40 font-light italic mt-6 line-clamp-2 text-foreground">
@@ -62,7 +62,7 @@ export function Search() {
 									</p>
 								</div>
 								<div className="md:col-span-2 flex justify-end">
-									<div className="w-12 h-12 border border-foreground/10 rounded-full flex items-center justify-center group-hover:bg-accent group-hover:border-accent group-hover:text-white transition-all text-foreground text-2xl font-serif">
+									<div className="w-12 h-12 border border-foreground/10 rounded-full flex items-center justify-center group-hover:bg-primary group-hover:border-primary group-hover:text-white transition-all text-foreground text-2xl font-serif">
 										→
 									</div>
 								</div>

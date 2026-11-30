@@ -31,9 +31,9 @@ export function BlogPostLayout({
 	const navigate = useNavigate();
 
 	return (
-		<article className="max-w-4xl mx-auto space-y-16 sm:space-y-24 md:space-y-32 pb-24 sm:pb-32 md:pb-48 selection:bg-accent selection:text-white px-0 sm:px-16 md:px-0">
+		<article className="max-w-4xl mx-auto space-y-16 sm:space-y-24 md:space-y-32 pb-24 sm:pb-32 md:pb-48 selection:bg-primary selection:text-white px-0 sm:px-16 md:px-0">
 			<header className="space-y-8 sm:space-y-12">
-				<div className="flex flex-wrap items-center gap-4 sm:gap-6 text-[10px] font-black text-accent uppercase tracking-[0.4em] italic">
+				<div className="flex flex-wrap items-center gap-4 sm:gap-6 text-[10px] font-black text-primary uppercase tracking-[0.4em] italic">
 					<time>{date.toUpperCase()}</time>
 					<span className="opacity-20">/</span>
 					<span>{slug.toUpperCase()}</span>
@@ -59,7 +59,7 @@ export function BlogPostLayout({
 					initial={{ opacity: 0, x: -20 }}
 					whileInView={{ opacity: 1, x: 0 }}
 					viewport={{ once: true }}
-					className="p-8 sm:p-12 md:p-16 border-l-4 sm:border-l-8 md:border-l-[12px] border-accent bg-accent-soft italic text-xl sm:text-2xl md:text-3xl text-foreground tracking-tight leading-snug my-12 sm:my-16 md:my-20"
+					className="p-8 sm:p-12 md:p-16 border-l-4 sm:border-l-8 md:border-l-[12px] border-primary bg-accent italic text-xl sm:text-2xl md:text-3xl text-foreground tracking-tight leading-snug my-12 sm:my-16 md:my-20"
 				>
 					<blockquote>"{quote}"</blockquote>
 					{quoteAuthor && (
@@ -79,7 +79,7 @@ export function BlogPostLayout({
 					type="button"
 					whileHover={{ x: -10 }}
 					onClick={() => navigate(backLink)}
-					className="text-[10px] font-black uppercase tracking-[0.3em] opacity-40 hover:opacity-100 transition-all pb-2 border-b-2 border-transparent hover:border-accent flex items-center gap-4"
+					className="text-[10px] font-black uppercase tracking-[0.3em] opacity-40 hover:opacity-100 transition-all pb-2 border-b-2 border-transparent hover:border-primary flex items-center gap-4"
 				>
 					<span>←</span> {backLabel}
 				</motion.button>

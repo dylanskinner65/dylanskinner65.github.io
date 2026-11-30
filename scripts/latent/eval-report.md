@@ -5,7 +5,7 @@ search uses a static Model2Vec table that runs in the browser. This compares whi
 each static variant ranks highest against bge-base, at the document level.
 
 Corpus: 35 documents, 267 sections. Shipped search model: `potion-8M-128`.
-t-SNE: perplexity 15, 1000 iterations, final KL 0.214.
+t-SNE: perplexity 15, 1000 iterations, final KL 0.206.
 
 | variant | top-1 agrees | bge top-1 in top 3 | overlap of top 5 |
 |---|---|---|---|

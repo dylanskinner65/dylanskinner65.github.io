@@ -100,7 +100,7 @@ export function CommandPalette() {
 						animate={{ opacity: 1, scale: 1, y: 0 }}
 						exit={{ opacity: 0, scale: 0.95, y: -20 }}
 						transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-						className="relative w-full max-w-[640px] bg-surface border border-foreground/10 rounded-2xl shadow-2xl overflow-hidden"
+						className="relative w-full max-w-[640px] bg-card border border-foreground/10 rounded-2xl shadow-2xl overflow-hidden"
 					>
 						<Command
 							className="flex flex-col h-full max-h-[480px]"
@@ -131,7 +131,7 @@ export function CommandPalette() {
 								{query.length > 0 && results.length > 0 && (
 									<Command.Group
 										heading="SEARCH RESULTS"
-										className="px-3 py-2 text-[10px] font-black uppercase tracking-widest text-accent/60 italic"
+										className="px-3 py-2 text-[10px] font-black uppercase tracking-widest text-primary/60 italic"
 									>
 										{results.slice(0, 8).map(({ item }) => (
 											<Command.Item
@@ -143,9 +143,9 @@ export function CommandPalette() {
 														),
 													)
 												}
-												className="flex items-center gap-4 px-4 py-3 rounded-lg cursor-pointer aria-selected:bg-accent-soft aria-selected:text-accent group transition-colors select-none"
+												className="flex items-center gap-4 px-4 py-3 rounded-lg cursor-pointer aria-selected:bg-accent aria-selected:text-primary group transition-colors select-none"
 											>
-												<div className="w-8 h-8 rounded-md bg-accent/10 flex items-center justify-center group-aria-selected:bg-accent/20 transition-colors">
+												<div className="w-8 h-8 rounded-md bg-primary/10 flex items-center justify-center group-aria-selected:bg-primary/20 transition-colors">
 													{item.type === "blog" ? (
 														<BookOpen className="w-4 h-4" />
 													) : (
@@ -172,21 +172,21 @@ export function CommandPalette() {
 								>
 									<Command.Item
 										onSelect={() => runCommand(() => navigate("/"))}
-										className="flex items-center gap-4 px-4 py-3 rounded-lg cursor-pointer aria-selected:bg-accent-soft aria-selected:text-accent group transition-colors select-none"
+										className="flex items-center gap-4 px-4 py-3 rounded-lg cursor-pointer aria-selected:bg-accent aria-selected:text-primary group transition-colors select-none"
 									>
 										<Home className="w-4 h-4 opacity-40 group-aria-selected:opacity-100" />
 										<span className="text-sm font-medium">Home</span>
 									</Command.Item>
 									<Command.Item
 										onSelect={() => runCommand(() => navigate("/blog"))}
-										className="flex items-center gap-4 px-4 py-3 rounded-lg cursor-pointer aria-selected:bg-accent-soft aria-selected:text-accent group transition-colors select-none"
+										className="flex items-center gap-4 px-4 py-3 rounded-lg cursor-pointer aria-selected:bg-accent aria-selected:text-primary group transition-colors select-none"
 									>
 										<BookOpen className="w-4 h-4 opacity-40 group-aria-selected:opacity-100" />
 										<span className="text-sm font-medium">Blog</span>
 									</Command.Item>
 									<Command.Item
 										onSelect={() => runCommand(() => navigate("/projects"))}
-										className="flex items-center gap-4 px-4 py-3 rounded-lg cursor-pointer aria-selected:bg-accent-soft aria-selected:text-accent group transition-colors select-none"
+										className="flex items-center gap-4 px-4 py-3 rounded-lg cursor-pointer aria-selected:bg-accent aria-selected:text-primary group transition-colors select-none"
 									>
 										<Code className="w-4 h-4 opacity-40 group-aria-selected:opacity-100" />
 										<span className="text-sm font-medium">Projects</span>
@@ -203,7 +203,7 @@ export function CommandPalette() {
 												setTheme(resolvedTheme === "dark" ? "light" : "dark");
 											})
 										}
-										className="flex items-center gap-4 px-4 py-3 rounded-lg cursor-pointer aria-selected:bg-accent-soft aria-selected:text-accent group transition-colors select-none"
+										className="flex items-center gap-4 px-4 py-3 rounded-lg cursor-pointer aria-selected:bg-accent aria-selected:text-primary group transition-colors select-none"
 									>
 										{resolvedTheme === "dark" ? (
 											<Sun className="w-4 h-4 opacity-40 group-aria-selected:opacity-100" />
@@ -226,7 +226,7 @@ export function CommandPalette() {
 												alert("Email copied to clipboard!");
 											})
 										}
-										className="flex items-center gap-4 px-4 py-3 rounded-lg cursor-pointer aria-selected:bg-accent-soft aria-selected:text-accent group transition-colors select-none"
+										className="flex items-center gap-4 px-4 py-3 rounded-lg cursor-pointer aria-selected:bg-accent aria-selected:text-primary group transition-colors select-none"
 									>
 										<Mail className="w-4 h-4 opacity-40 group-aria-selected:opacity-100" />
 										<span className="text-sm font-medium">Copy Email</span>
@@ -243,7 +243,7 @@ export function CommandPalette() {
 												);
 											})
 										}
-										className="flex items-center gap-4 px-4 py-3 rounded-lg cursor-pointer aria-selected:bg-accent-soft aria-selected:text-accent group transition-colors select-none"
+										className="flex items-center gap-4 px-4 py-3 rounded-lg cursor-pointer aria-selected:bg-accent aria-selected:text-primary group transition-colors select-none"
 									>
 										<Download className="w-4 h-4 opacity-40 group-aria-selected:opacity-100" />
 										<span className="text-sm font-medium">Download Resume</span>

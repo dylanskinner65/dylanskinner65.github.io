@@ -34,11 +34,11 @@ export function Home() {
 				<div className="space-y-6">
 					<p className="text-2xl font-light italic leading-relaxed opacity-70 max-w-3xl text-foreground text-pretty">
 						Architecting a platform serving{" "}
-						<span className="text-accent font-medium italic">
+						<span className="text-primary font-medium italic">
 							3B tokens/day
 						</span>
 						. Slashed LLM costs by{" "}
-						<span className="text-accent font-medium italic">$8k/day</span>{" "}
+						<span className="text-primary font-medium italic">$8k/day</span>{" "}
 						through vendor optimization and prompt caching. Built a custom
 						internal Agent SDK and migrated core product workflows to agentic
 						architectures.
@@ -61,7 +61,7 @@ export function Home() {
 				<>
 					Worked closely with financial planning and sales teams to obtain
 					data-driven insights. Models included{" "}
-					<span className="text-accent font-medium italic">
+					<span className="text-primary font-medium italic">
 						bayesian hierarchical models
 					</span>
 					, CatBoost, and gamma-poisson architectures.
@@ -79,7 +79,7 @@ export function Home() {
 						<a
 							href="https://science.byu.edu/directory/mark-hughes"
 							target="_blank"
-							className="text-accent underline underline-offset-4"
+							className="text-primary underline underline-offset-4"
 							rel="noreferrer"
 						>
 							Dr. Mark Hughes
@@ -91,7 +91,7 @@ export function Home() {
 						<a
 							href="/slides/using-deep-rl-to-generate-slice-surfaces.pdf"
 							target="_blank"
-							className="hover:text-accent transition-colors underline decoration-2 underline-offset-4"
+							className="hover:text-primary transition-colors underline decoration-2 underline-offset-4"
 							rel="noreferrer"
 						>
 							JMM Boston
@@ -99,7 +99,7 @@ export function Home() {
 						<a
 							href="/slides/braid-representations-and-knot-theory.pdf"
 							target="_blank"
-							className="hover:text-accent transition-colors underline decoration-2 underline-offset-4"
+							className="hover:text-primary transition-colors underline decoration-2 underline-offset-4"
 							rel="noreferrer"
 						>
 							JMM San Fran
@@ -107,7 +107,7 @@ export function Home() {
 						<a
 							href="/slides/theoretical-math-and-deep-rl.pdf"
 							target="_blank"
-							className="hover:text-accent transition-colors underline decoration-2 underline-offset-4"
+							className="hover:text-primary transition-colors underline decoration-2 underline-offset-4"
 							rel="noreferrer"
 						>
 							MLOps Talk
@@ -115,7 +115,7 @@ export function Home() {
 						<a
 							href="/Using Deep Learning Techniques to Find the 4D Slice Genus of a Kn.pdf"
 							target="_blank"
-							className="hover:text-accent transition-colors underline decoration-2 underline-offset-4"
+							className="hover:text-primary transition-colors underline decoration-2 underline-offset-4"
 							rel="noreferrer"
 						>
 							Honors Thesis
@@ -206,7 +206,7 @@ export function Home() {
 								animate="animate"
 								className="relative group z-10 max-w-sm mx-auto lg:max-w-none"
 							>
-								<div className="absolute -inset-4 border border-emerald-900/5 transition-colors group-hover:border-accent/20"></div>
+								<div className="absolute -inset-4 border border-foreground/5 transition-colors group-hover:border-primary/20"></div>
 								<img
 									src="/me.webp"
 									alt="Dylan Skinner"
@@ -226,7 +226,7 @@ export function Home() {
 						<div className="p-8 sm:p-16 md:p-24 border border-foreground/5 bg-background shadow-[0_20px_50px_rgba(0,0,0,0.05)] lg:shadow-[0_40px_100px_rgba(0,0,0,0.1)]">
 							<p className="text-lg sm:text-xl md:text-2xl lg:text-3xl italic font-light leading-relaxed opacity-80 text-foreground text-pretty">
 								I am an{" "}
-								<span className="text-accent font-medium italic underline underline-offset-8 decoration-1">
+								<span className="text-primary font-medium italic underline underline-offset-8 decoration-1">
 									AI Engineer
 								</span>{" "}
 								currently pursuing my Master's at Georgia Tech. I focus on
@@ -271,10 +271,10 @@ export function Home() {
 							whileInView={{ opacity: 1, y: 0 }}
 							viewport={{ once: true }}
 							transition={{ delay: i * 0.1, ...springConfig }}
-							className="bg-background p-8 sm:p-16 md:p-24 flex flex-col md:grid md:grid-cols-12 gap-6 sm:gap-8 hover:bg-accent-soft transition-colors group border-b border-foreground/5 last:border-0"
+							className="bg-background p-8 sm:p-16 md:p-24 flex flex-col md:grid md:grid-cols-12 gap-6 sm:gap-8 hover:bg-accent transition-colors group border-b border-foreground/5 last:border-0"
 						>
 							<div className="md:col-span-3">
-								<span className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-accent italic opacity-60">
+								<span className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-primary italic opacity-60">
 									{exp.date}
 								</span>
 								<h3 className="mt-1 sm:mt-2 text-2xl sm:text-3xl md:text-4xl lg:text-5xl italic leading-none text-foreground">
@@ -309,7 +309,7 @@ export function Home() {
 					</h2>
 					<RouterLink
 						to="/blog"
-						className="text-[9px] sm:text-[10px] font-black uppercase tracking-[0.2em] sm:tracking-[0.3em] hover:text-accent opacity-40 hover:opacity-100 transition-all text-foreground text-pretty z-10"
+						className="text-[9px] sm:text-[10px] font-black uppercase tracking-[0.2em] sm:tracking-[0.3em] hover:text-primary opacity-40 hover:opacity-100 transition-all text-foreground text-pretty z-10"
 					>
 						View All Entries →
 					</RouterLink>
@@ -321,7 +321,7 @@ export function Home() {
 						className="lg:col-span-7 bg-background p-8 sm:p-16 md:p-24 flex flex-col justify-between gap-12 sm:gap-16"
 					>
 						<div>
-							<span className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-accent mb-4 sm:mb-6 block italic">
+							<span className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-primary mb-4 sm:mb-6 block italic">
 								{featured.date.toUpperCase()}
 							</span>
 							<h3 className="text-4xl sm:text-5xl md:text-7xl italic leading-[0.9] mb-6 sm:mb-8 text-foreground text-pretty">
@@ -334,7 +334,7 @@ export function Home() {
 						<Magnetic strength={0.1}>
 							<RouterLink
 								to={`/blog/${featured.slug}`}
-								className="text-[10px] sm:text-xs font-black uppercase tracking-widest border-b-2 border-accent self-start hover:text-accent transition-colors pb-1 text-foreground"
+								className="text-[10px] sm:text-xs font-black uppercase tracking-widest border-b-2 border-primary self-start hover:text-primary transition-colors pb-1 text-foreground"
 							>
 								Read Full Entry
 							</RouterLink>
@@ -346,20 +346,20 @@ export function Home() {
 							<RouterLink
 								key={post.slug}
 								to={`/blog/${post.slug}`}
-								className="bg-background p-8 sm:p-12 flex-1 flex flex-col justify-between group hover:bg-accent-soft transition-colors"
+								className="bg-background p-8 sm:p-12 flex-1 flex flex-col justify-between group hover:bg-accent transition-colors"
 							>
 								<div>
-									<span className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-accent mb-2 sm:mb-4 block italic">
+									<span className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-primary mb-2 sm:mb-4 block italic">
 										{post.date.toUpperCase()}
 									</span>
-									<h4 className="text-2xl sm:text-3xl md:text-4xl italic group-hover:text-accent transition-colors mb-2 sm:mb-4 text-foreground text-pretty">
+									<h4 className="text-2xl sm:text-3xl md:text-4xl italic group-hover:text-primary transition-colors mb-2 sm:mb-4 text-foreground text-pretty">
 										<MarkdownText content={post.title} />
 									</h4>
 									<p className="text-sm sm:text-base font-light italic opacity-50 line-clamp-2 text-foreground text-pretty">
 										<MarkdownText content={post.description} />
 									</p>
 								</div>
-								<span className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-accent mt-6 sm:mt-8 opacity-0 group-hover:opacity-100 transition-all">
+								<span className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-primary mt-6 sm:mt-8 opacity-0 group-hover:opacity-100 transition-all">
 									Open Blog →
 								</span>
 							</RouterLink>
@@ -383,7 +383,7 @@ export function Home() {
 					</h2>
 					<RouterLink
 						to="/talks"
-						className="text-[9px] sm:text-[10px] font-black uppercase tracking-[0.2em] sm:tracking-[0.3em] hover:text-accent opacity-40 hover:opacity-100 transition-all text-foreground text-pretty z-10"
+						className="text-[9px] sm:text-[10px] font-black uppercase tracking-[0.2em] sm:tracking-[0.3em] hover:text-primary opacity-40 hover:opacity-100 transition-all text-foreground text-pretty z-10"
 					>
 						View All Talks →
 					</RouterLink>
@@ -394,21 +394,21 @@ export function Home() {
 						<RouterLink
 							key={talk.slug}
 							to={`/talks/${talk.slug}`}
-							className="bg-background p-8 sm:p-16 flex flex-col justify-between group hover:bg-accent-soft transition-colors"
+							className="bg-background p-8 sm:p-16 flex flex-col justify-between group hover:bg-accent transition-colors"
 						>
 							<div>
-								<span className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-accent mb-2 sm:mb-4 block italic">
+								<span className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-primary mb-2 sm:mb-4 block italic">
 									{talk.date.toUpperCase()}
 									{talk.venue ? ` — ${talk.venue}` : ""}
 								</span>
-								<h3 className="text-3xl sm:text-4xl md:text-5xl italic group-hover:text-accent transition-colors mb-2 sm:mb-4 text-foreground text-pretty">
+								<h3 className="text-3xl sm:text-4xl md:text-5xl italic group-hover:text-primary transition-colors mb-2 sm:mb-4 text-foreground text-pretty">
 									<MarkdownText content={talk.title} />
 								</h3>
 								<p className="text-sm sm:text-base md:text-lg font-light italic opacity-50 line-clamp-2 text-foreground text-pretty">
 									<MarkdownText content={talk.description} />
 								</p>
 							</div>
-							<span className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-accent mt-6 sm:mt-8 opacity-0 group-hover:opacity-100 transition-all">
+							<span className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-primary mt-6 sm:mt-8 opacity-0 group-hover:opacity-100 transition-all">
 								Open Talk →
 							</span>
 						</RouterLink>

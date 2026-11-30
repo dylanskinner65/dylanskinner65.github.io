@@ -224,6 +224,9 @@ function latentFreshnessPlugin(): Plugin {
 
 // https://vite.dev/config/
 export default defineConfig({
+	resolve: {
+		alias: { "@": resolve(rootDir, "src") },
+	},
 	plugins: [
 		react(),
 		contentIndexPlugin(),

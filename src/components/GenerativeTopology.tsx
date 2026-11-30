@@ -195,7 +195,7 @@ export function GenerativeTopology() {
 				<title>Generative Topology Background</title>
 				<defs>
 					<radialGradient id="meshGradient" cx="50%" cy="50%" r="50%">
-						<stop offset="0%" stopColor="var(--accent)" stopOpacity="0.15" />
+						<stop offset="0%" stopColor="var(--primary)" stopOpacity="0.15" />
 						<stop offset="100%" stopColor="var(--background)" stopOpacity="0" />
 					</radialGradient>
 				</defs>
@@ -229,7 +229,7 @@ export function GenerativeTopology() {
 								y1={p1.y}
 								x2={p2.x}
 								y2={p2.y}
-								stroke="var(--accent)"
+								stroke="var(--primary)"
 								strokeWidth={strokeWidth}
 								strokeOpacity={opacity}
 								className="transition-all duration-300"
@@ -249,7 +249,7 @@ export function GenerativeTopology() {
 							cx={p.x}
 							cy={p.y}
 							r={radius}
-							fill="var(--accent)"
+							fill="var(--primary)"
 							fillOpacity={opacity}
 						/>
 					);

@@ -682,7 +682,7 @@ export function LiveNhlDashboard() {
 	return (
 		<div className="w-full bg-background text-foreground rounded-2xl border border-foreground/5 p-4 md:p-8 shadow-2xl relative overflow-hidden backdrop-blur-md">
 			{/* Decorative ambient backgrounds */}
-			<div className="absolute -top-40 -right-40 w-96 h-96 rounded-full bg-accent/5 blur-[120px] pointer-events-none" />
+			<div className="absolute -top-40 -right-40 w-96 h-96 rounded-full bg-primary/5 blur-[120px] pointer-events-none" />
 			<div className="absolute -bottom-40 -left-40 w-96 h-96 rounded-full bg-blue-500/5 blur-[120px] pointer-events-none" />
 
 			{/* Header controls & Homelab configuration */}
@@ -704,7 +704,7 @@ export function LiveNhlDashboard() {
 						</h1>
 					</div>
 					<p className="text-sm opacity-60 mt-1.5 flex items-center gap-1.5 font-medium">
-						<MapPin size={14} className="text-accent" />
+						<MapPin size={14} className="text-primary" />
 						{isOnline
 							? "Raspberry Pi Homelab Environment"
 							: "Prediction Server Offline"}
@@ -745,7 +745,7 @@ export function LiveNhlDashboard() {
 								onClick={() => handleDateTabChange(dateStr)}
 								className={`flex flex-col items-center p-3 px-4 rounded-xl border shrink-0 w-24 snap-center transition-all cursor-pointer select-none outline-none ${
 									selectedDate === dateStr
-										? "bg-accent/15 border-accent text-accent shadow-lg shadow-accent/5 scale-105"
+										? "bg-primary/15 border-primary text-primary shadow-lg shadow-primary/5 scale-105"
 										: "bg-foreground/[0.02] border-foreground/5 hover:bg-foreground/[0.04] text-foreground/60"
 								}`}
 							>
@@ -823,7 +823,7 @@ export function LiveNhlDashboard() {
 								onClick={() => handleSelectGame(game.game_id)}
 								className={`p-4 rounded-xl border shrink-0 w-56 md:w-64 text-left transition-all snap-center ${
 									selectedGameId === game.game_id
-										? "bg-accent/10 border-accent shadow-lg shadow-accent/5"
+										? "bg-primary/10 border-primary shadow-lg shadow-primary/5"
 										: "bg-foreground/[0.02] border-foreground/5 hover:bg-foreground/[0.04]"
 								}`}
 							>
@@ -962,7 +962,7 @@ export function LiveNhlDashboard() {
 										<span
 											className={`px-3.5 py-1.5 rounded-lg border text-xs font-extrabold uppercase tracking-wider italic ${
 												isLiveOrIntermission
-													? "bg-accent/10 border-accent/20 text-accent animate-pulse"
+													? "bg-primary/10 border-primary/20 text-primary animate-pulse"
 													: isFinal
 														? "bg-foreground/5 border-foreground/5 text-neutral-400 font-extrabold"
 														: "bg-foreground/5 border-foreground/5 text-neutral-400"
@@ -1061,7 +1061,7 @@ export function LiveNhlDashboard() {
 										<span
 											className={`px-2 py-0.5 rounded border text-[8px] font-extrabold uppercase tracking-widest ${
 												isLiveOrIntermission
-													? "bg-accent/10 border-accent/20 text-accent animate-pulse"
+													? "bg-primary/10 border-primary/20 text-primary animate-pulse"
 													: isFinal
 														? "bg-foreground/5 border-foreground/5 text-neutral-400 font-extrabold"
 														: "bg-foreground/5 border-foreground/5 text-neutral-400"
@@ -1531,7 +1531,7 @@ export function LiveNhlDashboard() {
 										>
 											<div className="space-y-1 select-none">
 												<div className="flex items-center gap-2">
-													<span className="px-2 py-0.5 rounded bg-accent/15 text-accent font-black text-[10px] md:text-xs uppercase tracking-wider italic">
+													<span className="px-2 py-0.5 rounded bg-primary/15 text-primary font-black text-[10px] md:text-xs uppercase tracking-wider italic">
 														{activeCoord.pt.period <= 3
 															? `P${activeCoord.pt.period}`
 															: activeCoord.pt.period === 4
@@ -1587,7 +1587,7 @@ export function LiveNhlDashboard() {
 							</>
 						) : (
 							<div className="flex flex-col items-center justify-center p-12 py-16 text-center border border-foreground/5 rounded-xl bg-foreground/[0.01] my-4 select-none">
-								<Clock className="text-accent mb-3 animate-pulse" size={24} />
+								<Clock className="text-primary mb-3 animate-pulse" size={24} />
 								<p className="text-sm font-black italic opacity-60">
 									No real-time play-by-play events recorded yet.
 								</p>
@@ -1607,7 +1607,7 @@ export function LiveNhlDashboard() {
 								<h3 className="text-sm font-bold opacity-40 uppercase tracking-widest italic">
 									Play-by-Play Scroller Log
 								</h3>
-								<div className="flex gap-2 text-xs font-bold text-accent">
+								<div className="flex gap-2 text-xs font-bold text-primary">
 									<button
 										type="button"
 										onClick={() =>
@@ -1678,7 +1678,7 @@ export function LiveNhlDashboard() {
 														className="flex justify-between items-center p-2.5 md:p-3 rounded-xl bg-background border border-foreground/10 cursor-pointer hover:bg-foreground/[0.03] select-none transition-all sticky top-0 z-10 shadow-lg shadow-black/20 backdrop-blur-md outline-none text-xs md:text-sm"
 													>
 														<div className="flex items-center gap-2 font-bold italic text-xs md:text-sm text-foreground">
-															<span className="h-2 w-2 rounded-full bg-accent shrink-0"></span>
+															<span className="h-2 w-2 rounded-full bg-primary shrink-0"></span>
 															{p <= 3
 																? `Period ${p}`
 																: p === 4
@@ -1696,7 +1696,7 @@ export function LiveNhlDashboard() {
 															fill="none"
 															stroke="currentColor"
 															strokeWidth="3"
-															className={`text-accent transition-all ${expandedPeriods[p] ? "rotate-180" : ""}`}
+															className={`text-primary transition-all ${expandedPeriods[p] ? "rotate-180" : ""}`}
 															role="img"
 															aria-label="Toggle Period Section"
 														>
@@ -1728,7 +1728,7 @@ export function LiveNhlDashboard() {
 																		}
 																		className={`w-full p-2.5 md:p-3.5 rounded-xl border text-left flex items-start justify-between gap-3 md:gap-4 transition-all duration-200 select-none ${
 																			isSelected
-																				? "bg-accent/15 border-accent/40 shadow-lg scale-[0.995]"
+																				? "bg-primary/15 border-primary/40 shadow-lg scale-[0.995]"
 																				: "bg-background/40 border-foreground/5 hover:bg-foreground/[0.02]"
 																		}`}
 																	>
@@ -1814,7 +1814,7 @@ export function LiveNhlDashboard() {
 									Live Team Stats Aggregation
 								</h3>
 								{activeIndex !== null && (
-									<span className="text-xs font-bold text-accent animate-pulse select-none bg-accent/10 px-2 py-0.5 rounded border border-accent/20">
+									<span className="text-xs font-bold text-primary animate-pulse select-none bg-primary/10 px-2 py-0.5 rounded border border-primary/20">
 										Scrubber Active
 									</span>
 								)}
@@ -1957,7 +1957,7 @@ export function LiveNhlDashboard() {
 			{/* Loading state spinner */}
 			{isLoading && (
 				<div className="flex flex-col items-center justify-center p-20 gap-3">
-					<RefreshCw className="animate-spin text-accent" size={32} />
+					<RefreshCw className="animate-spin text-primary" size={32} />
 					<span className="text-sm opacity-60 font-semibold italic">
 						Processing play-by-play datasets...
 					</span>
