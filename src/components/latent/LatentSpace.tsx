@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { cn } from "@/lib/utils";
 import type { LatentLayout, LatentTrajectory } from "../../lib/latent/data";
+import { MarkdownText } from "../MarkdownText";
 
 /** One colour per topic, in topics.json order; readable on light and dark. */
 export const TOPIC_COLORS = [
@@ -24,30 +26,38 @@ const vertexShader = /* glsl */ `
 	attribute float aAlpha;
 	uniform float uScale;
 	uniform float uPixelRatio;
+	uniform float uLight;
 	varying vec3 vColor;
 	varying float vAlpha;
 	void main() {
 		vec4 mv = modelViewMatrix * vec4(position, 1.0);
 		gl_Position = projectionMatrix * mv;
 		float depth = -mv.z;
-		gl_PointSize = aSize * uScale * uPixelRatio / depth;
+		// on paper the dots are drawn smaller and crisper, like ink
+		gl_PointSize = aSize * uScale * uPixelRatio / depth * mix(1.0, 0.7, uLight);
 		// fog: points behind the centre of the map fade out
 		float fog = smoothstep(4.6, 2.2, depth);
-		vAlpha = aAlpha * mix(0.3, 1.0, fog);
+		vAlpha = aAlpha * mix(mix(0.3, 0.45, uLight), 1.0, fog);
 		vColor = aColor;
 	}
 `;
 
 const fragmentShader = /* glsl */ `
+	uniform float uLight;
 	varying vec3 vColor;
 	varying float vAlpha;
 	void main() {
 		float d = length(gl_PointCoord - 0.5);
+		// dark: a glowing core with a soft halo
 		float core = smoothstep(0.27, 0.21, d);
 		float halo = smoothstep(0.5, 0.22, d) * 0.28;
-		float a = (core + halo) * vAlpha;
+		// light: a solid dot with a slightly darker rim and no glow
+		float disc = smoothstep(0.42, 0.36, d);
+		float rim = smoothstep(0.24, 0.36, d);
+		vec3 ink = mix(vColor, vColor * 0.7, rim);
+		float a = mix(core + halo, disc * 0.92, uLight) * vAlpha;
 		if (a < 0.01) discard;
-		gl_FragColor = vec4(vColor, a);
+		gl_FragColor = vec4(mix(vColor, ink, uLight), a);
 	}
 `;
 
@@ -174,7 +184,20 @@ export function LatentSpace({
 			uniforms: {
 				uScale: { value: 1 },
 				uPixelRatio: { value: renderer.getPixelRatio() },
+				uLight: { value: 0 },
 			},
+		});
+		// follow the site theme (data-theme on <html>)
+		let light = false;
+		const readTheme = () => {
+			light = document.documentElement.getAttribute("data-theme") !== "dark";
+			pointMat.uniforms.uLight.value = light ? 1 : 0;
+		};
+		readTheme();
+		const themeObserver = new MutationObserver(readTheme);
+		themeObserver.observe(document.documentElement, {
+			attributes: true,
+			attributeFilter: ["data-theme"],
 		});
 		const points = new THREE.Points(pointGeo, pointMat);
 		points.frustumCulled = false;
@@ -403,8 +426,12 @@ export function LatentSpace({
 				linePos.set(positions.subarray(a * 3, a * 3 + 3), e * 6);
 				linePos.set(positions.subarray(b * 3, b * 3 + 3), e * 6 + 3);
 				const alpha =
-					Math.min(alphas[a], alphas[b]) * (crossDoc[e] ? 0.55 : 0.28);
+					Math.min(alphas[a], alphas[b]) *
+					(crossDoc[e] ? 0.55 : 0.28) *
+					(light ? 0.7 : 1);
 				color.set(TOPIC_COLORS[chunks[a].topic % TOPIC_COLORS.length]);
+				// on paper, lines are a darker shade so they read as pencil, not neon
+				if (light) color.multiplyScalar(0.65);
 				lineCol.set(
 					[color.r, color.g, color.b, alpha, color.r, color.g, color.b, alpha],
 					e * 8,
@@ -440,6 +467,7 @@ export function LatentSpace({
 		return () => {
 			cancelAnimationFrame(raf);
 			window.clearTimeout(resumeTimer);
+			themeObserver.disconnect();
 			ro.disconnect();
 			io.disconnect();
 			el.removeEventListener("pointermove", onMove);
@@ -460,19 +488,16 @@ export function LatentSpace({
 	const doc = chunk ? layout.docs[chunk.doc] : null;
 
 	return (
-		<div
-			ref={mountRef}
-			className={`relative overflow-hidden ${className ?? ""}`}
-		>
+		<div ref={mountRef} className={cn("relative overflow-hidden", className)}>
 			<span
 				ref={statusRef}
 				aria-hidden="true"
-				className="pointer-events-none absolute right-3 top-3 font-mono text-[10px] text-foreground/50"
+				className="pointer-events-none absolute bottom-2 right-3 font-mono text-[11px] text-muted-foreground"
 			/>
 			{hover && chunk && doc && (
 				<div
 					role="tooltip"
-					className="pointer-events-none absolute z-10 w-64 rounded-md border border-foreground/10 bg-background/95 p-2.5 text-xs shadow-xl backdrop-blur"
+					className="pointer-events-none absolute z-10 w-64 rounded-md border bg-popover p-2.5 text-xs text-popover-foreground shadow-lg"
 					style={{
 						left: Math.min(
 							Math.max(hover.x + 14, 8),
@@ -484,9 +509,13 @@ export function LatentSpace({
 					<div className="font-mono text-[10px] uppercase tracking-wider text-foreground/50">
 						{doc.kind} · {layout.topics[chunk.topic]?.label}
 					</div>
-					<div className="mt-0.5 font-medium text-foreground">{doc.title}</div>
+					<div className="mt-0.5 font-medium text-foreground">
+						<MarkdownText content={doc.title} />
+					</div>
 					{chunk.heading && (
-						<div className="text-foreground/60">§ {chunk.heading}</div>
+						<div className="text-foreground/60">
+							§ <MarkdownText content={chunk.heading} />
+						</div>
 					)}
 					<div className="mt-1 font-mono text-[10px] text-foreground/40">
 						click to open

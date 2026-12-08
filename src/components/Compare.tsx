@@ -1,3 +1,5 @@
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import { useTheme } from "../hooks/ThemeContext";
 import {
 	oneDark,
@@ -16,67 +18,61 @@ export interface CompareSide {
 	code: string;
 }
 
-const TONE_CLASSES: Record<
+const TONE: Record<
 	CompareTone,
-	{ panel: string; label: string; marker: string }
+	{ card: string; title: string; marker: string; sign: string }
 > = {
 	bad: {
-		panel: "bg-red-500/5 dark:bg-red-500/10 border-red-500/10",
-		label: "text-red-800 dark:text-red-400 border-red-500/10",
-		marker: "before:content-['−'] before:text-red-600 dark:before:text-red-400",
+		card: "border-destructive/20 bg-destructive/5",
+		title: "text-destructive",
+		marker: "text-destructive",
+		sign: "−",
 	},
 	good: {
-		panel: "bg-emerald-500/5 dark:bg-emerald-500/10 border-emerald-500/10",
-		label: "text-emerald-800 dark:text-emerald-400 border-emerald-500/10",
-		marker:
-			"before:content-['+'] before:text-emerald-600 dark:before:text-emerald-400",
+		card: "border-emerald-500/20 bg-emerald-500/5",
+		title: "text-emerald-700 dark:text-emerald-400",
+		marker: "text-emerald-600 dark:text-emerald-400",
+		sign: "+",
 	},
 	neutral: {
-		panel: "bg-foreground/5 border-foreground/10",
-		label: "text-foreground/70 border-foreground/10",
-		marker: "before:content-['•'] before:text-foreground/50",
+		card: "",
+		title: "text-muted-foreground",
+		marker: "text-muted-foreground",
+		sign: "•",
 	},
 };
 
-function CompareList({ code, tone }: { code: string; tone: CompareTone }) {
-	const items = code
-		.split("\n")
-		.map((line) => line.trim())
-		.filter(Boolean);
-	const toneClasses = TONE_CLASSES[tone];
-
-	return (
-		<ul className="pl-0 m-0 space-y-2 p-4" style={{ listStyleType: "none" }}>
-			{items.map((item) => (
-				<li
-					key={item}
-					className={`text-xs font-light opacity-90 pl-5 relative before:absolute before:left-0 before:font-bold ${toneClasses.marker}`}
-					style={{ listStyleType: "none" }}
-				>
-					{item}
-				</li>
-			))}
-		</ul>
-	);
-}
-
 function ComparePanel({ label, tone, kind = "code", lang, code }: CompareSide) {
 	const { resolvedTheme } = useTheme();
-	const toneClasses = TONE_CLASSES[tone];
+	const t = TONE[tone];
 
 	return (
-		<div
-			className={`rounded-lg border shadow-xl overflow-hidden ${toneClasses.panel}`}
-		>
-			<span
-				className={`text-[10px] font-black tracking-widest uppercase block px-4 py-3 border-b ${toneClasses.label}`}
-			>
-				{label}
-			</span>
-			{kind === "list" ? (
-				<CompareList code={code} tone={tone} />
-			) : (
-				<div className="w-full overflow-hidden">
+		<Card className={cn("gap-0 overflow-hidden py-0", t.card)}>
+			<CardHeader className="border-b px-4 py-3 [.border-b]:pb-3">
+				<CardTitle
+					className={cn(
+						"font-mono text-[11px] font-medium uppercase tracking-wider",
+						t.title,
+					)}
+				>
+					{label}
+				</CardTitle>
+			</CardHeader>
+			<CardContent className="px-0">
+				{kind === "list" ? (
+					<ul className="m-0 list-none space-y-2 p-4">
+						{code
+							.split("\n")
+							.map((line) => line.trim())
+							.filter(Boolean)
+							.map((item) => (
+								<li key={item} className="flex gap-2 text-xs">
+									<span className={cn("font-bold", t.marker)}>{t.sign}</span>
+									{item}
+								</li>
+							))}
+					</ul>
+				) : (
 					<SyntaxHighlighter
 						language={lang}
 						style={resolvedTheme === "dark" ? oneDark : oneLight}
@@ -89,12 +85,10 @@ function ComparePanel({ label, tone, kind = "code", lang, code }: CompareSide) {
 							overflowX: "auto",
 							maxWidth: "100%",
 						}}
-						// The global bare-element `code` rule paints an opaque background that
-						// `not-prose` does not scope away. Left alone, the inline `code` element
-						// renders one background rect per wrapped line, which reads as white
-						// stripes over the tinted panel.
-						// className is restated because supplying codeTagProps replaces the
-						// default `language-*` class the highlighter would otherwise set.
+						// The global bare-element `code` rule paints an opaque background
+						// that `not-prose` does not scope away; left alone, it stripes each
+						// wrapped line. className is restated because codeTagProps replaces
+						// the default `language-*` class.
 						codeTagProps={{
 							className: `language-${lang}`,
 							style: { background: "transparent" },
@@ -102,9 +96,9 @@ function ComparePanel({ label, tone, kind = "code", lang, code }: CompareSide) {
 					>
 						{code}
 					</SyntaxHighlighter>
-				</div>
-			)}
-		</div>
+				)}
+			</CardContent>
+		</Card>
 	);
 }
 
@@ -116,7 +110,7 @@ export function Compare({
 	right: CompareSide;
 }) {
 	return (
-		<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-12 not-prose">
+		<div className="not-prose my-12 grid grid-cols-1 gap-4 sm:grid-cols-2">
 			<ComparePanel {...left} />
 			<ComparePanel {...right} />
 		</div>

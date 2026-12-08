@@ -1,12 +1,14 @@
-import { motion } from "framer-motion";
+import { ArrowLeft } from "lucide-react";
 import type { ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
 import { MarkdownText } from "./MarkdownText";
 
 interface BlogPostLayoutProps {
 	title: string;
 	date: string;
-	slug: string;
 	category: string;
 	excerpt: string;
 	quote?: string;
@@ -19,7 +21,6 @@ interface BlogPostLayoutProps {
 export function BlogPostLayout({
 	title,
 	date,
-	slug,
 	category,
 	excerpt,
 	quote,
@@ -28,64 +29,48 @@ export function BlogPostLayout({
 	backLink = "/blog",
 	backLabel = "Back to Blog",
 }: BlogPostLayoutProps) {
-	const navigate = useNavigate();
-
 	return (
-		<article className="max-w-4xl mx-auto space-y-16 sm:space-y-24 md:space-y-32 pb-24 sm:pb-32 md:pb-48 selection:bg-primary selection:text-white px-0 sm:px-16 md:px-0">
-			<header className="space-y-8 sm:space-y-12">
-				<div className="flex flex-wrap items-center gap-4 sm:gap-6 text-[10px] font-black text-primary uppercase tracking-[0.4em] italic">
-					<time>{date.toUpperCase()}</time>
-					<span className="opacity-20">/</span>
-					<span>{slug.toUpperCase()}</span>
-					<span className="opacity-20">/</span>
-					<span>{category.toUpperCase()}</span>
+		<article className="mx-auto max-w-4xl space-y-16 pb-24 sm:space-y-20 sm:pb-32">
+			<header className="space-y-8">
+				<div className="flex flex-wrap items-center gap-3 font-mono text-xs text-muted-foreground">
+					<time dateTime={date}>{date}</time>
+					<Badge variant="outline" className="font-mono font-normal">
+						{category}
+					</Badge>
 				</div>
-				<motion.h1
-					initial={{ opacity: 0, y: 15 }}
-					animate={{ opacity: 1, y: 0 }}
-					transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-					style={{ fontVariationSettings: '"wght" 800' }}
-					className="text-4xl sm:text-6xl md:text-7xl lg:text-8xl italic tracking-tighter leading-[0.85] uppercase text-foreground"
-				>
+				<h1 className="animate-in fade-in slide-in-from-bottom-2 font-serif text-4xl italic leading-[0.95] tracking-tight duration-500 sm:text-6xl md:text-7xl">
 					<MarkdownText content={title} />
-				</motion.h1>
-				<div className="text-base sm:text-lg md:text-xl lg:text-2xl text-foreground opacity-40 italic font-light max-w-3xl leading-relaxed">
+				</h1>
+				<div className="max-w-3xl text-lg font-light italic leading-relaxed text-muted-foreground sm:text-xl md:text-2xl">
 					<MarkdownText content={excerpt} />
 				</div>
 			</header>
 
 			{quote && (
-				<motion.div
-					initial={{ opacity: 0, x: -20 }}
-					whileInView={{ opacity: 1, x: 0 }}
-					viewport={{ once: true }}
-					className="p-8 sm:p-12 md:p-16 border-l-4 sm:border-l-8 md:border-l-[12px] border-primary bg-accent italic text-xl sm:text-2xl md:text-3xl text-foreground tracking-tight leading-snug my-12 sm:my-16 md:my-20"
-				>
-					<blockquote>"{quote}"</blockquote>
+				<figure className="border-l-4 border-primary bg-accent px-8 py-8 sm:px-12">
+					<blockquote className="text-xl italic leading-snug tracking-tight sm:text-2xl md:text-3xl">
+						"{quote}"
+					</blockquote>
 					{quoteAuthor && (
-						<cite className="block mt-4 sm:mt-6 text-[10px] font-black not-italic uppercase tracking-[0.5em] opacity-30">
-							— {quoteAuthor.toUpperCase()}
-						</cite>
+						<figcaption className="mt-4 font-mono text-xs uppercase tracking-[0.3em] text-muted-foreground">
+							— {quoteAuthor}
+						</figcaption>
 					)}
-				</motion.div>
+				</figure>
 			)}
 
-			<div className="prose max-w-none text-foreground/80 leading-[1.8] space-y-6 sm:space-y-8 md:space-y-12 font-sans">
+			<div className="prose max-w-none space-y-6 font-sans leading-[1.8] text-foreground/80 sm:space-y-8 md:space-y-12">
 				{children}
 			</div>
 
-			<footer className="mt-48 pt-16 border-t-2 border-foreground/10 flex flex-col md:flex-row justify-between items-center gap-12">
-				<motion.button
-					type="button"
-					whileHover={{ x: -10 }}
-					onClick={() => navigate(backLink)}
-					className="text-[10px] font-black uppercase tracking-[0.3em] opacity-40 hover:opacity-100 transition-all pb-2 border-b-2 border-transparent hover:border-primary flex items-center gap-4"
-				>
-					<span>←</span> {backLabel}
-				</motion.button>
-				<div className="flex gap-12 text-[10px] font-black uppercase tracking-[0.3em] opacity-20">
-					{/* Removed redundant generic links */}
-				</div>
+			<footer className="space-y-6">
+				<Separator />
+				<Button asChild variant="ghost" className="-ml-3">
+					<Link to={backLink}>
+						<ArrowLeft />
+						{backLabel}
+					</Link>
+				</Button>
 			</footer>
 		</article>
 	);

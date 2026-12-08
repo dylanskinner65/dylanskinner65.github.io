@@ -1,7 +1,46 @@
-import { Link as RouterLink, useSearchParams } from "react-router-dom";
-import { MarkdownText } from "../components/MarkdownText";
+import { SearchIcon } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import {
+	Empty,
+	EmptyDescription,
+	EmptyHeader,
+	EmptyMedia,
+	EmptyTitle,
+} from "@/components/ui/empty";
+import {
+	InputGroup,
+	InputGroupAddon,
+	InputGroupInput,
+} from "@/components/ui/input-group";
+import { Spinner } from "@/components/ui/spinner";
+import { ContentList } from "../components/ContentList";
+import { PageHeader } from "../components/PageHeader";
 import { useDocumentMeta } from "../hooks/useDocumentMeta";
 import { useSearch } from "../hooks/useSearch";
+
+const ROUTE = { blog: "blog", talk: "talks", project: "projects" } as const;
+
+function Message({
+	title,
+	busy,
+	children,
+}: {
+	title: string;
+	busy?: boolean;
+	children?: string;
+}) {
+	return (
+		<Empty className="border">
+			<EmptyHeader>
+				<EmptyMedia variant="icon">
+					{busy ? <Spinner /> : <SearchIcon />}
+				</EmptyMedia>
+				<EmptyTitle>{title}</EmptyTitle>
+				{children && <EmptyDescription>{children}</EmptyDescription>}
+			</EmptyHeader>
+		</Empty>
+	);
+}
 
 export function Search() {
 	useDocumentMeta({
@@ -13,88 +52,49 @@ export function Search() {
 	const query = searchParams.get("q") || "";
 	const { results, ready, failed } = useSearch(query);
 
-	const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-		const value = e.target.value;
-		setSearchParams(value ? { q: value } : {}, { replace: true });
-	};
-
 	return (
-		<div className="space-y-16">
-			<header className="border-b-2 border-foreground/5 pb-12">
-				<h1 className="text-8xl md:text-[10rem] italic leading-none text-foreground tracking-tighter mb-8">
-					Search Results
-				</h1>
-				<div className="relative">
-					<input
-						type="text"
+		<div className="space-y-10">
+			<PageHeader title="Search Results">
+				<InputGroup className="mt-6 h-12 max-w-2xl">
+					<InputGroupAddon>
+						<SearchIcon />
+					</InputGroupAddon>
+					<InputGroupInput
+						type="search"
 						value={query}
-						onChange={handleSearchChange}
+						onChange={(e) =>
+							setSearchParams(e.target.value ? { q: e.target.value } : {}, {
+								replace: true,
+							})
+						}
 						placeholder="Search blog & projects..."
-						className="w-full bg-transparent py-4 text-3xl md:text-4xl italic font-light focus:outline-none transition-colors placeholder:opacity-20 text-foreground tracking-tighter border-b border-foreground/10"
+						aria-label="Search"
+						className="text-base"
 					/>
-				</div>
-			</header>
+				</InputGroup>
+			</PageHeader>
 
-			<div className="flex flex-col gap-px bg-foreground/10 border border-foreground/5 shadow-2xl overflow-hidden">
-				{results.length > 0 ? (
-					results.map(({ item }, i) => (
-						<RouterLink
-							key={`${item.type}-${item.slug}`}
-							to={`/${item.type === "blog" ? "blog" : "projects"}/${item.slug}`}
-							className="bg-background p-12 md:p-16 group hover:bg-accent transition-all duration-500 block border-b border-foreground/5 last:border-0"
-						>
-							<div className="max-w-7xl mx-auto grid md:grid-cols-12 gap-12 items-center">
-								<div className="md:col-span-3">
-									<span className="text-[10px] font-bold text-primary uppercase tracking-widest italic block mb-2">
-										{item.type.toUpperCase()} {/* // */}{" "}
-										{item.date.toUpperCase()}
-									</span>
-									<span className="text-[9px] font-black opacity-20 uppercase tracking-[0.3em]">
-										RESULT_00{i + 1}
-									</span>
-								</div>
-								<div className="md:col-span-7">
-									<h2 className="text-4xl md:text-5xl italic group-hover:text-primary group-hover:translate-x-4 transition-all duration-500 text-foreground">
-										<MarkdownText content={item.title} />
-									</h2>
-									<p className="text-lg opacity-40 font-light italic mt-6 line-clamp-2 text-foreground">
-										<MarkdownText content={item.description} />
-									</p>
-								</div>
-								<div className="md:col-span-2 flex justify-end">
-									<div className="w-12 h-12 border border-foreground/10 rounded-full flex items-center justify-center group-hover:bg-primary group-hover:border-primary group-hover:text-white transition-all text-foreground text-2xl font-serif">
-										→
-									</div>
-								</div>
-							</div>
-						</RouterLink>
-					))
-				) : query && failed ? (
-					<div className="bg-background p-32 text-center">
-						<p className="text-2xl italic opacity-40 text-foreground">
-							Search is unavailable right now. Reload the page to try again.
-						</p>
-					</div>
-				) : query && !ready ? (
-					<div className="bg-background p-32 text-center">
-						<p className="text-2xl italic opacity-40 text-foreground animate-pulse">
-							Searching…
-						</p>
-					</div>
-				) : query ? (
-					<div className="bg-background p-32 text-center">
-						<p className="text-2xl italic opacity-40 text-foreground">
-							No results found for "{query}"
-						</p>
-					</div>
-				) : (
-					<div className="bg-background p-32 text-center">
-						<p className="text-2xl italic opacity-40 text-foreground">
-							Enter a search term to find blog posts and projects.
-						</p>
-					</div>
-				)}
-			</div>
+			{results.length > 0 ? (
+				<ContentList
+					entries={results.map(({ item }) => ({
+						key: `${item.type}-${item.slug}`,
+						to: `/${ROUTE[item.type]}/${item.slug}`,
+						title: item.title,
+						description: item.description,
+						meta: `${item.type} · ${item.date}`,
+					}))}
+				/>
+			) : query && failed ? (
+				<Message title="Search is unavailable right now.">
+					Reload the page to try again.
+				</Message>
+			) : query && !ready ? (
+				<Message title="Searching…" busy />
+			) : query ? (
+				<Message title={`No results found for "${query}"`} />
+			) : (
+				<Message title="Enter a search term to find blog posts and projects." />
+			)}
 		</div>
 	);
 }

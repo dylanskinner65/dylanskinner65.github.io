@@ -1,419 +1,814 @@
-import { motion } from "framer-motion";
+import { ArrowRight, ArrowUpRight } from "lucide-react";
+import { type ReactNode, useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
-import { GenerativeTopology } from "../components/GenerativeTopology";
-import { Magnetic } from "../components/Magnetic";
+import {
+	Accordion,
+	AccordionContent,
+	AccordionItem,
+	AccordionTrigger,
+} from "@/components/ui/accordion";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Empty, EmptyDescription } from "@/components/ui/empty";
+import {
+	Item,
+	ItemActions,
+	ItemContent,
+	ItemDescription,
+	ItemGroup,
+	ItemMedia,
+	ItemTitle,
+} from "@/components/ui/item";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { cn } from "@/lib/utils";
+import {
+	LatentExplorer,
+	useLatentLayout,
+} from "../components/latent/LatentExplorer";
+import {
+	LatentFocusMap,
+	type LatentRef,
+	resolveRefs,
+} from "../components/latent/LatentFocusMap";
+import { TOPIC_COLORS } from "../components/latent/LatentSpace";
 import { MarkdownText } from "../components/MarkdownText";
-import { getAllPosts, getAllTalks } from "../hooks/useContent";
+import { getAllPosts, getAllProjects, getAllTalks } from "../hooks/useContent";
 import { useDocumentMeta } from "../hooks/useDocumentMeta";
+
+interface Job {
+	company: string;
+	role: string;
+	years: string;
+	/** What lights up on the map when this job is hovered. */
+	refs: LatentRef[];
+	body: ReactNode;
+	/** Chips; `em` is the highlighted number, if any. */
+	links?: { href: string; label: string }[];
+	/** The deeper layer: what I own and selected outcomes. */
+	detail?: JobDetail;
+}
+
+interface Outcome {
+	title: string;
+	/** One line shown while the row is collapsed. */
+	summary: string;
+	did: ReactNode;
+	results: string[];
+	/** How the numbers were measured, and their limits. */
+	measured?: string;
+	/** Posts that light up on the side map; empty if I haven't written one. */
+	refs: LatentRef[];
+}
+
+interface JobDetail {
+	context: string;
+	owns: { k: string; v: string }[];
+	work: Outcome[];
+	also: string[];
+	askMe: string;
+}
+
+const JOBS: Job[] = [
+	{
+		company: "SchoolAI",
+		role: "AI Engineer",
+		years: "Mar 2025 – now",
+		refs: ["topic:0"],
+		body: (
+			<>
+				My title is AI Engineer, and most of my work is the AI side of SchoolAI:
+				picking models, writing evals, and working with our inference vendors.
+				When someone wants to change a model or a prompt, I'm usually who they
+				run it by.
+			</>
+		),
+		detail: {
+			context:
+				"SchoolAI builds AI tools for teachers and students. From Oct 25 to Nov 23, 2026 the platform served 12.4B tokens a day across 51 production agents. That is the platform's scale, not my output, but it is where my decisions land.",
+			owns: [
+				{
+					k: "Model selection",
+					v: "Which model runs each agent, and when we switch.",
+				},
+				{
+					k: "Evals",
+					v: "How we tell whether a model or prompt change made things better, safety included.",
+				},
+				{
+					k: "Cost",
+					v: "What an agent run costs, and lowering it without losing quality.",
+				},
+				{
+					k: "Inference vendors",
+					v: "Evaluation, negotiation, rate limits and capacity planning.",
+				},
+				{ k: "Agent infrastructure", v: "Our internal TypeScript Agent SDK." },
+			],
+			work: [
+				{
+					title: "Student-safety alerts",
+					summary: "p50 2.4s → 0.21s · false alarms 26/144 → 7/144",
+					did: (
+						<>
+							Critical alerts screen 360K to 415K student messages every school
+							day. A missed alert is the worst outcome; false alarms are next,
+							because they teach people to ignore alerts. I replaced a chain of
+							LLM guardrails with a small decision model that answers seven
+							questions about each message. Clear messages pass without a
+							generative model, likely alerts get a short explanation, and
+							uncertain cases or provider failures go to a stronger model. I
+							also wrote the labeling guide and the held-out evals, and rolled
+							it out behind a flag.
+						</>
+					),
+					results: [
+						"p50 latency: about 2.4s → 0.21s",
+						"Estimated cost per screened message: down about 73%",
+						"False alarms: 26 of 144 → 7 of 144, with no missed alerts on the held-out positives",
+						"False alarms on role-play: 17 of 32 → 1 of 32",
+					],
+					measured:
+						"Latency is production p50. Cost is an estimate from production telemetry. The false-alarm counts come from small held-out synthetic sets, not live traffic, so I show counts rather than percentages.",
+					refs: [],
+				},
+				{
+					title: "Cost per agent run",
+					summary: "average cost per run down 52.8%",
+					did: (
+						<>
+							I changed models and prompts across our app experiences, judging
+							each change on cost per run and on our evals, including safety.
+						</>
+					),
+					results: [
+						"Average cost per agent run: down 52.8% across app experiences",
+						"On one user-facing agent: cost per run down 75% while its safety eval rose from 90% to 94.5%",
+					],
+					refs: ["blog/prompting-an-agent"],
+				},
+				{
+					title: "Agent SDK",
+					summary: "~25 features migrated, legacy engine retired",
+					did: (
+						<>
+							I co-built our internal TypeScript Agent SDK with the apprentice I
+							was mentoring and led its launch. It handles what every agent
+							needs: model fallbacks, prompt caching, MCP tools and streaming
+							timeouts. Then I moved about 25 AI features onto it and retired
+							the legacy workflow engine.
+						</>
+					),
+					results: [
+						"New agents start with fallbacks, caching and tools already handled",
+						"One code path for AI features instead of two",
+					],
+					refs: [
+						"blog/agents-are-just-a-while-loop",
+						"blog/choosing-an-agent-framework",
+						"blog/tools-as-ux-for-the-model",
+					],
+				},
+				{
+					title: "Worksheet grader",
+					summary: "98.1% agreement with teachers · 81% graded by code",
+					did: (
+						<>
+							A tiered grader for photographed classwork. Code grades what it
+							can, a decision model takes the next tier, and a frontier model
+							sees only what is left.
+						</>
+					),
+					results: [
+						"98.1% agreement with teacher grades",
+						"No wrong full-credit awards",
+						"81% of questions graded by code alone",
+					],
+					measured:
+						"Compared with teacher grades on 31 real papers (314 questions). A small set, so treat it as indicative.",
+					refs: [],
+				},
+				{
+					title: "Back-to-school capacity",
+					summary: "no large minimum commitment",
+					did: (
+						<>
+							I led the inference vendor evaluation and capacity planning for
+							back-to-school traffic: a dedicated GPU proof of concept, capacity
+							forecasts from observed school-hour traffic, and negotiated rate
+							limits.
+						</>
+					),
+					results: [
+						"The capacity and rate limits we needed, without a large minimum commitment",
+					],
+					measured: "I don't share vendor names, prices or terms.",
+					refs: [],
+				},
+				{
+					title: "KORA child-safety benchmark",
+					summary: "runs against our agents, ~20× faster harness",
+					did: (
+						<>
+							I extended the KORA child-safety benchmark with adapters for our
+							teacher and student agents and added repeatable, resumable
+							campaigns, then made its harness about 20× faster.
+						</>
+					),
+					results: [
+						"We can run an outside benchmark against the agents students actually use, and rerun it after every change",
+					],
+					refs: [],
+				},
+			],
+			also: [
+				"Cut CI test time from 15m38s to 1m31s.",
+				"Mentored a UVU apprentice, who was then hired full-time.",
+			],
+			askMe:
+				"choosing or switching a model, changing a prompt on an agent that matters, evals, cost per run, and inference capacity.",
+		},
+	},
+	{
+		company: "e-TeleQuote",
+		role: "Data Scientist",
+		years: "2024 – 2025",
+		refs: [
+			"blog/mle",
+			"blog/linear-regression",
+			"blog/aic-bic",
+			"blog/gradient-boosting",
+			"blog/xgboost",
+			"blog/kernel-density-estimation",
+		],
+		body: (
+			<>
+				I worked with the finance and sales teams to turn their data into
+				decisions, using Bayesian hierarchical models, CatBoost and
+				gamma-Poisson models.
+			</>
+		),
+	},
+	{
+		company: "BYU Mathematics",
+		role: "Research Assistant",
+		years: "2021 – 2024",
+		refs: [
+			"topic:5",
+			"projects/deep-knots-rl",
+			"blog/ppo",
+			"talks/theoretical-math-and-deep-rl",
+			"talks/braid-representations-and-knot-theory",
+			"talks/using-deep-rl-to-generate-slice-surfaces",
+		],
+		body: (
+			<>
+				With{" "}
+				<a
+					href="https://science.byu.edu/directory/mark-hughes"
+					target="_blank"
+					rel="noreferrer"
+					className="text-primary underline-offset-4 hover:underline"
+				>
+					Dr. Mark Hughes
+				</a>
+				, I trained PPO agents to find slice surfaces of knots, an approach to
+				computing their 4D slice genus. I presented the work at JMM in Boston
+				and San Francisco and wrote it up as my honors thesis.
+			</>
+		),
+		links: [
+			{
+				href: "/slides/using-deep-rl-to-generate-slice-surfaces.pdf",
+				label: "JMM Boston slides",
+			},
+			{
+				href: "/slides/braid-representations-and-knot-theory.pdf",
+				label: "JMM SF slides",
+			},
+			{
+				href: "/Using Deep Learning Techniques to Find the 4D Slice Genus of a Kn.pdf",
+				label: "thesis (PDF)",
+			},
+		],
+	},
+];
+
+const byDateDesc = <T extends { date: string }>(a: T, b: T) =>
+	new Date(b.date).getTime() - new Date(a.date).getTime();
+
+function fmtDate(date: string, opts: Intl.DateTimeFormatOptions) {
+	return new Date(`${date}T12:00:00`).toLocaleDateString("en-US", opts);
+}
+
+type OnLight = (v: { refs: LatentRef[]; label: string }) => void;
+
+function SectionHeading({
+	children,
+	to,
+	more,
+}: {
+	children: ReactNode;
+	to?: string;
+	more?: string;
+}) {
+	return (
+		<div className="mb-6 flex items-baseline justify-between border-b pb-3">
+			<h2 className="font-serif text-3xl italic tracking-tight sm:text-4xl">
+				{children}
+			</h2>
+			{to && (
+				<Button
+					asChild
+					variant="link"
+					size="sm"
+					className="h-auto p-0 text-sm text-muted-foreground hover:text-primary"
+				>
+					<RouterLink to={to}>
+						{more ?? "all"}
+						<ArrowRight />
+					</RouterLink>
+				</Button>
+			)}
+		</div>
+	);
+}
+
+/**
+ * Hovering or focusing anything inside lights `refs` on the side map. The
+ * light stays on after the pointer leaves, so the list under the map can be
+ * clicked.
+ */
+function Lights({
+	refs,
+	label,
+	onLight,
+	active = false,
+	className,
+	children,
+}: {
+	refs: LatentRef[];
+	label: string;
+	onLight: OnLight;
+	active?: boolean;
+	className?: string;
+	children: ReactNode;
+}) {
+	return (
+		// biome-ignore lint/a11y/noStaticElementInteractions: hover only previews; the links inside are the real controls
+		<div
+			className={cn(
+				"group/light -mx-4 rounded-lg px-4 transition-colors hover:bg-accent/60",
+				active && "bg-accent/60",
+				className,
+			)}
+			onMouseEnter={() => onLight({ refs, label })}
+			onFocus={() => onLight({ refs, label })}
+		>
+			{children}
+		</div>
+	);
+}
+
+function Label({ children }: { children: ReactNode }) {
+	return <h4 className="mb-2 font-serif text-lg italic">{children}</h4>;
+}
+
+/** What I own, then selected outcomes as rows that open in place. */
+function JobDetailView({
+	detail,
+	company,
+	onLight,
+	litLabel,
+}: {
+	detail: JobDetail;
+	company: string;
+	onLight: OnLight;
+	litLabel?: string;
+}) {
+	const labelOf = (w: Outcome) => `${company}: ${w.title.toLowerCase()}`;
+	const light = (w: Outcome) => onLight({ refs: w.refs, label: labelOf(w) });
+	const [open, setOpen] = useState(() =>
+		detail.work.slice(0, 1).map((w) => w.title),
+	);
+
+	return (
+		<div className="mt-5 space-y-6">
+			<p className="max-w-[64ch] text-sm leading-relaxed text-muted-foreground">
+				{detail.context}
+			</p>
+
+			<div>
+				<Label>What I own</Label>
+				<dl className="grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[10.5rem_1fr]">
+					{detail.owns.map((o) => (
+						<div key={o.k} className="contents">
+							<dt className="font-medium">{o.k}</dt>
+							<dd className="text-foreground/80">{o.v}</dd>
+						</div>
+					))}
+				</dl>
+			</div>
+
+			<div>
+				<Label>Selected work</Label>
+				<Accordion
+					type="multiple"
+					value={open}
+					onValueChange={(next) => {
+						const opened = next.find((t) => !open.includes(t));
+						const w = detail.work.find((x) => x.title === opened);
+						if (w) light(w);
+						setOpen(next);
+					}}
+					className="border-y"
+				>
+					{detail.work.map((w) => (
+						<AccordionItem
+							key={w.title}
+							value={w.title}
+							className={cn(
+								"-mx-2 rounded-md px-2 transition-colors",
+								litLabel === labelOf(w) && "bg-accent/60",
+							)}
+							onMouseEnter={() => light(w)}
+							onFocus={(e) => {
+								// the row's own refs, not the whole job's
+								e.stopPropagation();
+								light(w);
+							}}
+						>
+							<AccordionTrigger className="py-2.5 font-sans hover:no-underline">
+								<span className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+									<span className="text-sm font-medium">{w.title}</span>
+									<span className="font-mono text-xs font-normal tabular-nums text-muted-foreground">
+										{w.summary}
+									</span>
+								</span>
+							</AccordionTrigger>
+							<AccordionContent className="space-y-3 leading-relaxed">
+								<p className="max-w-[60ch] text-foreground/85">{w.did}</p>
+								<ul className="max-w-[60ch] list-disc space-y-1 pl-5 text-sm tabular-nums marker:text-primary">
+									{w.results.map((r) => (
+										<li key={r}>{r}</li>
+									))}
+								</ul>
+								{w.measured && (
+									<p className="max-w-[64ch] text-xs text-muted-foreground">
+										<span className="font-medium text-foreground/70">
+											How it was measured:
+										</span>{" "}
+										{w.measured}
+									</p>
+								)}
+							</AccordionContent>
+						</AccordionItem>
+					))}
+				</Accordion>
+				<p className="mt-3 max-w-[64ch] text-sm text-foreground/80">
+					<span className="mr-2 font-medium text-foreground">Also:</span>
+					{detail.also.join(" ")}
+				</p>
+			</div>
+
+			<p className="text-sm text-foreground/85">
+				<span className="font-medium text-foreground">Happy to talk about</span>{" "}
+				{detail.askMe}
+			</p>
+		</div>
+	);
+}
 
 export function Home() {
 	useDocumentMeta({
-		title: "Dylan Skinner | Data Science & Topology",
+		title: "Dylan Skinner | AI engineering, math and code",
 		description:
-			"Dylan Skinner is an AI Engineer and researcher exploring agentic AI systems and 4D topological manifold analysis.",
+			"Dylan Skinner is an AI engineer at SchoolAI. Everything he has written, on agents, reinforcement learning, optimization and topology, laid out as a 3D map you can search by meaning.",
 	});
 
-	const latestPosts = [...getAllPosts()]
-		.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-		.slice(0, 3);
+	const { layout } = useLatentLayout();
+	const [lit, setLit] = useState<{ refs: LatentRef[]; label: string } | null>(
+		null,
+	);
+	const litDocs = layout && lit ? resolveRefs(layout, lit.refs) : null;
 
-	const featured = latestPosts[0];
-	const others = latestPosts.slice(1);
-	const latestTalks = [...getAllTalks()]
-		.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-		.slice(0, 3);
-
-	const springConfig = { stiffness: 300, damping: 20 };
-
-	const experience = [
-		{
-			company: "SchoolAI",
-			role: "AI Engineer",
-			date: "2025 — Present",
-			desc: (
-				<div className="space-y-6">
-					<p className="text-2xl font-light italic leading-relaxed opacity-70 max-w-3xl text-foreground text-pretty">
-						Architecting a platform serving{" "}
-						<span className="text-primary font-medium italic">
-							3B tokens/day
-						</span>
-						. Slashed LLM costs by{" "}
-						<span className="text-primary font-medium italic">$8k/day</span>{" "}
-						through vendor optimization and prompt caching. Built a custom
-						internal Agent SDK and migrated core product workflows to agentic
-						architectures.
-					</p>
-					<div className="flex flex-wrap gap-x-6 gap-y-2 text-[10px] font-black uppercase tracking-widest opacity-60">
-						<span>Agent SDK</span>
-						<span>Agentic Workflows</span>
-						<span>LLM Infrastructure</span>
-						<span>Vendor Strategy</span>
-						<span>Cost Optimization</span>
-					</div>
-				</div>
-			),
-		},
-		{
-			company: "e-TeleQuote",
-			role: "Data Scientist",
-			date: "2024 — 2025",
-			desc: (
-				<>
-					Worked closely with financial planning and sales teams to obtain
-					data-driven insights. Models included{" "}
-					<span className="text-primary font-medium italic">
-						bayesian hierarchical models
-					</span>
-					, CatBoost, and gamma-poisson architectures.
-				</>
-			),
-		},
-		{
-			company: "BYU Research",
-			role: "Mathematics Research Assistant",
-			date: "2021 — 2024",
-			desc: (
-				<div className="space-y-4 text-foreground/70 text-pretty">
-					<p>
-						Research assistant for{" "}
-						<a
-							href="https://science.byu.edu/directory/mark-hughes"
-							target="_blank"
-							className="text-primary underline underline-offset-4"
-							rel="noreferrer"
-						>
-							Dr. Mark Hughes
-						</a>
-						. Applied deep reinforcement learning (PPO) to 4D topology.
-						Presented at JMM Boston/SF and published an honors thesis.
-					</p>
-					<div className="flex flex-wrap gap-x-6 gap-y-2 text-[10px] font-black uppercase tracking-widest opacity-60">
-						<a
-							href="/slides/using-deep-rl-to-generate-slice-surfaces.pdf"
-							target="_blank"
-							className="hover:text-primary transition-colors underline decoration-2 underline-offset-4"
-							rel="noreferrer"
-						>
-							JMM Boston
-						</a>
-						<a
-							href="/slides/braid-representations-and-knot-theory.pdf"
-							target="_blank"
-							className="hover:text-primary transition-colors underline decoration-2 underline-offset-4"
-							rel="noreferrer"
-						>
-							JMM San Fran
-						</a>
-						<a
-							href="/slides/theoretical-math-and-deep-rl.pdf"
-							target="_blank"
-							className="hover:text-primary transition-colors underline decoration-2 underline-offset-4"
-							rel="noreferrer"
-						>
-							MLOps Talk
-						</a>
-						<a
-							href="/Using Deep Learning Techniques to Find the 4D Slice Genus of a Kn.pdf"
-							target="_blank"
-							className="hover:text-primary transition-colors underline decoration-2 underline-offset-4"
-							rel="noreferrer"
-						>
-							Honors Thesis
-						</a>
-					</div>
-				</div>
-			),
-		},
-		{
-			company: "Harbor Health",
-			role: "Data Science Intern",
-			date: "2023",
-			desc: "Developed time series forecasting and LLM-based data matching systems for healthcare optimization.",
-		},
-		{
-			company: "BYU TA",
-			role: "R Programming Teaching Assistant",
-			date: "2022",
-			desc: "Instructed students in statistical modeling and tidyverse-based visualization in R.",
-		},
-	];
-
-	// GPU-Accelerated Page-Load Mount Entrance Variations
-	const fadeInUp = {
-		initial: { opacity: 0, y: 30 },
-		animate: { opacity: 1, y: 0 },
-		transition: { duration: 0.8, ease: [0.16, 1, 0.3, 1] },
+	const postTopic = (slug: string) => {
+		if (!layout) return null;
+		const [i] = resolveRefs(layout, [`blog/${slug}`]);
+		return i === undefined ? null : layout.docs[i].topic;
 	};
 
-	const bioSpring = {
-		initial: { opacity: 0, x: -30 },
-		animate: { opacity: 1, x: 0 },
-		transition: { type: "spring", stiffness: 90, damping: 20, delay: 0.25 },
-	};
+	const latest = [...getAllPosts()].sort(byDateDesc).slice(0, 3);
+	const projects = [...getAllProjects()].sort(byDateDesc);
+	const talks = [...getAllTalks()].sort(byDateDesc);
 
-	const photoSpring = {
-		initial: { opacity: 0, scale: 0.96 },
-		animate: { opacity: 1, scale: 1 },
-		transition: { type: "spring", stiffness: 70, damping: 22, delay: 0.35 },
-	};
+	const sideCard = (
+		<Card className="gap-3 py-4">
+			<CardHeader className="px-4">
+				<CardTitle
+					aria-live="polite"
+					className="min-h-[2.5rem] font-serif text-lg font-normal leading-snug"
+				>
+					{lit
+						? lit.label
+						: "Hover a post, job, project or talk to see where it sits."}
+				</CardTitle>
+			</CardHeader>
+			<CardContent className="space-y-3 px-4">
+				{layout && (
+					<LatentFocusMap
+						layout={layout}
+						docs={litDocs}
+						className="aspect-square"
+					/>
+				)}
+				{layout && (
+					<ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+						{layout.topics.map((t, i) => (
+							<li key={t.id} className="flex items-center gap-1.5">
+								<span
+									aria-hidden="true"
+									className="size-1.5 rounded-full"
+									style={{ background: TOPIC_COLORS[i] }}
+								/>
+								{t.label}
+							</li>
+						))}
+					</ul>
+				)}
+				{litDocs?.length === 0 && (
+					<Empty className="p-4 md:p-4">
+						<EmptyDescription>
+							I haven't written about this one yet.
+						</EmptyDescription>
+					</Empty>
+				)}
+				{layout && !!litDocs?.length && (
+					<ScrollArea className="[&>[data-slot=scroll-area-viewport]]:max-h-48">
+						<ItemGroup>
+							{litDocs.map((i) => {
+								const d = layout.docs[i];
+								return (
+									<Item key={d.id} asChild size="sm" className="px-2 py-1.5">
+										<RouterLink to={d.href}>
+											<ItemMedia>
+												<span
+													className="size-1.5 rounded-full"
+													style={{ background: TOPIC_COLORS[d.topic] }}
+												/>
+											</ItemMedia>
+											<ItemContent className="min-w-0">
+												<ItemTitle className="block w-full truncate font-normal">
+													{d.title}
+												</ItemTitle>
+											</ItemContent>
+											<ArrowUpRight className="size-3 opacity-50" />
+										</RouterLink>
+									</Item>
+								);
+							})}
+						</ItemGroup>
+					</ScrollArea>
+				)}
+			</CardContent>
+		</Card>
+	);
 
 	return (
-		<div className="space-y-16 sm:space-y-24 md:space-y-32">
-			{/* Animated Hero Section */}
-			<section className="relative -mt-4 sm:-mt-8 md:-mt-12 overflow-hidden py-16 sm:py-24 md:py-32">
-				{/* Generative 4D Topology Backdrop */}
-				<GenerativeTopology />
-
-				<div className="max-w-7xl w-full mx-auto relative z-10 space-y-12 sm:space-y-16">
-					{/* Top Grid: Split Row for Name & Face */}
-					<div className="flex flex-col lg:grid lg:grid-cols-12 gap-8 md:gap-12 items-start relative pt-4 md:pt-4">
-						<div className="lg:col-span-8 relative w-full space-y-6 sm:space-y-8">
-							<motion.div
-								variants={fadeInUp}
-								initial="initial"
-								animate="animate"
-								className="origin-left z-30 relative"
-							>
-								<h1 className="text-5xl sm:text-7xl md:text-8xl lg:text-[10rem] leading-none italic tracking-tighter text-foreground text-pretty pb-2 sm:pb-4">
-									Dylan Skinner
-								</h1>
-							</motion.div>
-
-							<motion.div
-								initial={{ opacity: 0, y: 20 }}
-								animate={{ opacity: 1, y: 0 }}
-								transition={{
-									duration: 0.8,
-									delay: 0.1,
-									ease: [0.16, 1, 0.3, 1],
-								}}
-								className="space-y-4 sm:space-y-6"
-							>
-								<h2 className="text-lg sm:text-xl md:text-2xl lg:text-3xl italic opacity-40 font-light text-foreground text-pretty">
-									AI Engineer. Researcher.
-								</h2>
-								<p className="text-base sm:text-lg md:text-xl lg:text-2xl font-light italic leading-relaxed opacity-60 max-w-2xl text-foreground text-pretty">
-									Technical explorations into high-fidelity AI agents and
-									four-dimensional topological manifold analysis.
-								</p>
-							</motion.div>
-						</div>
-
-						<div className="lg:col-span-4 w-full mt-8 lg:mt-0">
-							<motion.div
-								variants={photoSpring}
-								initial="initial"
-								animate="animate"
-								className="relative group z-10 max-w-sm mx-auto lg:max-w-none"
-							>
-								<div className="absolute -inset-4 border border-foreground/5 transition-colors group-hover:border-primary/20"></div>
-								<img
-									src="/me.webp"
-									alt="Dylan Skinner"
-									className="w-full aspect-[3/4] object-cover border-4 border-white shadow-xl sm:shadow-2xl transition-all duration-700"
-								/>
-							</motion.div>
-						</div>
-					</div>
-
-					{/* Bottom Grid: Full Width Bio Box */}
-					<motion.div
-						variants={bioSpring}
-						initial="initial"
-						animate="animate"
-						className="w-full z-20"
-					>
-						<div className="p-8 sm:p-16 md:p-24 border border-foreground/5 bg-background shadow-[0_20px_50px_rgba(0,0,0,0.05)] lg:shadow-[0_40px_100px_rgba(0,0,0,0.1)]">
-							<p className="text-lg sm:text-xl md:text-2xl lg:text-3xl italic font-light leading-relaxed opacity-80 text-foreground text-pretty">
-								I am an{" "}
-								<span className="text-primary font-medium italic underline underline-offset-8 decoration-1">
-									AI Engineer
-								</span>{" "}
-								currently pursuing my Master's at Georgia Tech. I focus on
-								autonomous workflows and the geometric foundations of deep
-								reinforcement learning.
+		<div>
+			{/* Hero: the whole first screen is the map */}
+			<section className="relative left-1/2 w-screen -translate-x-1/2 -mt-4 sm:-mt-8">
+				<LatentExplorer
+					contentClassName="mx-auto max-w-[77rem] sm:px-10 md:px-18"
+					mapClassName="lg:right-[38%]"
+					className="h-[calc(100svh-13rem)] min-h-[480px] max-h-[960px] md:h-[calc(100svh-17rem)] w-full border-y"
+				>
+					<div className="flex items-start gap-4 lg:grid lg:grid-cols-12 lg:gap-12">
+						<div className="max-w-xl space-y-2 lg:col-span-7">
+							<h1 className="font-serif text-4xl italic leading-none tracking-tight sm:text-6xl">
+								Dylan Skinner
+							</h1>
+							<p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
+								AI engineer at SchoolAI and a Master's student at Georgia Tech.
+								I write about <em className="text-foreground">agents</em>,{" "}
+								<em className="text-foreground">RL</em> and{" "}
+								<em className="text-foreground">optimization</em>, and the math
+								underneath them. Every dot here is a section of something I
+								wrote; drag to turn it, or search by meaning.
 							</p>
-							<div className="mt-8 sm:mt-12 md:mt-16 flex items-center gap-8 sm:gap-12">
-								<Magnetic strength={0.2}>
-									<RouterLink
-										to="/blog"
-										className="inline-block px-8 py-4 sm:px-12 sm:py-6 bg-foreground text-background font-black uppercase tracking-widest text-[9px] sm:text-[10px] hover:scale-105 transition-all shadow-lg sm:shadow-xl text-center active:scale-95"
+						</div>
+						<img
+							src="/me.webp"
+							alt="Dylan Skinner"
+							className="hidden aspect-[4/5] max-h-[min(30rem,calc(100svh-24rem))] w-full rounded-xl object-cover object-[50%_20%] lg:col-span-5 lg:block"
+						/>
+					</div>
+				</LatentExplorer>
+			</section>
+
+			{/* Work, projects and talks, wired to the side map */}
+			<section className="mt-20 grid gap-12 sm:mt-28 lg:grid-cols-12">
+				<div className="space-y-20 lg:col-span-7">
+					{/* Latest writing */}
+					<div id="latest">
+						<SectionHeading to="/blog" more="all writing">
+							Latest
+						</SectionHeading>
+						<div className="space-y-1">
+							{latest.map((post) => {
+								const topic = postTopic(post.slug);
+								return (
+									<Lights
+										key={post.slug}
+										refs={[`blog/${post.slug}`]}
+										label={post.title}
+										onLight={setLit}
+										active={lit?.label === post.title}
+										className="py-4"
 									>
-										Explore Research Blog
-									</RouterLink>
-								</Magnetic>
-							</div>
+										<div className="flex items-baseline justify-between gap-4">
+											<RouterLink
+												to={`/blog/${post.slug}`}
+												className="flex items-baseline gap-2.5 font-serif text-xl hover:text-primary"
+											>
+												{topic !== null && (
+													<span
+														aria-hidden="true"
+														className="size-2 shrink-0 -translate-y-0.5 rounded-full"
+														style={{ background: TOPIC_COLORS[topic] }}
+													/>
+												)}
+												<MarkdownText content={post.title} />
+											</RouterLink>
+											<span className="shrink-0 font-mono text-xs text-muted-foreground">
+												{fmtDate(post.date, { month: "short", day: "numeric" })}
+											</span>
+										</div>
+										<p className="mt-1.5 max-w-[60ch] text-[15px] leading-relaxed text-foreground/85">
+											<MarkdownText content={post.description} />
+										</p>
+									</Lights>
+								);
+							})}
 						</div>
-					</motion.div>
-				</div>
-			</section>
-
-			{/* Executive Ledger */}
-			<section
-				id="experience"
-				className="relative z-40 lg:-mt-24 mt-0 drafting-marker drafting-marker-tr drafting-marker-bl"
-			>
-				<div className="flex items-baseline justify-between mb-8 sm:mb-16 border-b-2 border-foreground/5 pb-4 sm:pb-8 relative">
-					{/* Massive Watermark Numeral */}
-					<span className="absolute -top-12 -left-6 text-[8rem] sm:text-[12rem] md:text-[16rem] font-sans font-black opacity-[0.02] dark:opacity-[0.01] select-none pointer-events-none">
-						01
-					</span>
-					<h2 className="text-4xl sm:text-5xl md:text-7xl font-serif italic leading-none text-foreground relative z-10">
-						Experience
-					</h2>
-				</div>
-
-				<div className="grid gap-px bg-foreground/10 border border-foreground/5 shadow-xl sm:shadow-2xl overflow-hidden">
-					{experience.map((exp, i) => (
-						<motion.div
-							key={exp.company}
-							initial={{ opacity: 0, y: 20 }}
-							whileInView={{ opacity: 1, y: 0 }}
-							viewport={{ once: true }}
-							transition={{ delay: i * 0.1, ...springConfig }}
-							className="bg-background p-8 sm:p-16 md:p-24 flex flex-col md:grid md:grid-cols-12 gap-6 sm:gap-8 hover:bg-accent transition-colors group border-b border-foreground/5 last:border-0"
-						>
-							<div className="md:col-span-3">
-								<span className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-primary italic opacity-60">
-									{exp.date}
-								</span>
-								<h3 className="mt-1 sm:mt-2 text-2xl sm:text-3xl md:text-4xl lg:text-5xl italic leading-none text-foreground">
-									{exp.company}
-								</h3>
-							</div>
-							<div className="md:col-span-9">
-								<span className="text-[10px] sm:text-xs font-black uppercase tracking-widest opacity-40 block mb-2 sm:mb-4 text-foreground">
-									{exp.role}
-								</span>
-								<div className="text-base sm:text-lg md:text-xl lg:text-2xl font-light italic leading-relaxed opacity-70 max-w-3xl text-foreground text-pretty">
-									{exp.desc}
-								</div>
-							</div>
-						</motion.div>
-					))}
-				</div>
-			</section>
-
-			{/* Featured Blog */}
-			<section
-				id="blog"
-				className="pb-16 sm:pb-32 drafting-marker drafting-marker-tr drafting-marker-bl"
-			>
-				<div className="flex flex-col sm:flex-row sm:items-baseline justify-between mb-12 sm:mb-24 border-b-2 border-foreground/5 pb-4 sm:pb-8 gap-4 relative">
-					{/* Massive Watermark Numeral */}
-					<span className="absolute -top-12 -left-6 text-[8rem] sm:text-[12rem] md:text-[16rem] font-sans font-black opacity-[0.02] dark:opacity-[0.01] select-none pointer-events-none">
-						02
-					</span>
-					<h2 className="text-4xl sm:text-5xl md:text-7xl font-serif italic leading-none text-foreground text-pretty relative z-10">
-						My Blog.
-					</h2>
-					<RouterLink
-						to="/blog"
-						className="text-[9px] sm:text-[10px] font-black uppercase tracking-[0.2em] sm:tracking-[0.3em] hover:text-primary opacity-40 hover:opacity-100 transition-all text-foreground text-pretty z-10"
-					>
-						View All Entries →
-					</RouterLink>
-				</div>
-
-				<div className="flex flex-col lg:grid lg:grid-cols-12 gap-px bg-foreground/10 border border-foreground/5 shadow-xl sm:shadow-2xl overflow-hidden">
-					<motion.div
-						transition={springConfig}
-						className="lg:col-span-7 bg-background p-8 sm:p-16 md:p-24 flex flex-col justify-between gap-12 sm:gap-16"
-					>
-						<div>
-							<span className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-primary mb-4 sm:mb-6 block italic">
-								{featured.date.toUpperCase()}
-							</span>
-							<h3 className="text-4xl sm:text-5xl md:text-7xl italic leading-[0.9] mb-6 sm:mb-8 text-foreground text-pretty">
-								<MarkdownText content={featured.title} />
-							</h3>
-							<p className="text-base sm:text-lg md:text-xl lg:text-2xl font-light italic opacity-60 leading-relaxed line-clamp-3 text-pretty text-foreground">
-								<MarkdownText content={featured.description} />
+					</div>
+					<div id="experience">
+						<SectionHeading>Work</SectionHeading>
+						<div className="space-y-2">
+							{JOBS.map((job) => (
+								<Lights
+									key={job.company}
+									refs={job.refs}
+									label={`${job.company}: related writing`}
+									onLight={setLit}
+									active={
+										!job.detail &&
+										lit?.label === `${job.company}: related writing`
+									}
+									// a long job tints its outcome rows instead of the whole block
+									className={cn("py-5", job.detail && "hover:bg-transparent")}
+								>
+									<div className="flex items-baseline justify-between gap-4">
+										<h3 className="font-serif text-2xl">
+											{job.company}
+											<span className="ml-2 font-sans text-sm text-muted-foreground">
+												{job.role}
+											</span>
+										</h3>
+										<span className="shrink-0 font-mono text-xs text-muted-foreground">
+											{job.years}
+										</span>
+									</div>
+									<p className="mt-2 max-w-[60ch] leading-relaxed text-foreground/85">
+										{job.body}
+									</p>
+									{job.links && (
+										<div className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
+											{job.links.map((l) => (
+												<Button
+													key={l.href}
+													asChild
+													variant="link"
+													className="h-auto p-0"
+												>
+													<a href={l.href} target="_blank" rel="noreferrer">
+														{l.label}
+													</a>
+												</Button>
+											))}
+										</div>
+									)}
+									{job.detail && (
+										<JobDetailView
+											detail={job.detail}
+											company={job.company}
+											onLight={setLit}
+											litLabel={lit?.label}
+										/>
+									)}
+								</Lights>
+							))}
+							<p className="pt-2 text-sm leading-relaxed text-muted-foreground">
+								<span className="font-medium text-foreground">Earlier:</span>{" "}
+								Harbor Health, data science intern (2023): time series
+								forecasting and LLM-based data matching. BYU, R teaching
+								assistant (2022).
 							</p>
 						</div>
-						<Magnetic strength={0.1}>
-							<RouterLink
-								to={`/blog/${featured.slug}`}
-								className="text-[10px] sm:text-xs font-black uppercase tracking-widest border-b-2 border-primary self-start hover:text-primary transition-colors pb-1 text-foreground"
-							>
-								Read Full Entry
-							</RouterLink>
-						</Magnetic>
-					</motion.div>
+					</div>
 
-					<div className="lg:col-span-5 flex flex-col gap-px">
-						{others.map((post) => (
-							<RouterLink
-								key={post.slug}
-								to={`/blog/${post.slug}`}
-								className="bg-background p-8 sm:p-12 flex-1 flex flex-col justify-between group hover:bg-accent transition-colors"
-							>
-								<div>
-									<span className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-primary mb-2 sm:mb-4 block italic">
-										{post.date.toUpperCase()}
-									</span>
-									<h4 className="text-2xl sm:text-3xl md:text-4xl italic group-hover:text-primary transition-colors mb-2 sm:mb-4 text-foreground text-pretty">
-										<MarkdownText content={post.title} />
-									</h4>
-									<p className="text-sm sm:text-base font-light italic opacity-50 line-clamp-2 text-foreground text-pretty">
-										<MarkdownText content={post.description} />
+					<div id="projects">
+						<SectionHeading to="/projects">Projects</SectionHeading>
+						<div className="space-y-1">
+							{projects.map((p) => (
+								<Lights
+									key={p.slug}
+									refs={[`projects/${p.slug}`]}
+									label={p.title}
+									onLight={setLit}
+									active={lit?.label === p.title}
+									className="py-4"
+								>
+									<div className="flex items-baseline justify-between gap-4">
+										<RouterLink
+											to={`/projects/${p.slug}`}
+											className="font-serif text-xl hover:text-primary"
+										>
+											{p.title}
+										</RouterLink>
+										<span className="shrink-0 font-mono text-xs text-muted-foreground">
+											{p.date.slice(0, 4)}
+										</span>
+									</div>
+									<p className="mt-1.5 max-w-[60ch] text-[15px] leading-relaxed text-foreground/85">
+										{p.summary ?? p.description}
 									</p>
-								</div>
-								<span className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-primary mt-6 sm:mt-8 opacity-0 group-hover:opacity-100 transition-all">
-									Open Blog →
-								</span>
-							</RouterLink>
-						))}
+									<div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+										{p.result && (
+											<Badge
+												variant="secondary"
+												className="bg-primary/10 font-mono text-primary"
+											>
+												{p.result}
+											</Badge>
+										)}
+										{p.live && (
+											<Button
+												asChild
+												variant="link"
+												className="ml-1 h-auto p-0"
+											>
+												<RouterLink to={p.live}>
+													Try the live version (rebuilt on XGBoost)
+													<ArrowRight />
+												</RouterLink>
+											</Button>
+										)}
+									</div>
+								</Lights>
+							))}
+						</div>
+					</div>
+
+					<div id="talks">
+						<SectionHeading to="/talks">Talks</SectionHeading>
+						<div>
+							{talks.map((t) => (
+								<Lights
+									key={t.slug}
+									refs={[`talks/${t.slug}`]}
+									label={t.title}
+									onLight={setLit}
+									active={lit?.label === t.title}
+								>
+									<Item
+										asChild
+										size="sm"
+										className="px-0 py-3 [a]:hover:bg-transparent"
+									>
+										<RouterLink to={`/talks/${t.slug}`}>
+											<ItemContent>
+												<ItemTitle className="font-serif text-lg font-normal group-hover/light:text-primary">
+													{t.title}
+												</ItemTitle>
+												{t.venue && (
+													<ItemDescription>{t.venue}</ItemDescription>
+												)}
+											</ItemContent>
+											<ItemActions className="self-start font-mono text-xs text-muted-foreground">
+												{fmtDate(t.date, { month: "short", year: "numeric" })}
+											</ItemActions>
+										</RouterLink>
+									</Item>
+								</Lights>
+							))}
+						</div>
 					</div>
 				</div>
-			</section>
-
-			{/* Talks */}
-			<section
-				id="talks"
-				className="pb-16 sm:pb-32 drafting-marker drafting-marker-tr drafting-marker-bl"
-			>
-				<div className="flex flex-col sm:flex-row sm:items-baseline justify-between mb-12 sm:mb-24 border-b-2 border-foreground/5 pb-4 sm:pb-8 gap-4 relative">
-					{/* Massive Watermark Numeral */}
-					<span className="absolute -top-12 -left-6 text-[8rem] sm:text-[12rem] md:text-[16rem] font-sans font-black opacity-[0.02] dark:opacity-[0.01] select-none pointer-events-none">
-						03
-					</span>
-					<h2 className="text-4xl sm:text-5xl md:text-7xl font-serif italic leading-none text-foreground text-pretty relative z-10">
-						Talks.
-					</h2>
-					<RouterLink
-						to="/talks"
-						className="text-[9px] sm:text-[10px] font-black uppercase tracking-[0.2em] sm:tracking-[0.3em] hover:text-primary opacity-40 hover:opacity-100 transition-all text-foreground text-pretty z-10"
-					>
-						View All Talks →
-					</RouterLink>
-				</div>
-
-				<div className="flex flex-col gap-px bg-foreground/10 border border-foreground/5 shadow-xl sm:shadow-2xl overflow-hidden">
-					{latestTalks.map((talk) => (
-						<RouterLink
-							key={talk.slug}
-							to={`/talks/${talk.slug}`}
-							className="bg-background p-8 sm:p-16 flex flex-col justify-between group hover:bg-accent transition-colors"
-						>
-							<div>
-								<span className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-primary mb-2 sm:mb-4 block italic">
-									{talk.date.toUpperCase()}
-									{talk.venue ? ` — ${talk.venue}` : ""}
-								</span>
-								<h3 className="text-3xl sm:text-4xl md:text-5xl italic group-hover:text-primary transition-colors mb-2 sm:mb-4 text-foreground text-pretty">
-									<MarkdownText content={talk.title} />
-								</h3>
-								<p className="text-sm sm:text-base md:text-lg font-light italic opacity-50 line-clamp-2 text-foreground text-pretty">
-									<MarkdownText content={talk.description} />
-								</p>
-							</div>
-							<span className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-primary mt-6 sm:mt-8 opacity-0 group-hover:opacity-100 transition-all">
-								Open Talk →
-							</span>
-						</RouterLink>
-					))}
-				</div>
+				{/* Side map: lights whatever is hovered on the left */}
+				<aside className="hidden lg:col-span-5 lg:block">
+					<div className="sticky top-8">{sideCard}</div>
+				</aside>
 			</section>
 		</div>
 	);
