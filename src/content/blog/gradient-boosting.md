@@ -17,7 +17,7 @@ Gradient Boosting, a powerful ensemble learning technique, is an important topic
 
 ### Why Boosting
 
-In my previous blog post about [decision trees](/blog/decision-tress), I mentioned the building an optimal decision tree is an NP-hard problem and how using the standard greedy method of building trees can easily overfit the data. One solution to improving decision trees is by combining bagging and attribute bagging in [random forests](/blog/random-forests). While incredibly powerful, random forests can still overfit the data and are not always the best choice for classification tasks. This is where boosting comes in.
+In my previous blog post about [decision trees](/blog/decision-trees), I mentioned the building an optimal decision tree is an NP-hard problem and how using the standard greedy method of building trees can easily overfit the data. One solution to improving decision trees is by combining bagging and attribute bagging in [random forests](/blog/random-forests). While incredibly powerful, random forests can still overfit the data and are not always the best choice for classification tasks. This is where boosting comes in.
 
 ### The Basic Idea Behind Boosting
 

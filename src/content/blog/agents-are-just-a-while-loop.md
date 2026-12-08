@@ -28,7 +28,7 @@ I am focusing on the loop specifically because modern agent frameworks often hid
         <rect width="600" height="400" fill="transparent" />
         <style>
             .box { fill: var(--diagram-box); stroke: var(--diagram-stroke); stroke-width: 2; transition: all 0.4s ease; }
-            .diamond { fill: var(--diagram-diamond); stroke: var(--accent); stroke-width: 2; transition: all 0.4s ease; }
+            .diamond { fill: var(--diagram-diamond); stroke: var(--primary); stroke-width: 2; transition: all 0.4s ease; }
             .text { font-family: 'Open Sans', sans-serif; font-size: 14px; fill: var(--diagram-text); text-anchor: middle; transition: all 0.4s ease; }
             .arrow { stroke: var(--diagram-arrow); stroke-width: 2; fill: var(--diagram-arrow); transition: all 0.4s ease; }
             .exit { stroke: var(--foreground); stroke-width: 2; fill: var(--foreground); transition: all 0.4s ease; }

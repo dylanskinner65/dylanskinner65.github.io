@@ -1,48 +1,52 @@
 import { Activity, ArrowRight } from "lucide-react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+	Card,
+	CardDescription,
+	CardFooter,
+	CardHeader,
+	CardTitle,
+} from "@/components/ui/card";
 import { MarkdownPage } from "../components/MarkdownPage";
 import { getProjectBySlug, useContentBody } from "../hooks/useContent";
 
 function NhlPredictorCta() {
 	return (
-		<div className="mb-16 not-prose p-8 sm:p-12 border-2 border-accent/20 bg-accent-soft backdrop-blur-md rounded-none relative overflow-hidden flex flex-col md:flex-row justify-between items-start md:items-center gap-8 shadow-2xl group">
-			{/* Ambient accent background glow */}
-			<div className="absolute -right-24 -top-24 w-48 h-48 rounded-full bg-accent/10 blur-3xl pointer-events-none group-hover:scale-150 transition-transform duration-700"></div>
-
-			<div className="space-y-4 relative z-10">
-				<div className="flex items-center gap-3">
-					<span className="text-[9px] font-black text-accent uppercase tracking-widest bg-accent/10 border border-accent/25 px-3 py-1 rounded-none flex items-center gap-1.5">
-						<span className="relative flex h-1.5 w-1.5 shrink-0">
-							<span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent opacity-75"></span>
-							<span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-accent"></span>
+		<Card className="not-prose mb-16 border-primary/30 bg-accent">
+			<CardHeader>
+				<div className="flex flex-wrap items-center gap-2">
+					<Badge>
+						<span className="relative flex size-1.5">
+							<span className="absolute inline-flex size-full animate-ping rounded-full bg-primary-foreground opacity-75" />
+							<span className="relative inline-flex size-1.5 rounded-full bg-primary-foreground" />
 						</span>
 						Interactive Live Dashboard
-					</span>
-					<span className="text-[9px] font-bold text-foreground/40 uppercase tracking-widest italic">
+					</Badge>
+					<span className="font-mono text-[11px] text-muted-foreground">
 						Active homelab container
 					</span>
 				</div>
-
-				<h3 className="text-2xl sm:text-3xl md:text-4xl italic text-foreground tracking-tight leading-none uppercase font-black">
+				<CardTitle className="font-serif text-2xl font-normal italic sm:text-3xl">
 					Real-Time Win Predictor
-				</h3>
-
-				<p className="text-sm sm:text-base text-foreground/75 italic font-light max-w-2xl leading-relaxed">
+				</CardTitle>
+				<CardDescription className="max-w-2xl text-base">
 					A live tracker performing sub-millisecond dynamic XGBoost & rolling
 					Bayesian calculations. View live schedule, event scrubbing logs, and
 					real-time win probability curves.
-				</p>
-			</div>
-
-			<Link
-				to="/live-nhl"
-				className="relative z-10 shrink-0 inline-flex items-center gap-3 px-8 py-5 bg-foreground text-background hover:bg-accent hover:text-white font-black uppercase tracking-widest text-[10px] sm:text-xs transition-all duration-300 hover:scale-[1.03] hover:shadow-xl shadow-lg border border-foreground/10"
-			>
-				<Activity className="w-4 h-4" />
-				Launch Live App
-				<ArrowRight className="w-4 h-4" />
-			</Link>
-		</div>
+				</CardDescription>
+			</CardHeader>
+			<CardFooter>
+				<Button asChild size="lg">
+					<Link to="/live-nhl">
+						<Activity />
+						Launch Live App
+						<ArrowRight />
+					</Link>
+				</Button>
+			</CardFooter>
+		</Card>
 	);
 }
 

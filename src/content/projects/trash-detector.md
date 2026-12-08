@@ -3,6 +3,8 @@ slug: "trash-detector"
 title: "Trash Detector with YOLOv8"
 date: "2024-03-16"
 description: "A computer vision project using a fine-tuned YOLOv8 model to detect trash and recycling in images."
+summary: "My first computer vision project: I fine-tuned YOLOv8 to spot trash and recycling in photos, trained it on a supercomputer across several GPUs, and wrapped it in a Streamlit demo."
+stack: ["YOLOv8", "multi-GPU", "Streamlit"]
 quote: "The greatest threat to our planet is the belief that someone else will save it."
 quoteAuthor: "Robert Swan"
 category: "Computer Vision"

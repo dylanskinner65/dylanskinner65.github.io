@@ -1,10 +1,5 @@
-import React, {
-	type ReactNode,
-	useCallback,
-	useLayoutEffect,
-	useRef,
-	useState,
-} from "react";
+import { AlertCircle } from "lucide-react";
+import React, { type ReactNode, useLayoutEffect, useRef } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import { Link, useLocation } from "react-router-dom";
 import rehypeKatex from "rehype-katex";
@@ -13,6 +8,17 @@ import remarkDirective from "remark-directive";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import { visit } from "unist-util-visit";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "@/components/ui/table";
 import { useTheme } from "../hooks/ThemeContext";
 import type { ContentMetadata } from "../hooks/useContent";
 import { useDocumentMeta } from "../hooks/useDocumentMeta";
@@ -24,6 +30,7 @@ import {
 import { BlogPostLayout } from "./BlogPostLayout";
 import { CodeTabs } from "./CodeTabs";
 import { Compare, type CompareKind, type CompareTone } from "./Compare";
+import { CopyButton } from "./CopyButton";
 
 function CopyCodeBlock({
 	language,
@@ -35,35 +42,15 @@ function CopyCodeBlock({
 	[key: string]: any;
 }) {
 	const { resolvedTheme } = useTheme();
-	const [copied, setCopied] = useState(false);
-
-	const handleCopy = useCallback(async () => {
-		try {
-			await navigator.clipboard.writeText(value);
-			setCopied(true);
-			setTimeout(() => setCopied(false), 2000);
-		} catch (err) {
-			console.error("Failed to copy text: ", err);
-		}
-	}, [value]);
-
 	const syntaxTheme = resolvedTheme === "dark" ? oneDark : oneLight;
 
 	return (
-		<div className="my-12 border border-foreground/10 bg-foreground/5 shadow-2xl overflow-hidden rounded-lg font-sans not-prose w-full">
-			<div className="flex justify-between items-center px-6 py-3 bg-foreground/5 border-b border-foreground/5 text-[10px] text-foreground/50 font-bold select-none tracking-widest uppercase">
-				<span>{language || "code"}</span>
-				<button
-					type="button"
-					onClick={handleCopy}
-					className="flex items-center gap-2 hover:text-accent transition-colors duration-200 cursor-pointer active:scale-95 shrink-0"
-				>
-					{copied ? (
-						<span className="text-emerald-500 font-black">COPIED!</span>
-					) : (
-						<span>COPY</span>
-					)}
-				</button>
+		<Card className="not-prose my-12 w-full gap-0 overflow-hidden py-0 font-sans">
+			<div className="flex items-center justify-between border-b bg-muted/50 py-1.5 pr-1.5 pl-4">
+				<span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
+					{language || "code"}
+				</span>
+				<CopyButton text={value} />
 			</div>
 			<div className="w-full overflow-hidden">
 				<SyntaxHighlighter
@@ -89,7 +76,7 @@ function CopyCodeBlock({
 					{value}
 				</SyntaxHighlighter>
 			</div>
-		</div>
+		</Card>
 	);
 }
 
@@ -116,6 +103,11 @@ function remarkDirectiveTransformer() {
 					const data = node.data;
 					data.hName = node.name;
 					data.hProperties = node.attributes || {};
+					if (node.name === "theorem") {
+						data.hName = "div";
+						data.hProperties.className =
+							"my-12 border-l-2 border-primary bg-accent/50 px-6 py-2";
+					}
 					if (node.name === "code-tabs") {
 						data.hProperties.paramkey =
 							codeTabsIndex === 0 ? "lang" : `lang${codeTabsIndex + 1}`;
@@ -286,7 +278,7 @@ const markdownComponents: Components & {
 		<ul className="list-disc list-outside space-y-2 my-8 ml-8">{children}</ul>
 	),
 	li: ({ children }) => (
-		<li className="text-foreground/80 leading-relaxed pl-2 marker:text-accent marker:font-bold">
+		<li className="text-foreground/80 leading-relaxed pl-2 marker:text-primary marker:font-bold">
 			{children}
 		</li>
 	),
@@ -302,26 +294,33 @@ const markdownComponents: Components & {
 		/>
 	),
 	table: ({ children }) => (
-		<div className="my-6 md:my-12 overflow-x-auto shadow-2xl border border-foreground/10 p-1 bg-foreground/5 w-full">
-			<table className="w-full border-collapse bg-background text-left border-hidden text-sm md:text-base">
-				{children}
-			</table>
-		</div>
+		<Card className="not-prose my-6 w-full py-2 md:my-12">
+			<Table>{children}</Table>
+		</Card>
 	),
-	th: ({ children }) => (
-		<th className="p-3 md:p-6 border border-foreground/10 bg-emerald-900 !text-white dark:bg-emerald-500 dark:!text-emerald-950 uppercase text-[9px] md:text-[10px] font-black tracking-widest text-left">
+	thead: ({ children }) => <TableHeader>{children}</TableHeader>,
+	tbody: ({ children }) => <TableBody>{children}</TableBody>,
+	tr: ({ children }) => <TableRow>{children}</TableRow>,
+	th: ({ children, style }) => (
+		<TableHead
+			style={style}
+			className="px-4 font-mono text-xs uppercase tracking-wider text-primary"
+		>
 			{children}
-		</th>
+		</TableHead>
 	),
-	td: ({ children }) => (
-		<td className="p-3 md:p-6 border border-foreground/10 text-xs md:text-sm lg:text-base font-light italic opacity-80 leading-relaxed">
+	td: ({ children, style }) => (
+		<TableCell
+			style={style}
+			className="px-4 py-3 align-top whitespace-normal text-foreground/80"
+		>
 			{children}
-		</td>
+		</TableCell>
 	),
 	pre: MarkdownPre,
 	code: ({ className, children, ...props }: any) => (
 		<code
-			className={`${className} px-1.5 py-0.5 rounded bg-foreground/10 text-accent font-semibold text-xs md:text-sm`}
+			className={`${className} px-1.5 py-0.5 rounded bg-foreground/10 text-primary font-semibold text-xs md:text-sm`}
 			{...props}
 		>
 			{children}
@@ -335,7 +334,7 @@ const markdownComponents: Components & {
 					href={href}
 					target="_blank"
 					rel="noopener noreferrer"
-					className="text-accent font-bold border-b-2 border-accent/20 hover:border-accent transition-colors"
+					className="text-primary font-bold border-b-2 border-primary/20 hover:border-primary transition-colors"
 					{...props}
 				>
 					{children}
@@ -357,7 +356,7 @@ const markdownComponents: Components & {
 							});
 						}
 					}}
-					className="text-accent font-bold border-b-2 border-accent/20 hover:border-accent transition-colors"
+					className="text-primary font-bold border-b-2 border-primary/20 hover:border-primary transition-colors"
 					{...props}
 				>
 					{children}
@@ -376,7 +375,7 @@ const markdownComponents: Components & {
 					href={href}
 					target="_blank"
 					rel="noopener noreferrer"
-					className="text-accent font-bold border-b-2 border-accent/20 hover:border-accent transition-colors"
+					className="text-primary font-bold border-b-2 border-primary/20 hover:border-primary transition-colors"
 					{...props}
 				>
 					{children}
@@ -386,7 +385,7 @@ const markdownComponents: Components & {
 		return (
 			<Link
 				to={href || "#"}
-				className="text-accent font-bold border-b-2 border-accent/20 hover:border-accent transition-colors"
+				className="text-primary font-bold border-b-2 border-primary/20 hover:border-primary transition-colors"
 				{...props}
 			>
 				{children}
@@ -457,7 +456,6 @@ export function MarkdownPage({
 			<BlogPostLayout
 				title={item.title}
 				date={item.date}
-				slug={item.slug}
 				category={item.category}
 				excerpt={item.description || fallbackExcerpt}
 				quote={item.quote}
@@ -467,18 +465,21 @@ export function MarkdownPage({
 			>
 				{beforeArticle}
 				{contentError && (
-					<div className="not-prose p-8 border border-red-500/20 bg-red-500/10 rounded-lg space-y-4">
-						<p className="italic font-light text-red-700 dark:text-red-200">
-							This article failed to load. Check your connection and try again.
-						</p>
-						<button
-							type="button"
-							onClick={onRetryContent}
-							className="text-[10px] font-black uppercase tracking-widest border-b-2 border-accent hover:text-accent transition-colors pb-1 text-foreground"
-						>
-							Try Again
-						</button>
-					</div>
+					<Alert variant="destructive" className="not-prose">
+						<AlertCircle />
+						<AlertTitle>This article failed to load.</AlertTitle>
+						<AlertDescription>
+							Check your connection and try again.
+							<Button
+								variant="outline"
+								size="sm"
+								onClick={onRetryContent}
+								className="mt-2"
+							>
+								Try again
+							</Button>
+						</AlertDescription>
+					</Alert>
 				)}
 				{content !== null && (
 					<article className="prose prose-invert max-w-none">

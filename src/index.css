@@ -1,49 +1,128 @@
 @import "tailwindcss";
-@import "@heroui/styles";
+@import "tw-animate-css";
 
-@theme {
-	--font-serif: "Instrument Serif", serif;
-	--font-sans: "Inter", sans-serif;
-}
+/* The theme toggle sets data-theme on <html>; dark: utilities follow it. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-/* Global Styles */
+/*
+ * Theme tokens, named as shadcn/ui expects. Light is "paper", dark is "ink";
+ * primary is the periwinkle of the latent-space map, and --chart-1..7 are
+ * its topic colours (keep in sync with TOPIC_COLORS in
+ * src/components/latent/LatentSpace.tsx).
+ */
 :root {
-	--background: #f8f9fa;
-	--foreground: #04211a;
-	--accent: #064e3b;
-	--accent-soft: #f0f4f0;
-	--surface: white;
-	--border: rgba(4, 33, 26, 0.1);
+	--radius: 0.5rem;
+	--background: #f7f6f2;
+	--foreground: #15181f;
+	--card: #ffffff;
+	--card-foreground: #15181f;
+	--popover: #ffffff;
+	--popover-foreground: #15181f;
+	--primary: #3a5bd9;
+	--primary-foreground: #ffffff;
+	--secondary: #ecebe5;
+	--secondary-foreground: #15181f;
+	--muted: #ecebe5;
+	--muted-foreground: #5d6371;
+	--accent: #e7ebfb;
+	--accent-foreground: #1f3184;
+	--destructive: #d43c45;
+	--border: rgba(21, 24, 31, 0.1);
+	--input: rgba(21, 24, 31, 0.16);
+	--ring: #3a5bd9;
+	--chart-1: #6b8afd;
+	--chart-2: #ec8b45;
+	--chart-3: #36b37e;
+	--chart-4: #e5566f;
+	--chart-5: #a274e8;
+	--chart-6: #2eb0cc;
+	--chart-7: #cfa524;
 	--header-weight: 400;
 
 	/* Diagram Variables */
-	--diagram-box: #f7fafb;
-	--diagram-stroke: #e3edf3;
-	--diagram-text: #3a4145;
+	--diagram-box: #f4f5f8;
+	--diagram-stroke: #e1e4ec;
+	--diagram-text: #3a3f4a;
 	--diagram-diamond: #ffffff;
-	--diagram-arrow: #9eabb3;
+	--diagram-arrow: #9aa1b0;
 }
 
 [data-theme="dark"] {
-	--background: #04211a;
-	--foreground: #f8f9fa;
-	--accent: #10b981;
-	--accent-soft: #064e3b;
-	--surface: #064e3b;
-	--border: rgba(248, 249, 250, 0.1);
+	--background: #0d0f14;
+	--foreground: #e8e6df;
+	--card: #141821;
+	--card-foreground: #e8e6df;
+	--popover: #171b25;
+	--popover-foreground: #e8e6df;
+	--primary: #8fb0ff;
+	--primary-foreground: #0d0f14;
+	--secondary: #1b202c;
+	--secondary-foreground: #e8e6df;
+	--muted: #1b202c;
+	--muted-foreground: #8d93a1;
+	--accent: #1a2238;
+	--accent-foreground: #c9d6ff;
+	--destructive: #f06a72;
+	--border: rgba(232, 230, 223, 0.1);
+	--input: rgba(232, 230, 223, 0.16);
+	--ring: #8fb0ff;
 
 	/* Diagram Variables */
-	--diagram-box: #064e3b;
-	--diagram-stroke: rgba(248, 249, 250, 0.2);
-	--diagram-text: #f8f9fa;
-	--diagram-diamond: #04211a;
-	--diagram-arrow: #10b981;
+	--diagram-box: #141821;
+	--diagram-stroke: rgba(232, 230, 223, 0.18);
+	--diagram-text: #e8e6df;
+	--diagram-diamond: #0d0f14;
+	--diagram-arrow: #8fb0ff;
+}
+
+@theme inline {
+	--font-serif: "STIX Two Text", "Iowan Old Style", Georgia, serif;
+	--font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+	--font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+	--radius-sm: calc(var(--radius) - 4px);
+	--radius-md: calc(var(--radius) - 2px);
+	--radius-lg: var(--radius);
+	--radius-xl: calc(var(--radius) + 4px);
+
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-card: var(--card);
+	--color-card-foreground: var(--card-foreground);
+	--color-popover: var(--popover);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-destructive: var(--destructive);
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-ring: var(--ring);
+	--color-chart-1: var(--chart-1);
+	--color-chart-2: var(--chart-2);
+	--color-chart-3: var(--chart-3);
+	--color-chart-4: var(--chart-4);
+	--color-chart-5: var(--chart-5);
+	--color-chart-6: var(--chart-6);
+	--color-chart-7: var(--chart-7);
+}
+
+@layer base {
+	* {
+		@apply border-border outline-ring/50;
+	}
 }
 
 html,
 body {
 	max-width: 100%;
-	overflow-x: hidden;
+	/* clip, not hidden: hidden makes body a scroll container and breaks position: sticky */
+	overflow-x: clip;
 }
 
 body {
@@ -56,17 +135,20 @@ body {
 	font-variation-settings: "wght" 400;
 }
 
-h1,
-h2,
-h3,
-h4 {
-	font-family: var(--font-serif);
-	font-weight: var(--header-weight);
-	letter-spacing: -0.02em;
-	font-variation-settings: "wght" var(--header-weight);
-	transition:
-		font-variation-settings 0.3s ease,
-		font-weight 0.3s ease;
+/* In the base layer so utilities (and shadcn components) can override it. */
+@layer base {
+	h1,
+	h2,
+	h3,
+	h4 {
+		font-family: var(--font-serif);
+		font-weight: var(--header-weight);
+		letter-spacing: -0.02em;
+		font-variation-settings: "wght" var(--header-weight);
+		transition:
+			font-variation-settings 0.3s ease,
+			font-weight 0.3s ease;
+	}
 }
 
 /* Typography & Prose Fixes */
@@ -99,28 +181,11 @@ h4 {
 }
 
 .prose li::marker {
-	@apply text-accent font-black not-italic;
+	@apply text-primary font-black not-italic;
 }
 
 .prose blockquote {
-	@apply border-l-4 border-accent px-8 py-6 italic text-foreground bg-accent-soft my-16;
-}
-
-/* Table Styling */
-.prose table {
-	@apply w-full border-collapse my-6 md:my-12 text-sm md:text-base;
-}
-
-.prose th {
-	@apply border-b-2 border-foreground/10 py-4 px-6 text-left font-black uppercase tracking-widest text-accent;
-}
-
-.prose td {
-	@apply border-b border-foreground/5 py-4 px-6 text-foreground/80 font-light italic;
-}
-
-.prose tr:hover td {
-	@apply bg-foreground/2;
+	@apply border-l-4 border-primary px-8 py-6 italic text-foreground bg-accent my-16;
 }
 
 /* KaTeX Centering & Spacing */
@@ -130,7 +195,7 @@ h4 {
 }
 
 .katex {
-	color: var(--accent) !important;
+	color: var(--primary) !important;
 }
 
 /* Custom Scrollbars for Overflow Containers */
@@ -155,120 +220,39 @@ h4 {
 }
 
 .overflow-x-auto::-webkit-scrollbar-thumb:hover {
-	background: var(--accent);
+	background: var(--primary);
 }
 
 .thesis {
 	@apply text-xl md:text-2xl font-serif italic border-l-4 border-orange-500 pl-6 my-16 py-1 text-foreground opacity-100;
 }
 
-/* Custom UI Elements */
-.btn-primary {
-	@apply bg-emerald-900 text-white font-black uppercase tracking-widest text-xs py-6 px-12 transition-all hover:scale-105;
+/* No orphaned last words; headings break evenly */
+@layer base {
+	p,
+	li,
+	dd {
+		text-wrap: pretty;
+	}
+	h1,
+	h2,
+	h3,
+	h4 {
+		text-wrap: balance;
+	}
 }
 
-[data-theme="dark"] .btn-primary {
-	@apply bg-emerald-500 text-emerald-950;
-}
-
-.btn-outline {
-	@apply border-2 border-foreground/20 hover:border-accent hover:text-accent font-black uppercase tracking-widest text-[10px] py-4 px-8 transition-all;
-}
-
-/* Scroll-linked typography helper */
-.scroll-weighted {
-	--header-weight: 400;
-}
-
-/* Command Palette overrides */
-[cmdk-root] {
-	font-family: var(--font-sans);
-}
-
-[cmdk-input] {
-	font-family: var(--font-sans);
-}
-
-/* ==========================================
-   Tactile Grain & Ambient Mesh Visuals
-   ========================================== */
-
-/* Global Editorial Paper Grain Overlay */
-body::after {
-	content: "";
-	position: fixed;
-	top: 0;
-	left: 0;
-	right: 0;
-	bottom: 0;
-	pointer-events: none;
-	z-index: 9999;
-	filter: url(#editorial-noise);
-	opacity: 0.75;
-}
-
-/* Ambient Radial Mesh Flow (Fluid Background Depth) */
-.ambient-mesh-bg {
-	background-color: var(--background);
-	background-image:
-		radial-gradient(at 15% 15%, rgba(6, 78, 59, 0.04) 0px, transparent 55%),
-		radial-gradient(at 85% 20%, rgba(16, 185, 129, 0.04) 0px, transparent 50%),
-		radial-gradient(at 45% 75%, rgba(4, 33, 26, 0.02) 0px, transparent 60%);
-	background-size: 200% 200%;
-	animation: ambient-flow 25s ease-in-out infinite alternate;
-}
-
-/* Blueprint Drafting Crop Marks & Layout Overlay */
-.drafting-marker {
-	position: relative;
-}
-
-.drafting-marker::before,
-.drafting-marker::after {
-	content: "+";
-	position: absolute;
-	font-family: var(--font-sans);
-	font-weight: 300;
-	font-size: 14px;
+/* Browser surfaces in the palette */
+::selection {
+	background: color-mix(in srgb, var(--primary) 28%, transparent);
 	color: var(--foreground);
-	opacity: 0.15;
-	pointer-events: none;
-	width: 12px;
-	height: 12px;
-	display: flex;
-	align-items: center;
-	justify-content: center;
 }
 
-.drafting-marker-tr::before {
-	top: -6px;
-	right: -6px;
+html {
+	caret-color: var(--primary);
+	accent-color: var(--primary);
 }
 
-.drafting-marker-bl::after {
-	bottom: -6px;
-	left: -6px;
-}
-
-/* Asymmetric staggered lists visual accents */
-.editorial-stagger-item:nth-child(even) {
-	transform: translateY(2rem);
-}
-
-@media (max-width: 768px) {
-	.editorial-stagger-item:nth-child(even) {
-		transform: none;
-	}
-}
-
-@keyframes ambient-flow {
-	0% {
-		background-position: 0% 0%;
-	}
-	50% {
-		background-position: 100% 100%;
-	}
-	100% {
-		background-position: 0% 100%;
-	}
+a {
+	text-underline-offset: 0.2em;
 }

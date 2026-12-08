@@ -26,3 +26,7 @@ dist-ssr
 # Local and temporary folders
 .ipynb_checkpoints/
 .superset/
+
+# Embedding cache for scripts/latent/build_latent.py
+scripts/latent/.cache/
+__pycache__/

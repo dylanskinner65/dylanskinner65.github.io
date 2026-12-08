@@ -1,4 +1,3 @@
-import { AnimatePresence, motion } from "framer-motion";
 import {
 	Activity,
 	AlertTriangle,
@@ -8,6 +7,18 @@ import {
 } from "lucide-react";
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import {
+	Empty,
+	EmptyDescription,
+	EmptyHeader,
+	EmptyMedia,
+	EmptyTitle,
+} from "@/components/ui/empty";
+import { Spinner } from "@/components/ui/spinner";
 import { getTeamAbbreviation, getTeamColor } from "../lib/nhlConstants";
 import {
 	formatAmericanOdds,
@@ -680,11 +691,7 @@ export function LiveNhlDashboard() {
 	};
 
 	return (
-		<div className="w-full bg-background text-foreground rounded-2xl border border-foreground/5 p-4 md:p-8 shadow-2xl relative overflow-hidden backdrop-blur-md">
-			{/* Decorative ambient backgrounds */}
-			<div className="absolute -top-40 -right-40 w-96 h-96 rounded-full bg-accent/5 blur-[120px] pointer-events-none" />
-			<div className="absolute -bottom-40 -left-40 w-96 h-96 rounded-full bg-blue-500/5 blur-[120px] pointer-events-none" />
-
+		<Card className="relative block w-full gap-0 overflow-hidden p-4 md:p-8">
 			{/* Header controls & Homelab configuration */}
 			<div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-foreground/5 pb-6 mb-8">
 				<div>
@@ -704,7 +711,7 @@ export function LiveNhlDashboard() {
 						</h1>
 					</div>
 					<p className="text-sm opacity-60 mt-1.5 flex items-center gap-1.5 font-medium">
-						<MapPin size={14} className="text-accent" />
+						<MapPin size={14} className="text-primary" />
 						{isOnline
 							? "Raspberry Pi Homelab Environment"
 							: "Prediction Server Offline"}
@@ -712,25 +719,24 @@ export function LiveNhlDashboard() {
 				</div>
 
 				<div className="flex items-center gap-3 w-full md:w-auto">
-					<button
-						type="button"
+					<Button
+						variant="outline"
 						onClick={() => fetchSchedule(true)}
 						disabled={isLoading}
-						className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-foreground/5 hover:bg-foreground/10 border border-foreground/5 text-sm font-semibold transition-all hover:scale-[1.02] active:scale-95 disabled:opacity-50"
 						title="Refresh Data"
 					>
-						<RefreshCw size={14} className={isLoading ? "animate-spin" : ""} />
+						<RefreshCw className={isLoading ? "animate-spin" : ""} />
 						Refresh
-					</button>
+					</Button>
 				</div>
 			</div>
 
 			{/* Error Message */}
 			{errorMsg && (
-				<div className="flex items-start gap-3 p-4 rounded-xl bg-red-500/10 border border-red-500/20 mb-8 text-sm text-red-200">
-					<AlertTriangle size={18} className="text-red-400 mt-0.5 shrink-0" />
-					<div>{errorMsg}</div>
-				</div>
+				<Alert variant="destructive" className="mb-8">
+					<AlertTriangle />
+					<AlertDescription>{errorMsg}</AlertDescription>
+				</Alert>
 			)}
 
 			{/* NHL-Style Horizontal Rolling Date Strip */}
@@ -745,7 +751,7 @@ export function LiveNhlDashboard() {
 								onClick={() => handleDateTabChange(dateStr)}
 								className={`flex flex-col items-center p-3 px-4 rounded-xl border shrink-0 w-24 snap-center transition-all cursor-pointer select-none outline-none ${
 									selectedDate === dateStr
-										? "bg-accent/15 border-accent text-accent shadow-lg shadow-accent/5 scale-105"
+										? "bg-primary/15 border-primary text-primary shadow-lg shadow-primary/5 scale-105"
 										: "bg-foreground/[0.02] border-foreground/5 hover:bg-foreground/[0.04] text-foreground/60"
 								}`}
 							>
@@ -786,7 +792,7 @@ export function LiveNhlDashboard() {
 					})()}
 				</h3>
 				{games.length === 0 ? (
-					<div className="p-8 rounded-xl bg-foreground/[0.02] border border-foreground/5 text-center text-sm opacity-50">
+					<Empty className="border text-muted-foreground">
 						{isLoading
 							? "Loading schedule..."
 							: (() => {
@@ -813,7 +819,7 @@ export function LiveNhlDashboard() {
 									});
 									return `No games scheduled for ${dateStr}.`;
 								})()}
-					</div>
+					</Empty>
 				) : (
 					<div className="flex gap-4 overflow-x-auto pb-3 w-full snap-x snap-mandatory scroll-smooth px-2">
 						{games.map((game) => (
@@ -823,7 +829,7 @@ export function LiveNhlDashboard() {
 								onClick={() => handleSelectGame(game.game_id)}
 								className={`p-4 rounded-xl border shrink-0 w-56 md:w-64 text-left transition-all snap-center ${
 									selectedGameId === game.game_id
-										? "bg-accent/10 border-accent shadow-lg shadow-accent/5"
+										? "bg-primary/10 border-primary shadow-lg shadow-primary/5"
 										: "bg-foreground/[0.02] border-foreground/5 hover:bg-foreground/[0.04]"
 								}`}
 							>
@@ -898,24 +904,22 @@ export function LiveNhlDashboard() {
 			{gameDetail && selectedGame && (
 				<div className="space-y-8">
 					{/* Glassmorphic Real-time Scoreboard Card */}
-					<div className="p-4 md:p-6 rounded-2xl bg-foreground/[0.02] border border-foreground/5 relative overflow-hidden shadow-lg shadow-black/10">
+					<Card className="relative block overflow-hidden p-4 md:p-6">
 						<div className="absolute top-0 right-0 p-3 flex items-center gap-2">
 							{isGameLive && (
-								<button
-									type="button"
+								<Button
+									size="sm"
+									variant={isPolling ? "default" : "outline"}
 									onClick={() => setIsPolling(!isPolling)}
-									className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold transition-all hover:scale-[1.02] active:scale-95 ${
+									className={
 										isPolling
-											? "bg-emerald-500 text-white"
-											: "bg-foreground/5 border border-foreground/5 hover:bg-foreground/10"
-									}`}
+											? "bg-emerald-500 text-white hover:bg-emerald-600"
+											: ""
+									}
 								>
-									<Activity
-										size={12}
-										className={isPolling ? "animate-pulse" : ""}
-									/>
+									<Activity className={isPolling ? "animate-pulse" : ""} />
 									{isPolling ? "Real-time updates ON" : "Turn real-time ON"}
-								</button>
+								</Button>
 							)}
 						</div>
 
@@ -962,7 +966,7 @@ export function LiveNhlDashboard() {
 										<span
 											className={`px-3.5 py-1.5 rounded-lg border text-xs font-extrabold uppercase tracking-wider italic ${
 												isLiveOrIntermission
-													? "bg-accent/10 border-accent/20 text-accent animate-pulse"
+													? "bg-primary/10 border-primary/20 text-primary animate-pulse"
 													: isFinal
 														? "bg-foreground/5 border-foreground/5 text-neutral-400 font-extrabold"
 														: "bg-foreground/5 border-foreground/5 text-neutral-400"
@@ -1061,7 +1065,7 @@ export function LiveNhlDashboard() {
 										<span
 											className={`px-2 py-0.5 rounded border text-[8px] font-extrabold uppercase tracking-widest ${
 												isLiveOrIntermission
-													? "bg-accent/10 border-accent/20 text-accent animate-pulse"
+													? "bg-primary/10 border-primary/20 text-primary animate-pulse"
 													: isFinal
 														? "bg-foreground/5 border-foreground/5 text-neutral-400 font-extrabold"
 														: "bg-foreground/5 border-foreground/5 text-neutral-400"
@@ -1187,7 +1191,7 @@ export function LiveNhlDashboard() {
 									);
 								})()}
 						</div>
-					</div>
+					</Card>
 
 					{/* Interactive Chart Container */}
 					<div className="bg-foreground/[0.01] border border-foreground/5 rounded-2xl p-4 md:p-6 shadow-inner relative">
@@ -1521,81 +1525,77 @@ export function LiveNhlDashboard() {
 								</div>
 
 								{/* Dynamic Glassmorphic Floating Tooltip Card */}
-								<AnimatePresence>
-									{activeCoord && (
-										<motion.div
-											initial={{ opacity: 0, scale: 0.95 }}
-											animate={{ opacity: 1, scale: 1 }}
-											exit={{ opacity: 0, scale: 0.95 }}
-											className="mt-4 p-3 md:p-4 rounded-xl bg-foreground/[0.02] border border-foreground/10 shadow-xl backdrop-blur-xl flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs md:text-sm"
-										>
-											<div className="space-y-1 select-none">
-												<div className="flex items-center gap-2">
-													<span className="px-2 py-0.5 rounded bg-accent/15 text-accent font-black text-[10px] md:text-xs uppercase tracking-wider italic">
-														{activeCoord.pt.period <= 3
-															? `P${activeCoord.pt.period}`
-															: activeCoord.pt.period === 4
-																? "OT"
-																: `${activeCoord.pt.period - 3}OT`}{" "}
-														-{" "}
-														{Math.floor(
-															((3600 - activeCoord.pt.seconds_remaining) %
-																1200) /
-																60,
-														)}
-														:
-														{String(
-															Math.floor(
-																(3600 - activeCoord.pt.seconds_remaining) % 60,
-															),
-														).padStart(2, "0")}
+								{activeCoord && (
+									<div className="animate-in fade-in zoom-in-95 mt-4 p-3 md:p-4 rounded-xl bg-foreground/[0.02] border border-foreground/10 shadow-xl backdrop-blur-xl flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs md:text-sm">
+										<div className="space-y-1 select-none">
+											<div className="flex items-center gap-2">
+												<span className="px-2 py-0.5 rounded bg-primary/15 text-primary font-black text-[10px] md:text-xs uppercase tracking-wider italic">
+													{activeCoord.pt.period <= 3
+														? `P${activeCoord.pt.period}`
+														: activeCoord.pt.period === 4
+															? "OT"
+															: `${activeCoord.pt.period - 3}OT`}{" "}
+													-{" "}
+													{Math.floor(
+														((3600 - activeCoord.pt.seconds_remaining) % 1200) /
+															60,
+													)}
+													:
+													{String(
+														Math.floor(
+															(3600 - activeCoord.pt.seconds_remaining) % 60,
+														),
+													).padStart(2, "0")}
+												</span>
+												<span className="text-xs md:text-sm font-black italic">
+													Score: {activeCoord.pt.home_score} -{" "}
+													{activeCoord.pt.away_score}
+												</span>
+											</div>
+											<p className="text-xs md:text-sm opacity-80 leading-relaxed font-semibold italic">
+												"{activeCoord.pt.description}"
+											</p>
+										</div>
+
+										{(() => {
+											const prob = activeCoord.pt.home_win_prob;
+											const isHomeFavored = prob >= 0.5;
+											const displayProb = isHomeFavored ? prob : 1 - prob;
+											const displayTeamAbbrev = isHomeFavored
+												? selectedGame.home.abbrev
+												: selectedGame.away.abbrev;
+
+											return (
+												<div className="shrink-0 flex items-center gap-3 bg-background/40 border border-foreground/5 p-1.5 px-3 md:p-2 md:px-4 rounded-lg">
+													<span className="text-[10px] md:text-xs opacity-50 font-bold italic uppercase tracking-wider">
+														{displayTeamAbbrev} chance to win:
 													</span>
-													<span className="text-xs md:text-sm font-black italic">
-														Score: {activeCoord.pt.home_score} -{" "}
-														{activeCoord.pt.away_score}
+													<span
+														className={`text-lg md:text-xl font-black italic transition-all ${getProbabilityColor(prob)}`}
+													>
+														{Math.round(displayProb * 100)}%
 													</span>
 												</div>
-												<p className="text-xs md:text-sm opacity-80 leading-relaxed font-semibold italic">
-													"{activeCoord.pt.description}"
-												</p>
-											</div>
-
-											{(() => {
-												const prob = activeCoord.pt.home_win_prob;
-												const isHomeFavored = prob >= 0.5;
-												const displayProb = isHomeFavored ? prob : 1 - prob;
-												const displayTeamAbbrev = isHomeFavored
-													? selectedGame.home.abbrev
-													: selectedGame.away.abbrev;
-
-												return (
-													<div className="shrink-0 flex items-center gap-3 bg-background/40 border border-foreground/5 p-1.5 px-3 md:p-2 md:px-4 rounded-lg">
-														<span className="text-[10px] md:text-xs opacity-50 font-bold italic uppercase tracking-wider">
-															{displayTeamAbbrev} chance to win:
-														</span>
-														<span
-															className={`text-lg md:text-xl font-black italic transition-all ${getProbabilityColor(prob)}`}
-														>
-															{Math.round(displayProb * 100)}%
-														</span>
-													</div>
-												);
-											})()}
-										</motion.div>
-									)}
-								</AnimatePresence>
+											);
+										})()}
+									</div>
+								)}
 							</>
 						) : (
-							<div className="flex flex-col items-center justify-center p-12 py-16 text-center border border-foreground/5 rounded-xl bg-foreground/[0.01] my-4 select-none">
-								<Clock className="text-accent mb-3 animate-pulse" size={24} />
-								<p className="text-sm font-black italic opacity-60">
-									No real-time play-by-play events recorded yet.
-								</p>
-								<p className="text-xs opacity-40 mt-1.5 max-w-[280px] leading-relaxed">
-									Live tracking and win probability curves will begin once the
-									game is underway.
-								</p>
-							</div>
+							<Empty className="my-4 border">
+								<EmptyHeader>
+									<EmptyMedia variant="icon">
+										<Clock className="animate-pulse text-primary" />
+									</EmptyMedia>
+									<EmptyTitle>
+										No real-time play-by-play events recorded yet.
+									</EmptyTitle>
+									<EmptyDescription>
+										Live tracking and win probability curves will begin once the
+										game is underway.
+									</EmptyDescription>
+								</EmptyHeader>
+							</Empty>
 						)}
 					</div>
 
@@ -1607,19 +1607,20 @@ export function LiveNhlDashboard() {
 								<h3 className="text-sm font-bold opacity-40 uppercase tracking-widest italic">
 									Play-by-Play Scroller Log
 								</h3>
-								<div className="flex gap-2 text-xs font-bold text-accent">
-									<button
-										type="button"
+								<div className="flex items-center gap-1">
+									<Button
+										variant="link"
+										size="xs"
 										onClick={() =>
 											setExpandedPeriods({ 1: true, 2: true, 3: true, 4: true })
 										}
-										className="hover:opacity-85"
 									>
 										Expand All
-									</button>
-									<span className="opacity-20">|</span>
-									<button
-										type="button"
+									</Button>
+									<span className="text-muted-foreground">|</span>
+									<Button
+										variant="link"
+										size="xs"
 										onClick={() =>
 											setExpandedPeriods({
 												1: false,
@@ -1628,10 +1629,9 @@ export function LiveNhlDashboard() {
 												4: false,
 											})
 										}
-										className="hover:opacity-85"
 									>
 										Collapse All
-									</button>
+									</Button>
 								</div>
 							</div>
 
@@ -1678,7 +1678,7 @@ export function LiveNhlDashboard() {
 														className="flex justify-between items-center p-2.5 md:p-3 rounded-xl bg-background border border-foreground/10 cursor-pointer hover:bg-foreground/[0.03] select-none transition-all sticky top-0 z-10 shadow-lg shadow-black/20 backdrop-blur-md outline-none text-xs md:text-sm"
 													>
 														<div className="flex items-center gap-2 font-bold italic text-xs md:text-sm text-foreground">
-															<span className="h-2 w-2 rounded-full bg-accent shrink-0"></span>
+															<span className="h-2 w-2 rounded-full bg-primary shrink-0"></span>
 															{p <= 3
 																? `Period ${p}`
 																: p === 4
@@ -1696,7 +1696,7 @@ export function LiveNhlDashboard() {
 															fill="none"
 															stroke="currentColor"
 															strokeWidth="3"
-															className={`text-accent transition-all ${expandedPeriods[p] ? "rotate-180" : ""}`}
+															className={`text-primary transition-all ${expandedPeriods[p] ? "rotate-180" : ""}`}
 															role="img"
 															aria-label="Toggle Period Section"
 														>
@@ -1728,7 +1728,7 @@ export function LiveNhlDashboard() {
 																		}
 																		className={`w-full p-2.5 md:p-3.5 rounded-xl border text-left flex items-start justify-between gap-3 md:gap-4 transition-all duration-200 select-none ${
 																			isSelected
-																				? "bg-accent/15 border-accent/40 shadow-lg scale-[0.995]"
+																				? "bg-primary/15 border-primary/40 shadow-lg scale-[0.995]"
 																				: "bg-background/40 border-foreground/5 hover:bg-foreground/[0.02]"
 																		}`}
 																	>
@@ -1814,13 +1814,16 @@ export function LiveNhlDashboard() {
 									Live Team Stats Aggregation
 								</h3>
 								{activeIndex !== null && (
-									<span className="text-xs font-bold text-accent animate-pulse select-none bg-accent/10 px-2 py-0.5 rounded border border-accent/20">
+									<Badge
+										variant="secondary"
+										className="animate-pulse bg-primary/10 text-primary"
+									>
 										Scrubber Active
-									</span>
+									</Badge>
 								)}
 							</div>
 
-							<div className="border border-foreground/5 rounded-2xl p-4 md:p-6 bg-foreground/[0.01] shadow-inner space-y-6">
+							<Card className="block space-y-6 p-4 md:p-6">
 								{(() => {
 									const stats = getAggregatedStats(
 										gameDetail,
@@ -1948,7 +1951,7 @@ export function LiveNhlDashboard() {
 										</>
 									);
 								})()}
-							</div>
+							</Card>
 						</div>
 					</div>
 				</div>
@@ -1957,12 +1960,12 @@ export function LiveNhlDashboard() {
 			{/* Loading state spinner */}
 			{isLoading && (
 				<div className="flex flex-col items-center justify-center p-20 gap-3">
-					<RefreshCw className="animate-spin text-accent" size={32} />
+					<Spinner className="size-8 text-primary" />
 					<span className="text-sm opacity-60 font-semibold italic">
 						Processing play-by-play datasets...
 					</span>
 				</div>
 			)}
-		</div>
+		</Card>
 	);
 }

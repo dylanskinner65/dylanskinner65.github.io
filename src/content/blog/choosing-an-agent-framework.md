@@ -41,8 +41,8 @@ What follows is an assessment of each major option. My team ran full proof-of-co
 <div class="grid grid-cols-1 gap-8 my-12">
 
   <!-- Claude Agent SDK -->
-  <div class="border border-border rounded-lg overflow-hidden bg-surface shadow-sm transition-all duration-300 hover:shadow-md">
-    <div class="flex flex-wrap items-center justify-between px-6 py-4 bg-accent-soft/30 border-b border-border gap-2">
+  <div class="border border-border rounded-lg overflow-hidden bg-card shadow-sm transition-all duration-300 hover:shadow-md">
+    <div class="flex flex-wrap items-center justify-between px-6 py-4 bg-accent/30 border-b border-border gap-2">
       <span class="font-bold text-base text-foreground">Anthropic Agent SDK</span>
       <div class="flex flex-wrap gap-2">
         <span class="text-[10px] font-black tracking-wider px-3 py-1 rounded-full uppercase bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">Open Source</span>
@@ -80,8 +80,8 @@ What follows is an assessment of each major option. My team ran full proof-of-co
   </div>
 
   <!-- OpenAI Agents SDK -->
-  <div class="border border-border rounded-lg overflow-hidden bg-surface shadow-sm transition-all duration-300 hover:shadow-md">
-    <div class="flex flex-wrap items-center justify-between px-6 py-4 bg-accent-soft/30 border-b border-border gap-2">
+  <div class="border border-border rounded-lg overflow-hidden bg-card shadow-sm transition-all duration-300 hover:shadow-md">
+    <div class="flex flex-wrap items-center justify-between px-6 py-4 bg-accent/30 border-b border-border gap-2">
       <span class="font-bold text-base text-foreground">OpenAI Agents SDK</span>
       <div class="flex flex-wrap gap-2">
         <span class="text-[10px] font-black tracking-wider px-3 py-1 rounded-full uppercase bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">Open Source</span>
@@ -119,8 +119,8 @@ What follows is an assessment of each major option. My team ran full proof-of-co
   </div>
 
   <!-- Mastra -->
-  <div class="border border-border rounded-lg overflow-hidden bg-surface shadow-sm transition-all duration-300 hover:shadow-md">
-    <div class="flex flex-wrap items-center justify-between px-6 py-4 bg-accent-soft/30 border-b border-border gap-2">
+  <div class="border border-border rounded-lg overflow-hidden bg-card shadow-sm transition-all duration-300 hover:shadow-md">
+    <div class="flex flex-wrap items-center justify-between px-6 py-4 bg-accent/30 border-b border-border gap-2">
       <span class="font-bold text-base text-foreground">Mastra</span>
       <div class="flex flex-wrap gap-2">
         <span class="text-[10px] font-black tracking-wider px-3 py-1 rounded-full uppercase bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">Open Source</span>
@@ -158,8 +158,8 @@ What follows is an assessment of each major option. My team ran full proof-of-co
   </div>
 
   <!-- LangGraph -->
-  <div class="border border-border rounded-lg overflow-hidden bg-surface shadow-sm transition-all duration-300 hover:shadow-md">
-    <div class="flex flex-wrap items-center justify-between px-6 py-4 bg-accent-soft/30 border-b border-border gap-2">
+  <div class="border border-border rounded-lg overflow-hidden bg-card shadow-sm transition-all duration-300 hover:shadow-md">
+    <div class="flex flex-wrap items-center justify-between px-6 py-4 bg-accent/30 border-b border-border gap-2">
       <span class="font-bold text-base text-foreground">LangGraph</span>
       <div class="flex flex-wrap gap-2">
         <span class="text-[10px] font-black tracking-wider px-3 py-1 rounded-full uppercase bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">Open Source</span>
@@ -200,8 +200,8 @@ What follows is an assessment of each major option. My team ran full proof-of-co
   </div>
 
   <!-- Vercel AI SDK -->
-  <div class="border border-border rounded-lg overflow-hidden bg-surface shadow-sm transition-all duration-300 hover:shadow-md">
-    <div class="flex flex-wrap items-center justify-between px-6 py-4 bg-accent-soft/30 border-b border-border gap-2">
+  <div class="border border-border rounded-lg overflow-hidden bg-card shadow-sm transition-all duration-300 hover:shadow-md">
+    <div class="flex flex-wrap items-center justify-between px-6 py-4 bg-accent/30 border-b border-border gap-2">
       <span class="font-bold text-base text-foreground">Vercel AI SDK</span>
       <div class="flex flex-wrap gap-2">
         <span class="text-[10px] font-black tracking-wider px-3 py-1 rounded-full uppercase bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">Open Source</span>
@@ -239,8 +239,8 @@ What follows is an assessment of each major option. My team ran full proof-of-co
   </div>
 
   <!-- Roll your own -->
-  <div class="border border-border rounded-lg overflow-hidden bg-surface shadow-sm transition-all duration-300 hover:shadow-md">
-    <div class="flex flex-wrap items-center justify-between px-6 py-4 bg-accent-soft/30 border-b border-border gap-2">
+  <div class="border border-border rounded-lg overflow-hidden bg-card shadow-sm transition-all duration-300 hover:shadow-md">
+    <div class="flex flex-wrap items-center justify-between px-6 py-4 bg-accent/30 border-b border-border gap-2">
       <span class="font-bold text-base text-foreground">Roll Your Own</span>
       <div class="flex flex-wrap gap-2">
         <span class="text-[10px] font-black tracking-wider px-3 py-1 rounded-full uppercase bg-violet-100 text-violet-800 dark:bg-violet-950/40 dark:text-violet-300">Any Language</span>

@@ -1,4 +1,5 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
@@ -175,7 +176,61 @@ function sitemapPlugin(): Plugin {
 	};
 }
 
+// The latent-space map in public/latent/ is generated from the markdown in
+// src/content by `npm run embed` (scripts/latent/build_latent.py), which
+// records a hash of every source file in manifest.json. If a post was added,
+// removed or edited since, the map is out of date: warn in dev, fail the
+// build. Set LATENT_SKIP_CHECK=1 to build anyway.
+function latentFreshnessPlugin(): Plugin {
+	function staleFiles(): string[] {
+		const manifestPath = resolve(rootDir, "public/latent/manifest.json");
+		if (!existsSync(manifestPath))
+			return ["public/latent/manifest.json (missing)"];
+		const recorded: Record<string, string> = JSON.parse(
+			readFileSync(manifestPath, "utf-8"),
+		).sources;
+		const current: Record<string, string> = {};
+		for (const kind of ["blog", "projects", "talks"]) {
+			const dir = resolve(rootDir, "src/content", kind);
+			for (const file of readdirSync(dir).filter((f) => f.endsWith(".md"))) {
+				current[`src/content/${kind}/${file}`] = createHash("sha256")
+					.update(readFileSync(resolve(dir, file)))
+					.digest("hex");
+			}
+		}
+		const changed = Object.keys(current).filter(
+			(path) => recorded[path] !== current[path],
+		);
+		const removed = Object.keys(recorded).filter((path) => !(path in current));
+		return [...changed, ...removed.map((path) => `${path} (removed)`)];
+	}
+
+	let isBuild = false;
+	return {
+		name: "latent-freshness",
+		configResolved(config) {
+			isBuild = config.command === "build";
+		},
+		buildStart() {
+			if (process.env.LATENT_SKIP_CHECK) return;
+			const stale = staleFiles();
+			if (!stale.length) return;
+			const message = `The latent-space map is out of date. Run \`npm run embed\`.\nChanged since the last embed:\n  ${stale.join("\n  ")}`;
+			if (isBuild) this.error(message);
+			else this.warn(message);
+		},
+	};
+}
+
 // https://vite.dev/config/
 export default defineConfig({
-	plugins: [react(), contentIndexPlugin(), sitemapPlugin()],
+	resolve: {
+		alias: { "@": resolve(rootDir, "src") },
+	},
+	plugins: [
+		react(),
+		contentIndexPlugin(),
+		sitemapPlugin(),
+		latentFreshnessPlugin(),
+	],
 });

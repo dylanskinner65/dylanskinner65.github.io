@@ -3,6 +3,8 @@ slug: "labor-dynamics"
 title: "Labor Economy Dynamics ODE Model"
 date: "2023-12-07"
 description: "A project using ordinary differential equations (ODEs) to model the labor economy dynamics in the United States."
+summary: "Can epidemic math describe a job market? With three friends, I modelled US employment as an SIR system and as predator–prey. The SIR model always settled into equilibrium; predator–prey flipped completely when one parameter moved by 1."
+stack: ["ODEs", "SIR", "predator–prey"]
 quote: "In order to solve this differential equation you look at it until a solution occurs to you."
 quoteAuthor: "George Polya"
 category: "Economics"

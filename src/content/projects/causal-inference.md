@@ -3,6 +3,8 @@ slug: "causal-inference"
 title: "Causal Inference with Graph Neural Networks"
 date: "2024-04-24"
 description: "A project exploring the integration of causal inference into Graph Neural Networks (GNNs) for causal modeling."
+summary: "Can a neural network learn cause and effect? With three friends, I tested graph neural networks on do-calculus questions over a known causal graph. The lesson was baselines: always guessing \"cancer\" already scores 72%, so we had to pick out the models that were actually learning."
+stack: ["GNNs", "do-calculus", "Bayesian networks"]
 quote: "Correlation does not imply causation."
 quoteAuthor: "Everyone at some point"
 category: "Structural Causality"

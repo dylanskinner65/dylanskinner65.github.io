@@ -10,7 +10,7 @@ category: "Math & ML"
 
 When it comes to the current machine learning landscape, XGBoost is king. If you look at the tops solutions for just about any Kaggle competition, the winner will most likely be using XGBoost. XGBoost is a powerful machine learning algorithm that combines ideas from gradient boosting, random forests, and other important topics. In this blog post, we'll discuss the math behind XGBoost, exploring its inner workings and understanding how it stands out among other machine learning algorithms. We'll also shed light on the importance of regularization and draw comparisons between XGBoost, gradient boosting, and random forests through a practical Python example.
 
-Note, this blog post builds off of my previous blog posts about [decision trees](/blog/decision-tress), [random forests](/blog/random-forests), and [gradient boosting](/blog/gradient-boosting). If you are unfamiliar with these topics, I recommend reading those blog posts first.
+Note, this blog post builds off of my previous blog posts about [decision trees](/blog/decision-trees), [random forests](/blog/random-forests), and [gradient boosting](/blog/gradient-boosting). If you are unfamiliar with these topics, I recommend reading those blog posts first.
 
 Additionally, this blog post is **very** math heavy. If you are more interested in the implementation of XGBoost and seeing how it compares against random forests and gradient boosted trees, I would recommend skipping to the [Python Example](#python-example) section.
 
