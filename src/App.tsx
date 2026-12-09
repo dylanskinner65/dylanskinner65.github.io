@@ -53,6 +53,11 @@ function App() {
 							<Route path="talks" element={<Talks />} />
 							<Route path="talks/:slug" element={<DynamicTalk />} />
 							<Route path="live-nhl" element={<NhlPredictor />} />
+							<Route path="live-nhl/:date" element={<NhlPredictor />} />
+							<Route
+								path="live-nhl/game/:gameId/:slug?"
+								element={<NhlPredictor />}
+							/>
 							<Route path="search" element={<Search />} />
 							<Route path="lab/latent" element={<LatentLab />} />
 							<Route path="*" element={<NotFound />} />
