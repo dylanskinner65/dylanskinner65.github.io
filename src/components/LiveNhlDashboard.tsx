@@ -1,3 +1,5 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { useQuery } from "@tanstack/react-query";
 import {
 	Activity,
 	AlertTriangle,
@@ -6,8 +8,9 @@ import {
 	RefreshCw,
 } from "lucide-react";
 import type React from "react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
+	Navigate,
 	useLocation,
 	useNavigate,
 	useParams,
@@ -26,36 +29,32 @@ import {
 } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
 import { useDocumentMeta } from "../hooks/useDocumentMeta";
-import { getTeamAbbreviation, getTeamColor } from "../lib/nhlConstants";
+import { getTeamColor } from "../lib/nhlConstants";
+import {
+	type LinkedGame,
+	loadGame,
+	loadGameDates,
+	loadSlate,
+} from "../lib/nhlData";
 import {
 	gamePath,
 	isLiveStatus,
 	isNhlDate,
 	NHL_SITE_URL,
 	nhlDate,
-	nhlDayBounds,
 	parseMoment,
 	shiftNhlDate,
 } from "../lib/nhlLinks";
 import {
 	formatAmericanOdds,
-	formatPlayDescription,
 	getAggregatedStats,
 	getCoordinates,
 	getGameStatusText,
 	getGoalScorerColor,
 	getProbabilityColor,
-	parseTimeInPeriod,
 } from "../lib/nhlUtils";
 import { getSupabase } from "../lib/supabase";
-import type {
-	Game,
-	GameDetail,
-	GameOdds,
-	NhlEventType,
-	PlayEvent,
-	StatRowProps,
-} from "../types/nhl";
+import type { Game, PlayEvent, StatRowProps } from "../types/nhl";
 
 function StatRow({
 	label,
@@ -134,599 +133,190 @@ const getDayInfo = (dateStr: string) => {
 	};
 };
 
-export function LiveNhlDashboard() {
-	// Created lazily on first render instead of at module load; null when the
-	// Supabase env vars are missing (NhlPredictor renders an error state instead
-	// of this component in that case, and the fetchers below also guard on it).
-	const supabase = getSupabase();
+const NOT_CONFIGURED =
+	"Live NHL data is unavailable: Supabase credentials are not configured for this deployment.";
+const POLL_MS = 15_000;
 
-	// Reads from the securely injected Vite build-time environment variable VITE_NHL_API_HOST.
-	// This environment variable is populated from your GitHub Repository Secrets during deployment,
-	// allowing anyone (including you on your phone) to connect to your live Pi securely
-	// without revealing the IP/domain in your public repository code.
-	const [apiHost] = useState(() => {
-		return (
-			(import.meta.env.VITE_NHL_API_HOST as string) || "http://localhost:8000"
-		);
-	});
-	const [isOnline, setIsOnline] = useState(true);
+const parseGameId = (value: string | undefined) =>
+	value && /^\d+$/.test(value) && Number.isSafeInteger(Number(value))
+		? Number(value)
+		: null;
+
+const errorText = (err: unknown) =>
+	err instanceof Error ? err.message : String(err);
+
+export function LiveNhlDashboard() {
+	// Null when the Supabase env vars are missing; NhlPredictor shows an error
+	// state instead of this component in that case, and every query is disabled.
+	const supabase = getSupabase();
 	const { date, gameId: routeGameId } = useParams();
-	const navigate = useNavigate();
 	const location = useLocation();
+	const navigate = useNavigate();
 	const [searchParams] = useSearchParams();
 	const today = nhlDate();
-	const [directGame, setDirectGame] = useState<{
-		game: Game;
-		date: string;
+
+	const [isPolling, setIsPolling] = useState(false);
+	// Periods are open unless the reader collapsed them.
+	const [expandedPeriods, setExpandedPeriods] = useState<
+		Record<number, boolean>
+	>({});
+	const [hovered, setHovered] = useState<{
+		gameId: number;
+		index: number;
 	} | null>(null);
-	const [notFound, setNotFound] = useState<string | null>(null);
-	const [availableDates, setAvailableDates] = useState<string[]>([]);
-	const [slate, setSlate] = useState<{ date: string; games: Game[] }>({
-		date: "",
-		games: [],
+	const [shareFeedback, setShareFeedback] = useState("");
+	const shareTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+	const svgRef = useRef<SVGSVGElement>(null);
+	const isDraggingRef = useRef(false);
+
+	// Data. The URL decides what is selected; TanStack Query loads, caches and
+	// polls it, and drops responses for selections the reader has moved past.
+	const gameQueryOptions = (id: number | null) => ({
+		queryKey: ["nhl", "game", id],
+		queryFn: () => loadGame(supabase as SupabaseClient, id as number),
+		enabled: supabase !== null && id !== null,
+		refetchInterval: (query: { state: { data?: LinkedGame | null } }) =>
+			isPolling && isLiveStatus(query.state.data?.game.status ?? "")
+				? POLL_MS
+				: false,
 	});
-	const linkedGame =
-		directGame && String(directGame.game.game_id) === routeGameId
-			? directGame
-			: null;
-	const selectedDate = routeGameId
-		? linkedGame?.date || today
+
+	const linkedId = parseGameId(routeGameId);
+	const linkedQuery = useQuery(gameQueryOptions(linkedId));
+	const linked = linkedQuery.data ?? null;
+	const notFound =
+		Boolean(routeGameId) &&
+		(linkedId === null || (linkedQuery.isSuccess && linked === null));
+
+	// A game link shows its own NHL date; wait for it rather than loading today first.
+	const slateDate = routeGameId
+		? (linked?.date ?? (notFound || linkedQuery.isError ? today : null))
 		: date && isNhlDate(date)
 			? date
 			: today;
-	const games = slate.date === selectedDate ? slate.games : [];
-	const selectedGameId = routeGameId
-		? /^\d+$/.test(routeGameId) && Number.isSafeInteger(Number(routeGameId))
-			? Number(routeGameId)
-			: null
-		: (games[0]?.game_id ?? null);
-	const selectionRef = useRef(selectedGameId);
-	selectionRef.current = selectedGameId;
-	const scheduleDateRef = useRef(selectedDate);
-	scheduleDateRef.current = selectedDate;
-	const scheduleRequest = useRef(0);
-	const detailRequest = useRef(0);
-	const [shareFeedback, setShareFeedback] = useState("");
-	useEffect(() => {
-		if (date && !isNhlDate(date)) navigate("/live-nhl", { replace: true });
-	}, [date, navigate]);
-	const [gameDetail, setGameDetail] = useState<GameDetail | null>(null);
-	const [gameOdds, setGameOdds] = useState<GameOdds | null>(null);
+	const selectedDate = slateDate ?? today;
 
-	const [isLoading, setIsLoading] = useState(false);
-	const [isPolling, setIsPolling] = useState(false);
-	const [errorMsg, setErrorMsg] = useState<string | null>(null);
-	const [expandedPeriods, setExpandedPeriods] = useState<
-		Record<number, boolean>
-	>({
-		1: true,
-		2: true,
-		3: true,
-		4: true,
+	const datesQuery = useQuery({
+		queryKey: ["nhl", "dates"],
+		queryFn: () => loadGameDates(supabase as SupabaseClient),
+		enabled: supabase !== null,
+		staleTime: 5 * 60_000,
 	});
+	const availableDates = datesQuery.data ?? [shiftNhlDate(today, -1), today];
 
-	// Interactive chart scrubber states
-	const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+	const slateQuery = useQuery({
+		queryKey: ["nhl", "slate", slateDate],
+		queryFn: () => loadSlate(supabase as SupabaseClient, slateDate as string),
+		enabled: supabase !== null && slateDate !== null,
+		refetchInterval: (query: { state: { data?: Game[] } }) =>
+			isPolling && query.state.data?.some((game) => isLiveStatus(game.status))
+				? POLL_MS
+				: false,
+	});
+	const games = slateQuery.data ?? [];
+
+	const selectedGameId = routeGameId ? linkedId : (games[0]?.game_id ?? null);
+	// Same cache entry as linkedQuery on game links; loads the first game on day pages.
+	const gameQuery = useQuery(gameQueryOptions(selectedGameId));
+	const gameDetail = gameQuery.data?.detail ?? null;
+	const gameOdds = gameQuery.data?.odds ?? null;
+	const selectedGame =
+		gameQuery.data?.game ?? games.find((g) => g.game_id === selectedGameId);
+	const isGameLive = isLiveStatus(selectedGame?.status ?? "");
+
+	const isOnline = !slateQuery.isError && !gameQuery.isError;
+	const isScheduleLoading = slateDate === null || slateQuery.isLoading;
+	const isRefreshing = slateQuery.isFetching || gameQuery.isFetching;
+	const errorMsg = !supabase
+		? NOT_CONFIGURED
+		: slateQuery.isError
+			? `Error communicating with Supabase database: ${errorText(slateQuery.error)}`
+			: gameQuery.isError
+				? `Failed to load trajectory from Supabase: ${errorText(gameQuery.error)}`
+				: slateQuery.isSuccess && games.length === 0 && !routeGameId
+					? "No active or scheduled NHL games found in this date's schedule."
+					: null;
+
+	const refresh = () => {
+		if (slateDate !== null) slateQuery.refetch();
+		if (selectedGameId !== null) gameQuery.refetch();
+	};
+
+	// Chart and play-log selection. The clicked play lives in the URL (?t=e<eventId>).
 	const momentId = parseMoment(searchParams.get("t"));
 	const momentIndex =
-		gameDetail?.game_id === selectedGameId && momentId !== null
+		gameDetail && momentId !== null
 			? gameDetail.trajectory.findIndex((play) => play.eventId === momentId)
 			: -1;
 	const clickedIndex = momentIndex >= 0 ? momentIndex : null;
+	const hoveredIndex =
+		hovered && hovered.gameId === selectedGameId ? hovered.index : null;
+	const activeIndex = hoveredIndex !== null ? hoveredIndex : clickedIndex;
+
+	// Open the period holding a play the reader points at, if they had collapsed it.
+	const revealPlay = (index: number) => {
+		const period = gameDetail?.trajectory[index]?.period;
+		if (period !== undefined && expandedPeriods[period] === false) {
+			setExpandedPeriods((prev) => ({ ...prev, [period]: true }));
+		}
+	};
+	const setHoveredIndex = (index: number | null) => {
+		if (index === null || selectedGameId === null) {
+			setHovered(null);
+			return;
+		}
+		setHovered({ gameId: selectedGameId, index });
+		revealPlay(index);
+	};
 	const setClickedIndex = (index: number | null) => {
-		const game =
-			linkedGame?.game || games.find((item) => item.game_id === selectedGameId);
-		if (!game) return;
+		if (!selectedGame) return;
 		const event = index === null ? undefined : gameDetail?.trajectory[index];
+		if (index !== null) revealPlay(index);
 		navigate(
 			gamePath(
-				game.game_id,
-				game.away.abbrev,
-				game.home.abbrev,
+				selectedGame.game_id,
+				selectedGame.away.abbrev,
+				selectedGame.home.abbrev,
 				event?.eventId,
 			),
 			{ replace: true },
 		);
 	};
-
-	const svgRef = useRef<SVGSVGElement>(null);
-	const isDraggingRef = useRef(false);
-
-	// Automatically expand the period of the scrubbed/hovered event
-	const activeIndex = hoveredIndex !== null ? hoveredIndex : clickedIndex;
-
-	// Definitions removed - imported from src/lib/nhlUtils.ts
-
-	useEffect(() => {
-		if (activeIndex !== null && gameDetail) {
-			const activeEvent = gameDetail.trajectory[activeIndex];
-			if (activeEvent) {
-				const p = activeEvent.period;
-				setExpandedPeriods((prev) => {
-					if (!prev[p]) {
-						return { ...prev, [p]: true };
-					}
-					return prev;
-				});
-			}
-		}
-	}, [activeIndex, gameDetail]);
-
-	// Fetch all unique game dates from the database
-	useEffect(() => {
-		const fetchAvailableDates = async () => {
-			try {
-				if (!supabase) {
-					throw new Error("Supabase is not configured");
-				}
-				const { data, error } = await supabase
-					.from("games")
-					.select("game_date")
-					.order("game_date", { ascending: true });
-
-				if (error) throw error;
-
-				const todayStr = getLocalDateString(new Date());
-				const yesterdayStr = shiftNhlDate(nhlDate(), -1);
-
-				const dateSet = new Set<string>();
-				// Always ensure yesterday and today are options
-				dateSet.add(yesterdayStr);
-				dateSet.add(todayStr);
-
-				if (data) {
-					for (const row of data) {
-						if (row.game_date) {
-							const localStr = getLocalDateString(new Date(row.game_date));
-							dateSet.add(localStr);
-						}
-					}
-				}
-
-				const sortedDates = Array.from(dateSet).sort((a, b) =>
-					a.localeCompare(b),
-				);
-				setAvailableDates(sortedDates);
-			} catch (err) {
-				console.error("Error fetching available dates:", err);
-				const todayStr = getLocalDateString(new Date());
-				const yesterdayStr = shiftNhlDate(nhlDate(), -1);
-				setAvailableDates([yesterdayStr, todayStr]);
-			}
-		};
-
-		fetchAvailableDates();
-	}, [supabase]);
-
-	// Fetch today's schedule from Supabase
-	const fetchSchedule = async (isManual = false, dateStr = selectedDate) => {
-		if (!dateStr) return;
-		if (!supabase) {
-			setErrorMsg(
-				"Live NHL data is unavailable: Supabase credentials are not configured for this deployment.",
-			);
-			return;
-		}
-		const request = ++scheduleRequest.current;
-		if (isManual) setIsLoading(true);
-		try {
-			const bounds = nhlDayBounds(dateStr);
-
-			const { data: dbGames, error } = await supabase
-				.from("games")
-				.select(
-					"id, game_date, status, home_team, away_team, home_score, away_score, play_by_play",
-				)
-				.gte("game_date", bounds.start)
-				.lte("game_date", bounds.end)
-				.order("game_date", { ascending: true });
-
-			if (error) throw error;
-
-			const apiGames: Game[] = (dbGames || []).map((g) => {
-				const pbp = g.play_by_play
-					? typeof g.play_by_play === "string"
-						? JSON.parse(g.play_by_play)
-						: g.play_by_play
-					: {};
-
-				const period = pbp?.periodDescriptor?.number || 1;
-				const periodType = pbp?.periodDescriptor?.periodType || "REG";
-
-				const homeAbbrev =
-					pbp?.homeTeam?.abbrev || getTeamAbbreviation(g.home_team);
-				const awayAbbrev =
-					pbp?.awayTeam?.abbrev || getTeamAbbreviation(g.away_team);
-
-				const homeLogo =
-					pbp?.homeTeam?.logo ||
-					`https://assets.nhle.com/logos/nhl/svg/${homeAbbrev}_dark.svg`;
-				const awayLogo =
-					pbp?.awayTeam?.logo ||
-					`https://assets.nhle.com/logos/nhl/svg/${awayAbbrev}_dark.svg`;
-
-				return {
-					game_id: Number(g.id),
-					start_time: g.game_date,
-					status: g.status,
-					period: period,
-					period_type: periodType,
-					home: {
-						id: pbp?.homeTeam?.id || 0,
-						name: g.home_team,
-						abbrev: homeAbbrev,
-						logo: homeLogo,
-						score: g.home_score || 0,
-					},
-					away: {
-						id: pbp?.awayTeam?.id || 0,
-						name: g.away_team,
-						abbrev: awayAbbrev,
-						logo: awayLogo,
-						score: g.away_score || 0,
-					},
-				};
-			});
-
-			if (
-				request !== scheduleRequest.current ||
-				scheduleDateRef.current !== dateStr
-			)
-				return;
-			setIsOnline(true);
-			if (apiGames.length > 0) {
-				setSlate({ date: dateStr, games: apiGames });
-				setErrorMsg(null);
-			} else {
-				setSlate({ date: dateStr, games: [] });
-				setErrorMsg(
-					"No active or scheduled NHL games found in this date's schedule.",
-				);
-			}
-		} catch (err: any) {
-			if (
-				request !== scheduleRequest.current ||
-				scheduleDateRef.current !== dateStr
-			)
-				return;
-			console.error("Error fetching schedule from Supabase:", err);
-			setSlate({ date: dateStr, games: [] });
-			setErrorMsg(
-				`Error communicating with Supabase database: ${err.message || err}`,
-			);
-		}
-		if (isManual) setIsLoading(false);
-	};
+	const togglePeriod = (period: number) =>
+		setExpandedPeriods((prev) => ({
+			...prev,
+			[period]: prev[period] === false,
+		}));
+	const collapseAllPeriods = () =>
+		setExpandedPeriods(
+			Object.fromEntries(
+				(gameDetail?.trajectory ?? []).map((play) => [play.period, false]),
+			),
+		);
 
 	const handleDateTabChange = (dateStr: string) => {
 		navigate(`/live-nhl/${dateStr}`);
 	};
-
-	// Fetch full trajectory for the selected game from Supabase
-	const fetchGameDetail = async (gameId: number) => {
-		const request = ++detailRequest.current;
-		const isCurrent = () =>
-			request === detailRequest.current && selectionRef.current === gameId;
-		if (!supabase) {
-			setErrorMsg(
-				"Live NHL data is unavailable: Supabase credentials are not configured for this deployment.",
-			);
-			return;
-		}
-		try {
-			// 1. Fetch the game record from 'games' table
-			const { data: gameRow, error: gameError } = await supabase
-				.from("games")
-				.select(
-					"id, game_date, status, home_team, away_team, home_score, away_score, play_by_play",
-				)
-				.eq("id", String(gameId))
-				.maybeSingle();
-
-			if (!isCurrent()) return;
-			if (gameError) throw gameError;
-			if (!gameRow) {
-				setNotFound(routeGameId || String(gameId));
-				setGameDetail(null);
-				return;
-			}
-
-			// 2. Fetch both pregame and in-game predictions from 'predictions' table
-			const { data: dbPredictions, error: predError } = await supabase
-				.from("predictions")
-				.select(
-					"event_count, home_win_probability, away_win_probability, prediction_stage",
-				)
-				.eq("game_id", String(gameId))
-				.in("prediction_stage", ["pregame", "in_game"])
-				.order("event_count", { ascending: true });
-
-			if (predError) throw predError;
-
-			// Extract all pregame rows and grab the LATEST one to align with the active predictions run
-			const pregameRows =
-				dbPredictions?.filter((p) => p.prediction_stage === "pregame") || [];
-			const pregameRow =
-				pregameRows.length > 0 ? pregameRows[pregameRows.length - 1] : null;
-			const homePregameProb = pregameRow
-				? pregameRow.home_win_probability
-				: 0.5;
-			const awayPregameProb = pregameRow
-				? pregameRow.away_win_probability
-				: 0.5;
-
-			// 3. Fetch odds from 'game_odds' table (favor closing odds, fallback to opening/pregame odds)
-			const { data: dbOdds, error: oddsError } = await supabase
-				.from("game_odds")
-				.select(
-					"bookmaker, home_moneyline, away_moneyline, over_under, is_closing",
-				)
-				.eq("game_id", String(gameId))
-				.order("is_closing", { ascending: false });
-
-			if (!isCurrent()) return;
-			if (!oddsError && dbOdds && dbOdds.length > 0) {
-				setGameOdds(dbOdds[0]);
-			} else {
-				setGameOdds(null);
-			}
-
-			const pbp = gameRow.play_by_play
-				? typeof gameRow.play_by_play === "string"
-					? JSON.parse(gameRow.play_by_play)
-					: gameRow.play_by_play
-				: {};
-
-			const game: Game = {
-				game_id: gameId,
-				start_time: gameRow.game_date,
-				status: gameRow.status,
-				period: pbp.periodDescriptor?.number || 1,
-				period_type: pbp.periodDescriptor?.periodType || "REG",
-				home: {
-					id: pbp.homeTeam?.id || 0,
-					name: gameRow.home_team,
-					abbrev:
-						pbp.homeTeam?.abbrev || getTeamAbbreviation(gameRow.home_team),
-					logo:
-						pbp.homeTeam?.logo ||
-						`https://assets.nhle.com/logos/nhl/svg/${getTeamAbbreviation(gameRow.home_team)}_dark.svg`,
-					score: gameRow.home_score || 0,
-				},
-				away: {
-					id: pbp.awayTeam?.id || 0,
-					name: gameRow.away_team,
-					abbrev:
-						pbp.awayTeam?.abbrev || getTeamAbbreviation(gameRow.away_team),
-					logo:
-						pbp.awayTeam?.logo ||
-						`https://assets.nhle.com/logos/nhl/svg/${getTeamAbbreviation(gameRow.away_team)}_dark.svg`,
-					score: gameRow.away_score || 0,
-				},
-			};
-			setDirectGame({
-				game,
-				date: isNhlDate(pbp.gameDate || "")
-					? pbp.gameDate
-					: nhlDate(gameRow.game_date),
-			});
-			setNotFound(null);
-			const plays = pbp.plays || [];
-			const homeTeamId = pbp.homeTeam?.id;
-
-			const homeAbbrev =
-				pbp?.homeTeam?.abbrev || getTeamAbbreviation(gameRow.home_team);
-			const awayAbbrev =
-				pbp?.awayTeam?.abbrev || getTeamAbbreviation(gameRow.away_team);
-			const homeLogo =
-				pbp?.homeTeam?.logo ||
-				`https://assets.nhle.com/logos/nhl/svg/${homeAbbrev}_dark.svg`;
-			const awayLogo =
-				pbp?.awayTeam?.logo ||
-				`https://assets.nhle.com/logos/nhl/svg/${awayAbbrev}_dark.svg`;
-
-			// Build a fast O(1) player lookup mapping from rosterSpots
-			const playerMap: Record<number, string> = {};
-			if (pbp.rosterSpots) {
-				pbp.rosterSpots.forEach((spot: any) => {
-					const first = spot.firstName?.default || "";
-					const last = spot.lastName?.default || "";
-					playerMap[spot.playerId] = `${first} ${last}`.trim();
-				});
-			}
-
-			let runningHomeScore = 0;
-			let runningAwayScore = 0;
-
-			// Find the first available in-game prediction
-			const inGamePredictions =
-				dbPredictions?.filter((p) => p.prediction_stage === "in_game") || [];
-
-			// Start the timeline win probability at the pregame win probability
-			const initialHomeProb =
-				inGamePredictions.length > 0
-					? inGamePredictions[0].home_win_probability
-					: homePregameProb;
-
-			let lastHomeWinProb = initialHomeProb;
-
-			// Map to PlayEvent[]
-			const trajectory: PlayEvent[] = plays.map((play: any, idx: number) => {
-				const eventIndex = idx + 1;
-				// Filter specifically for in-game predictions matching this event index
-				const probRow = dbPredictions?.find(
-					(p) =>
-						p.prediction_stage === "in_game" && p.event_count === eventIndex,
-				);
-				// Carry forward the last calculated probability if this specific play event index doesn't have an explicit entry
-				const homeWinProb = probRow
-					? probRow.home_win_probability
-					: lastHomeWinProb;
-				lastHomeWinProb = homeWinProb;
-
-				const period = play.periodDescriptor?.number || 1;
-				const timeStr = play.timeInPeriod || "00:00";
-				const periodSeconds = parseTimeInPeriod(timeStr);
-
-				let secondsElapsed = 0;
-				let secondsRemaining = 3600;
-				if (period <= 3) {
-					secondsElapsed = (period - 1) * 1200 + periodSeconds;
-					secondsRemaining = Math.max(0, 3600 - secondsElapsed);
-				} else {
-					secondsElapsed = 3600 + periodSeconds;
-					secondsRemaining = 0;
-				}
-
-				if (play.typeDescKey === "goal") {
-					if (play.details?.eventOwnerTeamId === homeTeamId) {
-						runningHomeScore++;
-					} else {
-						runningAwayScore++;
-					}
-				}
-
-				return {
-					eventId: play.eventId,
-					seconds_elapsed: secondsElapsed,
-					seconds_remaining: secondsRemaining,
-					period: period,
-					// Fix: Force uppercase event types so that chart nodes and stats counters match correctly
-					event_type: (
-						play.typeDescKey || "unknown"
-					).toUpperCase() as NhlEventType,
-					description: formatPlayDescription(
-						play,
-						playerMap,
-						homeTeamId,
-						homeAbbrev,
-						awayAbbrev,
-					),
-					home_score: runningHomeScore,
-					away_score: runningAwayScore,
-					home_win_prob: homeWinProb,
-				};
-			});
-
-			setGameDetail({
-				game_id: gameId,
-				home_team: {
-					name: gameRow.home_team,
-					logo: homeLogo,
-					score: gameRow.home_score || 0,
-					rolling_win_pct: homePregameProb,
-				},
-				away_team: {
-					name: gameRow.away_team,
-					logo: awayLogo,
-					score: gameRow.away_score || 0,
-					rolling_win_pct: awayPregameProb,
-				},
-				trajectory: trajectory,
-			});
-
-			setErrorMsg(null);
-			setIsOnline(true);
-		} catch (err: any) {
-			if (!isCurrent()) return;
-			console.error("Error fetching game detail from Supabase:", err);
-			setErrorMsg(
-				`Failed to load trajectory from Supabase: ${err.message || err}`,
-			);
-			setGameDetail(null);
-		}
-	};
-
 	const handleSelectGame = (gameId: number) => {
 		const game = games.find((item) => item.game_id === gameId);
 		if (game) navigate(gamePath(gameId, game.away.abbrev, game.home.abbrev));
 	};
 
-	// URL selection drives loading, including direct game links outside today's slate.
-	// biome-ignore lint/correctness/useExhaustiveDependencies: fetcher is guarded against stale responses
-	useEffect(() => {
-		setGameDetail(null);
-		setGameOdds(null);
-		setHoveredIndex(null);
-		setErrorMsg(null);
-		if (routeGameId && selectedGameId === null) setNotFound(routeGameId);
-		else if (selectedGameId !== null) fetchGameDetail(selectedGameId);
-	}, [selectedGameId, routeGameId]);
-
-	useEffect(() => {
-		if (
-			!routeGameId ||
-			!linkedGame ||
-			!gameDetail ||
-			gameDetail.game_id !== selectedGameId
-		)
-			return;
+	// Where the address bar should point: a fixed-up slug, no unknown moment, no bad date.
+	const currentUrl = location.pathname + location.search;
+	let canonicalUrl: string | null = null;
+	if (date && !isNhlDate(date)) {
+		canonicalUrl = "/live-nhl";
+	} else if (routeGameId && linked && gameDetail) {
 		const params = new URLSearchParams(searchParams);
 		if (params.has("t") && momentIndex < 0) params.delete("t");
-		const path = gamePath(
-			routeGameId,
-			linkedGame.game.away.abbrev,
-			linkedGame.game.home.abbrev,
-		);
 		const query = params.toString();
-		const target = path + (query ? `?${query}` : "");
-		if (target !== location.pathname + location.search)
-			navigate(target, { replace: true });
-	}, [
-		routeGameId,
-		linkedGame,
-		gameDetail,
-		selectedGameId,
-		momentIndex,
-		searchParams,
-		location.pathname,
-		location.search,
-		navigate,
-	]);
-
-	useEffect(() => {
-		if (!shareFeedback) return;
-		const timer = setTimeout(() => setShareFeedback(""), 2500);
-		return () => clearTimeout(timer);
-	}, [shareFeedback]);
-
-	// Initial loading and date changes
-	// biome-ignore lint/correctness/useExhaustiveDependencies: fetchSchedule is stable and handles fetching
-	useEffect(() => {
-		if (selectedDate) {
-			fetchSchedule(false, selectedDate);
-		}
-	}, [selectedDate, apiHost]);
-
-	// Real-time polling logic
-	// biome-ignore lint/correctness/useExhaustiveDependencies: fetchGameDetail is stable and polling triggers periodically
-	useEffect(() => {
-		let intervalId: ReturnType<typeof setInterval> | null = null;
-
-		// Poll only if the active game is LIVE and polling is enabled
-		const activeGame = games.find((g) => g.game_id === selectedGameId);
-		const isLive = isLiveStatus(activeGame?.status || "");
-
-		if (isPolling && selectedGameId && isLive) {
-			intervalId = setInterval(() => {
-				fetchGameDetail(selectedGameId);
-				// Also refresh schedule scores directly from Supabase
-				fetchSchedule(false, selectedDate);
-			}, 15000); // Poll every 15s
-		} else {
-			setIsPolling(false);
-		}
-
-		return () => {
-			if (intervalId) clearInterval(intervalId);
-		};
-	}, [isPolling, selectedGameId, games, selectedDate]);
-
-	// Find game statuses
-	const selectedGame =
-		linkedGame?.game || games.find((g) => g.game_id === selectedGameId);
-	const selectedGameStatus = (selectedGame?.status || "").toLowerCase();
-	const isGameLive = isLiveStatus(selectedGameStatus);
+		canonicalUrl =
+			gamePath(routeGameId, linked.game.away.abbrev, linked.game.home.abbrev) +
+			(query ? `?${query}` : "");
+	}
+	const redirect =
+		canonicalUrl !== null && canonicalUrl !== currentUrl ? canonicalUrl : null;
 
 	const gameTitle = selectedGame
 		? `${selectedGame.away.abbrev} at ${selectedGame.home.abbrev}, ${new Date(`${selectedDate}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" })} | Live NHL Predictions`
@@ -736,6 +326,11 @@ export function LiveNhlDashboard() {
 		description:
 			"Live NHL game predictions powered by a machine learning model built by Dylan Skinner.",
 	});
+	const flashShareFeedback = (message: string) => {
+		clearTimeout(shareTimer.current);
+		setShareFeedback(message);
+		shareTimer.current = setTimeout(() => setShareFeedback(""), 2500);
+	};
 	const shareGame = async (moment: boolean) => {
 		if (!selectedGame) return;
 		const event =
@@ -756,11 +351,11 @@ export function LiveNhlDashboard() {
 				await navigator.share({ title: gameTitle, text, url });
 			else {
 				await navigator.clipboard.writeText(url);
-				setShareFeedback("Copied");
+				flashShareFeedback("Copied");
 			}
 		} catch (error) {
 			if (!(error instanceof DOMException && error.name === "AbortError"))
-				setShareFeedback("Unable to share. Copy the address bar URL.");
+				flashShareFeedback("Unable to share. Copy the address bar URL.");
 		}
 	};
 
@@ -855,6 +450,7 @@ export function LiveNhlDashboard() {
 
 	return (
 		<Card className="relative block w-full gap-0 overflow-hidden p-4 md:p-8">
+			{redirect && <Navigate to={redirect} replace />}
 			{/* Header controls & Homelab configuration */}
 			<div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-foreground/5 pb-6 mb-8">
 				<div>
@@ -884,11 +480,11 @@ export function LiveNhlDashboard() {
 				<div className="flex items-center gap-3 w-full md:w-auto">
 					<Button
 						variant="outline"
-						onClick={() => fetchSchedule(true)}
-						disabled={isLoading}
+						onClick={refresh}
+						disabled={isRefreshing}
 						title="Refresh Data"
 					>
-						<RefreshCw className={isLoading ? "animate-spin" : ""} />
+						<RefreshCw className={isRefreshing ? "animate-spin" : ""} />
 						Refresh
 					</Button>
 				</div>
@@ -954,7 +550,7 @@ export function LiveNhlDashboard() {
 				</h3>
 				{games.length === 0 ? (
 					<Empty className="border text-muted-foreground">
-						{isLoading
+						{isScheduleLoading
 							? "Loading schedule..."
 							: (() => {
 									const todayStr = getLocalDateString(new Date());
@@ -1057,7 +653,7 @@ export function LiveNhlDashboard() {
 				)}
 			</div>
 
-			{notFound === routeGameId && (
+			{notFound && (
 				<Alert>
 					<AlertTriangle />
 					<AlertDescription>
@@ -1796,9 +1392,7 @@ export function LiveNhlDashboard() {
 									<Button
 										variant="link"
 										size="xs"
-										onClick={() =>
-											setExpandedPeriods({ 1: true, 2: true, 3: true, 4: true })
-										}
+										onClick={() => setExpandedPeriods({})}
 									>
 										Expand All
 									</Button>
@@ -1806,14 +1400,7 @@ export function LiveNhlDashboard() {
 									<Button
 										variant="link"
 										size="xs"
-										onClick={() =>
-											setExpandedPeriods({
-												1: false,
-												2: false,
-												3: false,
-												4: false,
-											})
-										}
+										onClick={() => collapseAllPeriods()}
 									>
 										Collapse All
 									</Button>
@@ -1844,18 +1431,10 @@ export function LiveNhlDashboard() {
 													{/* Period Sticky Header */}
 													{/* biome-ignore lint/a11y/useSemanticElements: div acts as an accordion header */}
 													<div
-														onClick={() =>
-															setExpandedPeriods((prev) => ({
-																...prev,
-																[p]: !prev[p],
-															}))
-														}
+														onClick={() => togglePeriod(p)}
 														onKeyDown={(e) => {
 															if (e.key === "Enter" || e.key === " ") {
-																setExpandedPeriods((prev) => ({
-																	...prev,
-																	[p]: !prev[p],
-																}));
+																togglePeriod(p);
 															}
 														}}
 														tabIndex={0}
@@ -1881,7 +1460,7 @@ export function LiveNhlDashboard() {
 															fill="none"
 															stroke="currentColor"
 															strokeWidth="3"
-															className={`text-primary transition-all ${expandedPeriods[p] ? "rotate-180" : ""}`}
+															className={`text-primary transition-all ${expandedPeriods[p] !== false ? "rotate-180" : ""}`}
 															role="img"
 															aria-label="Toggle Period Section"
 														>
@@ -1891,7 +1470,7 @@ export function LiveNhlDashboard() {
 													</div>
 
 													{/* Collapsible event list inside period */}
-													{expandedPeriods[p] && (
+													{expandedPeriods[p] !== false && (
 														<div className="space-y-2 mt-2">
 															{pEvents.map(({ event, realIdx }) => {
 																const isSelected = activeIndex === realIdx;
@@ -2143,7 +1722,7 @@ export function LiveNhlDashboard() {
 			)}
 
 			{/* Loading state spinner */}
-			{isLoading && (
+			{gameQuery.isLoading && (
 				<div className="flex flex-col items-center justify-center p-20 gap-3">
 					<Spinner className="size-8 text-primary" />
 					<span className="text-sm opacity-60 font-semibold italic">
