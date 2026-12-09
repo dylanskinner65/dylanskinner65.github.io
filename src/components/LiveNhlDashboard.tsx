@@ -7,6 +7,12 @@ import {
 } from "lucide-react";
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
+import {
+	useLocation,
+	useNavigate,
+	useParams,
+	useSearchParams,
+} from "react-router-dom";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,7 +25,18 @@ import {
 	EmptyTitle,
 } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
+import { useDocumentMeta } from "../hooks/useDocumentMeta";
 import { getTeamAbbreviation, getTeamColor } from "../lib/nhlConstants";
+import {
+	gamePath,
+	isLiveStatus,
+	isNhlDate,
+	NHL_SITE_URL,
+	nhlDate,
+	nhlDayBounds,
+	parseMoment,
+	shiftNhlDate,
+} from "../lib/nhlLinks";
 import {
 	formatAmericanOdds,
 	formatPlayDescription,
@@ -84,12 +101,7 @@ function StatRow({
 	);
 }
 
-const getLocalDateString = (d: Date) => {
-	const yyyy = d.getFullYear();
-	const mm = String(d.getMonth() + 1).padStart(2, "0");
-	const dd = String(d.getDate()).padStart(2, "0");
-	return `${yyyy}-${mm}-${dd}`;
-};
+const getLocalDateString = nhlDate;
 
 const parseLocalDateString = (dateStr: string) => {
 	const parts = dateStr.split("-");
@@ -101,24 +113,16 @@ const parseLocalDateString = (dateStr: string) => {
 
 const getDayInfo = (dateStr: string) => {
 	const d = parseLocalDateString(dateStr);
-	const today = new Date();
-	const yesterday = new Date(Date.now() - 86400000);
-	const tomorrow = new Date(Date.now() + 86400000);
-
-	const isSameDay = (d1: Date, d2: Date) => {
-		return (
-			d1.getFullYear() === d2.getFullYear() &&
-			d1.getMonth() === d2.getMonth() &&
-			d1.getDate() === d2.getDate()
-		);
-	};
+	const today = nhlDate();
+	const yesterday = shiftNhlDate(today, -1);
+	const tomorrow = shiftNhlDate(today, 1);
 
 	let dayName = d.toLocaleDateString([], { weekday: "short" }).toUpperCase();
-	if (isSameDay(d, today)) {
+	if (dateStr === today) {
 		dayName = "TODAY";
-	} else if (isSameDay(d, yesterday)) {
+	} else if (dateStr === yesterday) {
 		dayName = "YESTERDAY";
-	} else if (isSameDay(d, tomorrow)) {
+	} else if (dateStr === tomorrow) {
 		dayName = "TOMORROW";
 	}
 
@@ -146,28 +150,46 @@ export function LiveNhlDashboard() {
 		);
 	});
 	const [isOnline, setIsOnline] = useState(true);
-	const [selectedDate, setSelectedDate] = useState<string>(() =>
-		getLocalDateString(new Date()),
-	);
+	const { date, gameId: routeGameId } = useParams();
+	const navigate = useNavigate();
+	const location = useLocation();
+	const [searchParams] = useSearchParams();
+	const today = nhlDate();
+	const [directGame, setDirectGame] = useState<{
+		game: Game;
+		date: string;
+	} | null>(null);
+	const [notFound, setNotFound] = useState<string | null>(null);
 	const [availableDates, setAvailableDates] = useState<string[]>([]);
-
-	const getLocalDateBounds = (dateStr: string) => {
-		const parts = dateStr.split("-");
-		const year = parseInt(parts[0], 10);
-		const month = parseInt(parts[1], 10) - 1;
-		const day = parseInt(parts[2], 10);
-
-		const start = new Date(year, month, day, 0, 0, 0, 0);
-		const end = new Date(year, month, day, 23, 59, 59, 999);
-
-		return {
-			start: start.toISOString(),
-			end: end.toISOString(),
-		};
-	};
-
-	const [games, setGames] = useState<Game[]>([]);
-	const [selectedGameId, setSelectedGameId] = useState<number | null>(null);
+	const [slate, setSlate] = useState<{ date: string; games: Game[] }>({
+		date: "",
+		games: [],
+	});
+	const linkedGame =
+		directGame && String(directGame.game.game_id) === routeGameId
+			? directGame
+			: null;
+	const selectedDate = routeGameId
+		? linkedGame?.date || today
+		: date && isNhlDate(date)
+			? date
+			: today;
+	const games = slate.date === selectedDate ? slate.games : [];
+	const selectedGameId = routeGameId
+		? /^\d+$/.test(routeGameId) && Number.isSafeInteger(Number(routeGameId))
+			? Number(routeGameId)
+			: null
+		: (games[0]?.game_id ?? null);
+	const selectionRef = useRef(selectedGameId);
+	selectionRef.current = selectedGameId;
+	const scheduleDateRef = useRef(selectedDate);
+	scheduleDateRef.current = selectedDate;
+	const scheduleRequest = useRef(0);
+	const detailRequest = useRef(0);
+	const [shareFeedback, setShareFeedback] = useState("");
+	useEffect(() => {
+		if (date && !isNhlDate(date)) navigate("/live-nhl", { replace: true });
+	}, [date, navigate]);
 	const [gameDetail, setGameDetail] = useState<GameDetail | null>(null);
 	const [gameOdds, setGameOdds] = useState<GameOdds | null>(null);
 
@@ -185,7 +207,27 @@ export function LiveNhlDashboard() {
 
 	// Interactive chart scrubber states
 	const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
-	const [clickedIndex, setClickedIndex] = useState<number | null>(null);
+	const momentId = parseMoment(searchParams.get("t"));
+	const momentIndex =
+		gameDetail?.game_id === selectedGameId && momentId !== null
+			? gameDetail.trajectory.findIndex((play) => play.eventId === momentId)
+			: -1;
+	const clickedIndex = momentIndex >= 0 ? momentIndex : null;
+	const setClickedIndex = (index: number | null) => {
+		const game =
+			linkedGame?.game || games.find((item) => item.game_id === selectedGameId);
+		if (!game) return;
+		const event = index === null ? undefined : gameDetail?.trajectory[index];
+		navigate(
+			gamePath(
+				game.game_id,
+				game.away.abbrev,
+				game.home.abbrev,
+				event?.eventId,
+			),
+			{ replace: true },
+		);
+	};
 
 	const svgRef = useRef<SVGSVGElement>(null);
 	const isDraggingRef = useRef(false);
@@ -225,9 +267,7 @@ export function LiveNhlDashboard() {
 				if (error) throw error;
 
 				const todayStr = getLocalDateString(new Date());
-				const yesterdayStr = getLocalDateString(
-					new Date(Date.now() - 86400000),
-				);
+				const yesterdayStr = shiftNhlDate(nhlDate(), -1);
 
 				const dateSet = new Set<string>();
 				// Always ensure yesterday and today are options
@@ -250,9 +290,7 @@ export function LiveNhlDashboard() {
 			} catch (err) {
 				console.error("Error fetching available dates:", err);
 				const todayStr = getLocalDateString(new Date());
-				const yesterdayStr = getLocalDateString(
-					new Date(Date.now() - 86400000),
-				);
+				const yesterdayStr = shiftNhlDate(nhlDate(), -1);
 				setAvailableDates([yesterdayStr, todayStr]);
 			}
 		};
@@ -269,9 +307,10 @@ export function LiveNhlDashboard() {
 			);
 			return;
 		}
+		const request = ++scheduleRequest.current;
 		if (isManual) setIsLoading(true);
 		try {
-			const bounds = getLocalDateBounds(dateStr);
+			const bounds = nhlDayBounds(dateStr);
 
 			const { data: dbGames, error } = await supabase
 				.from("games")
@@ -329,27 +368,29 @@ export function LiveNhlDashboard() {
 				};
 			});
 
+			if (
+				request !== scheduleRequest.current ||
+				scheduleDateRef.current !== dateStr
+			)
+				return;
 			setIsOnline(true);
 			if (apiGames.length > 0) {
-				setGames(apiGames);
+				setSlate({ date: dateStr, games: apiGames });
 				setErrorMsg(null);
-				if (
-					!selectedGameId ||
-					!apiGames.some((g: Game) => g.game_id === selectedGameId)
-				) {
-					handleSelectGame(apiGames[0].game_id);
-				}
 			} else {
-				setGames([]);
-				handleSelectGame(null);
+				setSlate({ date: dateStr, games: [] });
 				setErrorMsg(
 					"No active or scheduled NHL games found in this date's schedule.",
 				);
 			}
 		} catch (err: any) {
+			if (
+				request !== scheduleRequest.current ||
+				scheduleDateRef.current !== dateStr
+			)
+				return;
 			console.error("Error fetching schedule from Supabase:", err);
-			setGames([]);
-			handleSelectGame(null);
+			setSlate({ date: dateStr, games: [] });
 			setErrorMsg(
 				`Error communicating with Supabase database: ${err.message || err}`,
 			);
@@ -358,12 +399,14 @@ export function LiveNhlDashboard() {
 	};
 
 	const handleDateTabChange = (dateStr: string) => {
-		setSelectedDate(dateStr);
-		fetchSchedule(false, dateStr);
+		navigate(`/live-nhl/${dateStr}`);
 	};
 
 	// Fetch full trajectory for the selected game from Supabase
 	const fetchGameDetail = async (gameId: number) => {
+		const request = ++detailRequest.current;
+		const isCurrent = () =>
+			request === detailRequest.current && selectionRef.current === gameId;
 		if (!supabase) {
 			setErrorMsg(
 				"Live NHL data is unavailable: Supabase credentials are not configured for this deployment.",
@@ -375,12 +418,18 @@ export function LiveNhlDashboard() {
 			const { data: gameRow, error: gameError } = await supabase
 				.from("games")
 				.select(
-					"id, home_team, away_team, home_score, away_score, play_by_play",
+					"id, game_date, status, home_team, away_team, home_score, away_score, play_by_play",
 				)
 				.eq("id", String(gameId))
-				.single();
+				.maybeSingle();
 
+			if (!isCurrent()) return;
 			if (gameError) throw gameError;
+			if (!gameRow) {
+				setNotFound(routeGameId || String(gameId));
+				setGameDetail(null);
+				return;
+			}
 
 			// 2. Fetch both pregame and in-game predictions from 'predictions' table
 			const { data: dbPredictions, error: predError } = await supabase
@@ -415,6 +464,7 @@ export function LiveNhlDashboard() {
 				.eq("game_id", String(gameId))
 				.order("is_closing", { ascending: false });
 
+			if (!isCurrent()) return;
 			if (!oddsError && dbOdds && dbOdds.length > 0) {
 				setGameOdds(dbOdds[0]);
 			} else {
@@ -427,6 +477,40 @@ export function LiveNhlDashboard() {
 					: gameRow.play_by_play
 				: {};
 
+			const game: Game = {
+				game_id: gameId,
+				start_time: gameRow.game_date,
+				status: gameRow.status,
+				period: pbp.periodDescriptor?.number || 1,
+				period_type: pbp.periodDescriptor?.periodType || "REG",
+				home: {
+					id: pbp.homeTeam?.id || 0,
+					name: gameRow.home_team,
+					abbrev:
+						pbp.homeTeam?.abbrev || getTeamAbbreviation(gameRow.home_team),
+					logo:
+						pbp.homeTeam?.logo ||
+						`https://assets.nhle.com/logos/nhl/svg/${getTeamAbbreviation(gameRow.home_team)}_dark.svg`,
+					score: gameRow.home_score || 0,
+				},
+				away: {
+					id: pbp.awayTeam?.id || 0,
+					name: gameRow.away_team,
+					abbrev:
+						pbp.awayTeam?.abbrev || getTeamAbbreviation(gameRow.away_team),
+					logo:
+						pbp.awayTeam?.logo ||
+						`https://assets.nhle.com/logos/nhl/svg/${getTeamAbbreviation(gameRow.away_team)}_dark.svg`,
+					score: gameRow.away_score || 0,
+				},
+			};
+			setDirectGame({
+				game,
+				date: isNhlDate(pbp.gameDate || "")
+					? pbp.gameDate
+					: nhlDate(gameRow.game_date),
+			});
+			setNotFound(null);
 			const plays = pbp.plays || [];
 			const homeTeamId = pbp.homeTeam?.id;
 
@@ -503,6 +587,7 @@ export function LiveNhlDashboard() {
 				}
 
 				return {
+					eventId: play.eventId,
 					seconds_elapsed: secondsElapsed,
 					seconds_remaining: secondsRemaining,
 					period: period,
@@ -543,6 +628,7 @@ export function LiveNhlDashboard() {
 			setErrorMsg(null);
 			setIsOnline(true);
 		} catch (err: any) {
+			if (!isCurrent()) return;
 			console.error("Error fetching game detail from Supabase:", err);
 			setErrorMsg(
 				`Failed to load trajectory from Supabase: ${err.message || err}`,
@@ -551,16 +637,58 @@ export function LiveNhlDashboard() {
 		}
 	};
 
-	const handleSelectGame = (gameId: number | null) => {
-		setSelectedGameId(gameId);
-		setGameDetail(null); // Clear previous detail instantly to avoid visual lag/jitter
-		setGameOdds(null); // Clear previous odds instantly
-		setHoveredIndex(null);
-		setClickedIndex(null);
-		if (gameId) {
-			fetchGameDetail(gameId);
-		}
+	const handleSelectGame = (gameId: number) => {
+		const game = games.find((item) => item.game_id === gameId);
+		if (game) navigate(gamePath(gameId, game.away.abbrev, game.home.abbrev));
 	};
+
+	// URL selection drives loading, including direct game links outside today's slate.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: fetcher is guarded against stale responses
+	useEffect(() => {
+		setGameDetail(null);
+		setGameOdds(null);
+		setHoveredIndex(null);
+		setErrorMsg(null);
+		if (routeGameId && selectedGameId === null) setNotFound(routeGameId);
+		else if (selectedGameId !== null) fetchGameDetail(selectedGameId);
+	}, [selectedGameId, routeGameId]);
+
+	useEffect(() => {
+		if (
+			!routeGameId ||
+			!linkedGame ||
+			!gameDetail ||
+			gameDetail.game_id !== selectedGameId
+		)
+			return;
+		const params = new URLSearchParams(searchParams);
+		if (params.has("t") && momentIndex < 0) params.delete("t");
+		const path = gamePath(
+			routeGameId,
+			linkedGame.game.away.abbrev,
+			linkedGame.game.home.abbrev,
+		);
+		const query = params.toString();
+		const target = path + (query ? `?${query}` : "");
+		if (target !== location.pathname + location.search)
+			navigate(target, { replace: true });
+	}, [
+		routeGameId,
+		linkedGame,
+		gameDetail,
+		selectedGameId,
+		momentIndex,
+		searchParams,
+		location.pathname,
+		location.search,
+		navigate,
+	]);
+
+	useEffect(() => {
+		if (!shareFeedback) return;
+		const timer = setTimeout(() => setShareFeedback(""), 2500);
+		return () => clearTimeout(timer);
+	}, [shareFeedback]);
 
 	// Initial loading and date changes
 	// biome-ignore lint/correctness/useExhaustiveDependencies: fetchSchedule is stable and handles fetching
@@ -577,8 +705,7 @@ export function LiveNhlDashboard() {
 
 		// Poll only if the active game is LIVE and polling is enabled
 		const activeGame = games.find((g) => g.game_id === selectedGameId);
-		const isLive =
-			activeGame?.status === "LIVE" || activeGame?.status === "CRIT";
+		const isLive = isLiveStatus(activeGame?.status || "");
 
 		if (isPolling && selectedGameId && isLive) {
 			intervalId = setInterval(() => {
@@ -596,10 +723,46 @@ export function LiveNhlDashboard() {
 	}, [isPolling, selectedGameId, games, selectedDate]);
 
 	// Find game statuses
-	const selectedGame = games.find((g) => g.game_id === selectedGameId);
+	const selectedGame =
+		linkedGame?.game || games.find((g) => g.game_id === selectedGameId);
 	const selectedGameStatus = (selectedGame?.status || "").toLowerCase();
-	const isGameLive =
-		selectedGameStatus === "live" || selectedGameStatus === "crit";
+	const isGameLive = isLiveStatus(selectedGameStatus);
+
+	const gameTitle = selectedGame
+		? `${selectedGame.away.abbrev} at ${selectedGame.home.abbrev}, ${new Date(`${selectedDate}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" })} | Live NHL Predictions`
+		: "Live NHL Predictions | Dylan Skinner";
+	useDocumentMeta({
+		title: gameTitle,
+		description:
+			"Live NHL game predictions powered by a machine learning model built by Dylan Skinner.",
+	});
+	const shareGame = async (moment: boolean) => {
+		if (!selectedGame) return;
+		const event =
+			moment && clickedIndex !== null
+				? gameDetail?.trajectory[clickedIndex]
+				: undefined;
+		const url =
+			NHL_SITE_URL +
+			gamePath(
+				selectedGame.game_id,
+				selectedGame.away.abbrev,
+				selectedGame.home.abbrev,
+				event?.eventId,
+			);
+		const text = `${selectedGame.away.abbrev} ${event?.away_score ?? selectedGame.away.score}, ${selectedGame.home.abbrev} ${event?.home_score ?? selectedGame.home.score} (${event ? `Period ${event.period}` : selectedGame.status}), live win probability on dylanskinner.dev`;
+		try {
+			if (navigator.share)
+				await navigator.share({ title: gameTitle, text, url });
+			else {
+				await navigator.clipboard.writeText(url);
+				setShareFeedback("Copied");
+			}
+		} catch (error) {
+			if (!(error instanceof DOMException && error.name === "AbortError"))
+				setShareFeedback("Unable to share. Copy the address bar URL.");
+		}
+	};
 
 	const coords = gameDetail ? getCoordinates(gameDetail.trajectory) : [];
 
@@ -742,31 +905,33 @@ export function LiveNhlDashboard() {
 			{/* NHL-Style Horizontal Rolling Date Strip */}
 			<div className="w-full overflow-hidden mb-6 border-b border-foreground/5 pb-2">
 				<div className="flex gap-3 overflow-x-auto pt-2 pb-2 px-2.5 scrollbar-thin select-none snap-x snap-mandatory">
-					{availableDates.map((dateStr) => {
-						const d = getDayInfo(dateStr);
-						return (
-							<button
-								key={dateStr}
-								type="button"
-								onClick={() => handleDateTabChange(dateStr)}
-								className={`flex flex-col items-center p-3 px-4 rounded-xl border shrink-0 w-24 snap-center transition-all cursor-pointer select-none outline-none ${
-									selectedDate === dateStr
-										? "bg-primary/15 border-primary text-primary shadow-lg shadow-primary/5 scale-105"
-										: "bg-foreground/[0.02] border-foreground/5 hover:bg-foreground/[0.04] text-foreground/60"
-								}`}
-							>
-								<span className="text-[9px] font-black tracking-widest leading-none mb-1">
-									{d.dayName}
-								</span>
-								<span className="text-lg font-black leading-none my-0.5">
-									{d.dayNum}
-								</span>
-								<span className="text-[8px] font-bold opacity-50 tracking-wider leading-none">
-									{d.monthName}
-								</span>
-							</button>
-						);
-					})}
+					{Array.from(new Set([...availableDates, selectedDate]))
+						.sort()
+						.map((dateStr) => {
+							const d = getDayInfo(dateStr);
+							return (
+								<button
+									key={dateStr}
+									type="button"
+									onClick={() => handleDateTabChange(dateStr)}
+									className={`flex flex-col items-center p-3 px-4 rounded-xl border shrink-0 w-24 snap-center transition-all cursor-pointer select-none outline-none ${
+										selectedDate === dateStr
+											? "bg-primary/15 border-primary text-primary shadow-lg shadow-primary/5 scale-105"
+											: "bg-foreground/[0.02] border-foreground/5 hover:bg-foreground/[0.04] text-foreground/60"
+									}`}
+								>
+									<span className="text-[9px] font-black tracking-widest leading-none mb-1">
+										{d.dayName}
+									</span>
+									<span className="text-lg font-black leading-none my-0.5">
+										{d.dayNum}
+									</span>
+									<span className="text-[8px] font-bold opacity-50 tracking-wider leading-none">
+										{d.monthName}
+									</span>
+								</button>
+							);
+						})}
 				</div>
 			</div>
 
@@ -775,12 +940,8 @@ export function LiveNhlDashboard() {
 				<h3 className="text-sm font-bold opacity-40 uppercase tracking-widest mb-3 italic">
 					{(() => {
 						const todayStr = getLocalDateString(new Date());
-						const yesterdayStr = getLocalDateString(
-							new Date(Date.now() - 86400000),
-						);
-						const tomorrowStr = getLocalDateString(
-							new Date(Date.now() + 86400000),
-						);
+						const yesterdayStr = shiftNhlDate(nhlDate(), -1);
+						const tomorrowStr = shiftNhlDate(nhlDate(), 1);
 
 						if (selectedDate === todayStr) return "Today's NHL Matchups";
 						if (selectedDate === yesterdayStr)
@@ -797,12 +958,8 @@ export function LiveNhlDashboard() {
 							? "Loading schedule..."
 							: (() => {
 									const todayStr = getLocalDateString(new Date());
-									const yesterdayStr = getLocalDateString(
-										new Date(Date.now() - 86400000),
-									);
-									const tomorrowStr = getLocalDateString(
-										new Date(Date.now() + 86400000),
-									);
+									const yesterdayStr = shiftNhlDate(nhlDate(), -1);
+									const tomorrowStr = shiftNhlDate(nhlDate(), 1);
 
 									if (selectedDate === todayStr)
 										return "No games scheduled for today.";
@@ -900,12 +1057,40 @@ export function LiveNhlDashboard() {
 				)}
 			</div>
 
+			{notFound === routeGameId && (
+				<Alert>
+					<AlertTriangle />
+					<AlertDescription>
+						Game not found. Choose a game from today's slate above.
+					</AlertDescription>
+				</Alert>
+			)}
+
 			{/* Main Panel Detail (Scoreboard & Interactive Scrubber Line Chart) */}
 			{gameDetail && selectedGame && (
 				<div className="space-y-8">
 					{/* Glassmorphic Real-time Scoreboard Card */}
 					<Card className="relative block overflow-hidden p-4 md:p-6">
-						<div className="absolute top-0 right-0 p-3 flex items-center gap-2">
+						<div className="flex flex-wrap justify-end items-center gap-2 mb-4">
+							<Button
+								size="sm"
+								variant="outline"
+								onClick={() => shareGame(false)}
+							>
+								Share
+							</Button>
+							{clickedIndex !== null && (
+								<Button
+									size="sm"
+									variant="outline"
+									onClick={() => shareGame(true)}
+								>
+									Share this moment
+								</Button>
+							)}
+							<span role="status" className="text-xs">
+								{shareFeedback}
+							</span>
 							{isGameLive && (
 								<Button
 									size="sm"

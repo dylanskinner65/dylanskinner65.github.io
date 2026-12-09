@@ -16,6 +16,11 @@ import { useDocumentMeta } from "../hooks/useDocumentMeta";
 import { isSupabaseConfigured } from "../lib/supabase";
 
 function DashboardUnavailable() {
+	useDocumentMeta({
+		title: "Live NHL Predictions | Dylan Skinner",
+		description:
+			"Live NHL game predictions powered by a machine learning model built by Dylan Skinner.",
+	});
 	return (
 		<Alert variant="destructive">
 			<AlertTriangle />
@@ -29,12 +34,6 @@ function DashboardUnavailable() {
 }
 
 export function NhlPredictor() {
-	useDocumentMeta({
-		title: "Live NHL Predictions | Dylan Skinner",
-		description:
-			"Live NHL game predictions powered by a machine learning model built by Dylan Skinner.",
-	});
-
 	return (
 		<div className="space-y-12 pb-24">
 			<header className="space-y-6">

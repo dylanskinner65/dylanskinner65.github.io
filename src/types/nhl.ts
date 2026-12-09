@@ -33,6 +33,7 @@ export type NhlEventType =
 	| "UNKNOWN";
 
 export interface PlayEvent {
+	eventId: number;
 	seconds_elapsed: number;
 	seconds_remaining: number;
 	period: number;
