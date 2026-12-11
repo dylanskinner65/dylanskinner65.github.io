@@ -1580,12 +1580,7 @@ export function LiveNhlDashboard() {
 									Live Team Stats Aggregation
 								</h3>
 								{activeIndex !== null && (
-									<Badge
-										variant="secondary"
-										className="bg-primary/10 text-primary"
-									>
-										Scrubber Active
-									</Badge>
+									<Badge variant="active">Scrubber active</Badge>
 								)}
 							</div>
 

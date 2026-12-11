@@ -1,0 +1,13 @@
+// Tailwind's built-in palette bypasses the tokens (DESIGN.md → Colors).
+// Silence one real exception with: // biome-ignore lint/plugin/no-palette-colour: <reason>
+language js
+
+or {
+	JsStringLiteralExpression(),
+	JsxString(),
+	JsTemplateChunkElement(),
+	JsLiteralMemberName()
+} as $s where {
+	$s <: r"(?s).*\b(?:text|bg|border(?:-[xytrblse])?|outline|ring(?:-offset)?|inset-ring|divide|fill|stroke|from|via|to|decoration|accent|caret|placeholder|shadow|inset-shadow|drop-shadow|text-shadow)-(?:(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|mauve|olive|mist|taupe)-[0-9]{2,3}|white|black)\b.*",
+	register_diagnostic(span=$s, message="Design system: Tailwind palette colour. Use a token instead: text-destructive, text-success, text-primary, text-muted-foreground, bg-background. See DESIGN.md → Colors.", severity="error")
+}

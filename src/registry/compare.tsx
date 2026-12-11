@@ -1,4 +1,4 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { useTheme } from "@/hooks/ThemeContext";
 import { oneDark, oneLight, SyntaxHighlighter } from "@/lib/syntaxHighlighting";
 import { cn } from "@/lib/utils";
@@ -16,22 +16,27 @@ export interface CompareSide {
 
 const TONE: Record<
 	CompareTone,
-	{ card: string; title: string; marker: string; sign: string }
+	{
+		card: "bad" | "good" | "default";
+		title: string;
+		marker: string;
+		sign: string;
+	}
 > = {
 	bad: {
-		card: "border-destructive/20 bg-destructive/5",
+		card: "bad",
 		title: "text-destructive",
 		marker: "text-destructive",
 		sign: "−",
 	},
 	good: {
-		card: "border-success/20 bg-success/5",
+		card: "good",
 		title: "text-success",
 		marker: "text-success",
 		sign: "+",
 	},
 	neutral: {
-		card: "",
+		card: "default",
 		title: "text-muted-foreground",
 		marker: "text-muted-foreground",
 		sign: "•",
@@ -43,13 +48,9 @@ function ComparePanel({ label, tone, kind = "code", lang, code }: CompareSide) {
 	const t = TONE[tone];
 
 	return (
-		<Card size="flush" className={t.card}>
+		<Card size="flush" variant={t.card}>
 			<CardHeader className="border-b px-4 py-3 [.border-b]:pb-3">
-				<CardTitle
-					className={cn("font-sans text-sm font-medium not-italic", t.title)}
-				>
-					{label}
-				</CardTitle>
+				<p className={cn("text-sm font-medium", t.title)}>{label}</p>
 			</CardHeader>
 			<CardContent className="px-0">
 				{kind === "list" ? (

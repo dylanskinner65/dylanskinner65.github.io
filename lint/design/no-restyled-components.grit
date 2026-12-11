@@ -1,0 +1,26 @@
+// System components change look through variant and size, not className
+// (DESIGN.md → Components). Layout classes (margin, width, gap, padding) are fine.
+// Limits: matches these names as written; a renamed import (Card as Panel) is not checked.
+// Silence one real exception with: // biome-ignore lint/plugin/no-restyled-components: <reason>
+language js
+
+or {
+	JsxOpeningElement(name=$name, attributes=$attrs),
+	JsxSelfClosingElement(name=$name, attributes=$attrs)
+} where {
+	$name <: r"^(?:Card|CardTitle|Badge|Button)$",
+	$attrs <: contains JsxAttribute(name=$attr, initializer=$value) where {
+		$attr <: r"^className$",
+		or {
+			// Visual classes written in the className.
+			$value <: r"(?s).*(?:\bbg-|\bborder-(?:[a-z]|\[)|\bshadow|\brounded|\bfont-(?:sans|serif|mono|normal|medium|semibold|bold)|\b(?:not-)?italic\b|\btext-(?:primary|secondary|muted|accent|destructive|success|foreground|card|popover|white|black|\[)).*",
+			// Classes passed in from a variable (className={tone.card}) can't be checked; use a variant.
+			$value <: JsxAttributeInitializerClause(value=JsxExpressionAttributeValue(expression=or {
+				JsIdentifierExpression(),
+				JsStaticMemberExpression(),
+				JsComputedMemberExpression()
+			}))
+		},
+		register_diagnostic(span=$value, message="Design system: restyled system component. Use its variant or size prop, or add a variant in src/components/ui. Layout classes are fine; classes from a variable are not checked, so use a variant. See DESIGN.md → Components.", severity="error")
+	}
+}

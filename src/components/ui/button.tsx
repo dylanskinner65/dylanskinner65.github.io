@@ -18,12 +18,20 @@ const buttonVariants = cva(
 				ghost:
 					"hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
 				link: "text-primary underline-offset-4 hover:underline",
+				/** A quiet action in secondary text (copy, toolbar actions). */
+				muted:
+					"text-muted-foreground hover:bg-accent hover:text-foreground dark:hover:bg-accent/50",
+				/** A link in secondary text that lights up on hover (footer, "all posts"). */
+				"muted-link":
+					"text-muted-foreground underline-offset-4 hover:text-primary hover:underline",
 			},
 			size: {
 				default: "h-9 px-4 py-2 has-[>svg]:px-3",
 				xs: "h-6 gap-1 rounded-md px-2 text-xs has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3",
 				sm: "h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5",
 				lg: "h-10 rounded-md px-6 has-[>svg]:px-4",
+				/** Matches the round filter chips on the latent map. */
+				pill: "h-8 gap-1.5 rounded-full px-3 text-xs has-[>svg]:px-2.5 sm:h-7 [&_svg:not([class*='size-'])]:size-3",
 				icon: "size-9",
 				"icon-xs": "size-6 rounded-md [&_svg:not([class*='size-'])]:size-3",
 				"icon-sm": "size-8",

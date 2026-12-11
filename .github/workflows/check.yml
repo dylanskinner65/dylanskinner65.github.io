@@ -1,0 +1,37 @@
+name: Check
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # Biome's rules plus the design-system rules in lint/design/.
+      - name: Lint and design rules
+        run: npx biome ci .
+
+      - name: Tests
+        run: node --test tests/*.test.mjs
+
+      # The build script runs tsc -b before vite build. It builds without the
+      # Supabase and NHL secrets, so PR runs never see them.
+      - name: Type check and build
+        run: npm run build

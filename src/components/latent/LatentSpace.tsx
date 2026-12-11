@@ -497,7 +497,7 @@ export function LatentSpace({
 			{hover && chunk && doc && (
 				<div
 					role="tooltip"
-					className="pointer-events-none absolute z-10 w-64 rounded-md border bg-popover p-2.5 text-xs text-popover-foreground shadow-lg"
+					className="pointer-events-none absolute z-10 w-64 rounded-md border bg-popover p-2.5 text-xs text-popover-foreground"
 					style={{
 						left: Math.min(
 							Math.max(hover.x + 14, 8),

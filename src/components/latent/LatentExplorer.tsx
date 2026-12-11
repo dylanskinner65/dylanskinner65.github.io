@@ -310,9 +310,8 @@ export function LatentExplorer({
 							<Button
 								type="button"
 								variant="outline"
-								size="xs"
+								size="pill"
 								onClick={() => setReplayKey((k) => k + 1)}
-								className="h-8 rounded-full bg-background px-3 text-xs text-muted-foreground sm:h-7"
 							>
 								<RotateCcw />
 								replay t-SNE
