@@ -1,6 +1,10 @@
 {
 	"$schema": "https://biomejs.dev/schemas/2.5.5/schema.json",
-	"vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+	"vcs": {
+		"enabled": true,
+		"clientKind": "git",
+		"useIgnoreFile": true
+	},
 	"files": {
 		"includes": [
 			"**",
@@ -16,7 +20,10 @@
 			"!**/*.json"
 		]
 	},
-	"formatter": { "enabled": true, "indentStyle": "tab" },
+	"formatter": {
+		"enabled": true,
+		"indentStyle": "tab"
+	},
 	"linter": {
 		"enabled": true,
 		"rules": {
@@ -31,12 +38,263 @@
 	},
 	"overrides": [
 		{
+			"includes": ["src/**/*.{ts,tsx}"],
+			"linter": {
+				"rules": {
+					"style": {
+						"useFilenamingConvention": {
+							"level": "error",
+							"options": {
+								"filenameCases": ["kebab-case"],
+								"requireAscii": true
+							}
+						},
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": [
+											"./**",
+											"../**",
+											"**/./**",
+											"**/../**",
+											"**/.",
+											"**/.."
+										],
+										"message": "Structure: import through the @/ alias with no ./ or ../ segments (e.g. @/lib/utils). One style keeps moves mechanical and the boundaries below checkable."
+									}
+								]
+							}
+						}
+					},
+					"performance": {
+						"noBarrelFile": "error",
+						"noReExportAll": "error"
+					}
+				}
+			}
+		},
+		{
+			"includes": [
+				"src/*.{ts,tsx}",
+				"!src/main.tsx",
+				"src/components/**",
+				"src/hooks/**",
+				"src/lib/**",
+				"src/registry/**",
+				"src/types/**"
+			],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": [
+											"./**",
+											"../**",
+											"**/./**",
+											"**/../**",
+											"**/.",
+											"**/.."
+										],
+										"message": "Structure: import through the @/ alias with no ./ or ../ segments (e.g. @/lib/utils). One style keeps moves mechanical and the boundaries below checkable."
+									},
+									{
+										"group": ["@/features/**", "@/app/**"],
+										"message": "Structure: shared code (components, hooks, lib, registry, types, src root) can't import a feature or the app. Move the shared part down, or compose in src/app."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/features/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": [
+											"./**",
+											"../**",
+											"**/./**",
+											"**/../**",
+											"**/.",
+											"**/.."
+										],
+										"message": "Structure: import through the @/ alias with no ./ or ../ segments (e.g. @/lib/utils). One style keeps moves mechanical and the boundaries below checkable."
+									},
+									{
+										"group": ["@/app/**"],
+										"message": "Structure: only src/app may import from src/app. Imports run one way: shared code → features → app."
+									},
+									{
+										"group": ["@/features/**"],
+										"message": "Structure: this feature has no entry in biome.json yet. Add it next to the others so it can import its own files (and only those)."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/features/articles/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": [
+											"./**",
+											"../**",
+											"**/./**",
+											"**/../**",
+											"**/.",
+											"**/.."
+										],
+										"message": "Structure: import through the @/ alias with no ./ or ../ segments (e.g. @/lib/utils). One style keeps moves mechanical and the boundaries below checkable."
+									},
+									{
+										"group": ["@/app/**"],
+										"message": "Structure: only src/app may import from src/app. Imports run one way: shared code → features → app."
+									},
+									{
+										"group": ["@/features/**", "!@/features/articles/**"],
+										"message": "Structure: features don't import each other. Compose articles with other features in src/app."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/features/latent/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": [
+											"./**",
+											"../**",
+											"**/./**",
+											"**/../**",
+											"**/.",
+											"**/.."
+										],
+										"message": "Structure: import through the @/ alias with no ./ or ../ segments (e.g. @/lib/utils). One style keeps moves mechanical and the boundaries below checkable."
+									},
+									{
+										"group": ["@/app/**"],
+										"message": "Structure: only src/app may import from src/app. Imports run one way: shared code → features → app."
+									},
+									{
+										"group": ["@/features/**", "!@/features/latent/**"],
+										"message": "Structure: features don't import each other. Compose latent with other features in src/app."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/features/nhl/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": [
+											"./**",
+											"../**",
+											"**/./**",
+											"**/../**",
+											"**/.",
+											"**/.."
+										],
+										"message": "Structure: import through the @/ alias with no ./ or ../ segments (e.g. @/lib/utils). One style keeps moves mechanical and the boundaries below checkable."
+									},
+									{
+										"group": ["@/app/**"],
+										"message": "Structure: only src/app may import from src/app. Imports run one way: shared code → features → app."
+									},
+									{
+										"group": ["@/features/**", "!@/features/nhl/**"],
+										"message": "Structure: features don't import each other. Compose nhl with other features in src/app."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/features/search/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": [
+											"./**",
+											"../**",
+											"**/./**",
+											"**/../**",
+											"**/.",
+											"**/.."
+										],
+										"message": "Structure: import through the @/ alias with no ./ or ../ segments (e.g. @/lib/utils). One style keeps moves mechanical and the boundaries below checkable."
+									},
+									{
+										"group": ["@/app/**"],
+										"message": "Structure: only src/app may import from src/app. Imports run one way: shared code → features → app."
+									},
+									{
+										"group": ["@/features/**", "!@/features/search/**"],
+										"message": "Structure: features don't import each other. Compose search with other features in src/app."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
 			"includes": [
 				"src/**/*.{ts,tsx}",
 				"!src/components/ui/**",
-				"!src/lib/nhlConstants.ts",
-				"!src/lib/nhlUtils.ts",
-				"!src/components/latent/LatentSpace.tsx"
+				"!src/features/nhl/utils/teams.ts",
+				"!src/features/latent/components/latent-space.tsx"
 			],
 			"plugins": ["./lint/design/no-raw-colour.grit"]
 		},
@@ -65,12 +323,18 @@
 			}
 		}
 	],
-	"javascript": { "formatter": { "quoteStyle": "double" } },
+	"javascript": {
+		"formatter": {
+			"quoteStyle": "double"
+		}
+	},
 	"css": {
 		"parser": {
 			"allowWrongLineComments": true,
 			"tailwindDirectives": true
 		},
-		"linter": { "enabled": false }
+		"linter": {
+			"enabled": false
+		}
 	}
 }

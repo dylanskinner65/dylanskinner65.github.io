@@ -11,7 +11,7 @@ category: "Algorithms & Optimization"
 Behind important things like machine learning, finance, and operations research lies an important concept: optimization. Optimization is the process of finding the best solution to a problem from all possible solutions. In this blog post, we will discuss the basics of unconstrained optimization, a fundamental concept in optimization theory. We will specifically discuss a few necessary and sufficient conditions for optimality, and consider a few examples.
 
 <figure class="flex flex-col items-center my-12">
-    <img src="/blog_files/unconstrained_opt/optimization_image.webp" alt="An optimized pipe." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/blog/unconstrained-opt/optimization-image.webp" alt="An optimized pipe." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
     <figcaption class="mt-4 text-center italic opacity-60">Photo by <a href="https://unsplash.com/@martinadams?utm_content=creditCopyText&utm_medium=referral&utm_source=unsplash">Martin Adams</a> on <a href="https://unsplash.com/photos/brown-metal-tower-a_PDPUPuNZ8?utm_content=creditCopyText&utm_medium=referral&utm_source=unsplash">Unsplash</a></figcaption>
 </figure>
 
@@ -91,7 +91,7 @@ $$
 In this case, the eigenvalues of the Hessian are $-8$ and $-4$, which are both negative. Thus, our Hessian matrix is negative definite everywhere, so we can conclude the origin is not a local minimizer. This is of course a toy example and can be easily verified by graphing the function (see below). But the idea is important.
 
 <figure class="flex flex-col items-center my-12">
-    <img src="/blog_files/unconstrained_opt/example_plot.png" alt="Plotting our example function." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/blog/unconstrained-opt/example-plot.png" alt="Plotting our example function." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
     <figcaption class="mt-4 text-center italic opacity-60">Plot of the function $f(x,y) = -4x^2 - 2y^2$.</figcaption>
 </figure>
 
@@ -110,7 +110,7 @@ Let's see SOSC in action with a fun example.
 We will show the power of the SOSC with the Rosenbrock function. The Rosenbrock function is often used as a test function for optimization algorithms because of how difficult it is to find the simple minimizer numerically. This difficulty arises from the fact that the function has a very flat valley that the optimizer must traverse to find the minimum. We define the Rosenbrock function to be $f(x,y) = (1-x)^2 + 100(y-x^2)^2$. Here is a plot to visualize it.
 
 <figure class="flex flex-col items-center my-12">
-    <img src="/blog_files/unconstrained_opt/rosenbrock.png" alt="The Rosenbrock function." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/blog/unconstrained-opt/rosenbrock.png" alt="The Rosenbrock function." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
     <figcaption class="mt-4 text-center italic opacity-60">The Rosenbrock function.</figcaption>
 </figure>
 
@@ -144,7 +144,7 @@ $$
 We can now check if $D^2f(1,1)$ is positive definite by looking at the eignevalues. Using a computational solver, we get $\lambda  = 501 \pm \sqrt{250601} \approx \{1001.6, 0.399 \}$. Since both of these are positive always, $D^2f(1,1)$ is positive definite. Thus, by SOSC, we have that $(1,1)$ is a local minimizer of the Rosenbrock function.
 
 <figure class="flex flex-col items-center my-12">
-    <img src="/blog_files/unconstrained_opt/rosen_point.png" alt="The Rosenbrock function and its minimizer." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/blog/unconstrained-opt/rosen-point.png" alt="The Rosenbrock function and its minimizer." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
     <figcaption class="mt-4 text-center italic opacity-60">The Rosenbrock function and its minimizer at $(1,1)$.</figcaption>
 </figure>
 
@@ -152,4 +152,4 @@ This is a very powerful result! Looking at the graph of the Rosenbrock function,
 
 ### Conclusion
 
-Unconstrained optimization is a very important concept in optimization theory. In this blog post, we discussed some necessary and sufficient conditions for optimality. We discussed the first-order necessary condition (FONC), the second-order necessary condition (SONC), and the second-order sufficient condition (SOSC). We also considered the Rosenbrock function as an example of how to use these conditions. Unconstrained optimization plays a huge role in many complex fields and is even the backbone of tools like gradient descent. (If you want to see how I built the plots for this blog post, you can check them out [here](https://github.com/dylanskinner65/dylanskinner65.github.io/blob/main/blog/blog_files/unconstrained_opt/unconstrained_opt.ipynb).)
+Unconstrained optimization is a very important concept in optimization theory. In this blog post, we discussed some necessary and sufficient conditions for optimality. We discussed the first-order necessary condition (FONC), the second-order necessary condition (SONC), and the second-order sufficient condition (SOSC). We also considered the Rosenbrock function as an example of how to use these conditions. Unconstrained optimization plays a huge role in many complex fields and is even the backbone of tools like gradient descent. (If you want to see how I built the plots for this blog post, you can check them out [here](https://github.com/dylanskinner65/dylanskinner65.github.io/blob/main/public/media/blog/unconstrained-opt/unconstrained-opt.ipynb).)

@@ -1,0 +1,10 @@
+# Build context is the repository root: `podman build -f deploy/Containerfile .`
+FROM docker.io/library/caddy:2-alpine
+
+# Server config and the redirects for moved asset URLs
+COPY deploy/Caddyfile deploy/redirects.caddy /etc/caddy/
+
+# The static site, built by `npm run build`
+COPY dist /srv
+
+EXPOSE 8080

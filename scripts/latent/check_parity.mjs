@@ -1,4 +1,4 @@
-// Check that the browser tokenizer and embedding (src/lib/latent/tokenizer.ts)
+// Check that the browser tokenizer and embedding (src/features/latent/utils/tokenizer.ts)
 // reproduce what Python computed in scripts/latent/build_latent.py.
 //
 //   node scripts/latent/check_parity.mjs     (Node 22.18+ runs the .ts import)
@@ -9,7 +9,10 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { embedStatic, WordPiece } from "../../src/lib/latent/tokenizer.ts";
+import {
+	embedStatic,
+	WordPiece,
+} from "../../src/features/latent/utils/tokenizer.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../..");

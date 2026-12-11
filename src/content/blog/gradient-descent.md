@@ -17,7 +17,7 @@ $$
 In a previous blog post we discuessed [unconstrained optimization](/blog/unconstrained-opt) and some of the necessary and sufficient conditions for optimality. In this blog post, we will make the optimization a little more complicated by taking about gradient descent, Polyak's heavy ball method, and Nesterov's accelerated gradient descent method. Don't be afraid, though! In the words of one of my college professors, [Dr. Ben Webb](https://science.byu.edu/directory/ben-webb), "All we're doing is going down hill."
 
 <figure class="flex flex-col items-center my-12">
-    <img src="/blog_files/gradient_descent/initial_mountain.webp" alt="A nice picture of a mountain." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/blog/gradient-descent/initial-mountain.webp" alt="A nice picture of a mountain." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
     <figcaption class="mt-4 text-center italic opacity-60">Photo by <a href="https://unsplash.com/@sepoys?utm_content=creditCopyText&utm_medium=referral&utm_source=unsplash">Rohit Tandon</a> on <a href="https://unsplash.com/photos/aerial-photography-of-mountain-range-covered-with-snow-under-white-and-blue-sky-at-daytime-9wg5jCEPBsw?utm_content=creditCopyText&utm_medium=referral&utm_source=unsplash">Unsplash</a></figcaption>
 </figure>
 
@@ -73,14 +73,14 @@ $$
 This function has two minima. A local minimum at the point $(-19, 17)$, and a global minimum at the point $(8, 20)$. We can visualize this function with the following plot.
 
 <figure class="flex flex-col items-center my-12">
-    <img src="/blog_files/gradient_descent/func1.png" alt="The test function function." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/blog/gradient-descent/func1.png" alt="The test function function." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
     <figcaption class="mt-4 text-center italic opacity-60">Our test function.</figcaption>
 </figure>
 
 To see how gradient descent works, we can start at a point $(x_0, y_0)$ (which we pick randomly), and then follow the recursive formula until a convergence criterion is met. In this case, we define the convergence criterion to be when the norm of the gradient is less than $10^{-8}$. We can visualize this process with the following gif.
 
 <figure class="flex flex-col items-center my-12">
-    <img src="/blog_files/gradient_descent/func1.gif" alt="Gif of gradient descent at a random point." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/blog/gradient-descent/func1.gif" alt="Gif of gradient descent at a random point." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
 </figure>
 
 In this gif, we are able to see both a strength and a weakness of gradient descent. The strength is that gradient descent is able to go downhill towards a minimum. The weakness is it finds a *local* minimum rather than a *global* minimum. This is a common problem in optimization and does not have a one-size-fits-all answer. There have been some research into fixing this problem, which we will now talk about.
@@ -157,7 +157,7 @@ def heavy_ball(f, x0, alpha=0.1, beta=0.7, tol=1e-6, maxiter=10**5):
 In this case, we check for convergence by seeing if the norm between the previous and current points is less than some tolerance threshold. Implemented on the same function as above— though with a different initial point—we get:
 
 <figure class="flex flex-col items-center my-12">
-    <img src="/blog_files/gradient_descent/func2.gif" alt="Gif of Polyak's heavy ball method at a random point." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/blog/gradient-descent/func2.gif" alt="Gif of Polyak's heavy ball method at a random point." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
 </figure>
 
 Again, we see that this method finds the local minima instead of the global minima, but it is interesting to note that as the slope of the surface changes, so does the distance between the more recent and current points. This is a result of the momentum parameter $\beta$.
@@ -165,7 +165,7 @@ Again, we see that this method finds the local minima instead of the global mini
 Here is an example of when Polyak's heavy ball method finds the global minima.
 
 <figure class="flex flex-col items-center my-12">
-    <img src="/blog_files/gradient_descent/func2a.gif" alt="Gif of when Polyak's heavy ball method finds the global minima." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/blog/gradient-descent/func2a.gif" alt="Gif of when Polyak's heavy ball method finds the global minima." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
 </figure>
 
 One interesting thing about Polyak's method is that its convergence rate (for convex functions) is $\mathcal{O}(1/\sqrt{\varepsilon})$, where $\varepsilon$ is our tolerance threshold; meaning, if we want
@@ -246,7 +246,7 @@ In this case, `v_new` is our $\textbf{u}_k$.
 Applying this to our test function, we get
 
 <figure class="flex flex-col items-center my-12">
-    <img src="/blog_files/gradient_descent/func3.gif" alt="Gif of Nesterov's Accelerated Gradient Descent." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/blog/gradient-descent/func3.gif" alt="Gif of Nesterov's Accelerated Gradient Descent." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
 </figure>
 
 Nesterov's method hits the global minimum in this case, but it is very possible for Nesterov's to hit a local minima.
@@ -269,4 +269,4 @@ Gradient descent is a huge, key component of deep learning and optimization. Whi
 
 Some of the main methods we covered today are standard gradient descent, Polyak's Heavy Ball Method, and Nesterov's Accelerated Gradient Descent. These methods all have their strengths and weaknesses, but they all have the same goal: to minimize a function.
 
-I hope you enjoyed this blog post. I invite you to check out the [iPython notebook](https://github.com/dylanskinner65/dylanskinner65.github.io/blob/main/blog/blog_files/gradient_descent/gradient_descent.ipynb) I used to write all the methods and create the graphs and animations (it took me a long time to figure out, so just take what I did and don't reinvent the wheel haha).
+I hope you enjoyed this blog post. I invite you to check out the [iPython notebook](https://github.com/dylanskinner65/dylanskinner65.github.io/blob/main/public/media/blog/gradient-descent/gradient-descent.ipynb) I used to write all the methods and create the graphs and animations (it took me a long time to figure out, so just take what I did and don't reinvent the wheel haha).

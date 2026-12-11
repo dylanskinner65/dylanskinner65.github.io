@@ -9,7 +9,7 @@ category: "Math & ML"
 ---
 
 <figure class="flex flex-col items-center my-8">
-    <img src="/blog_files/prompting_an_agent/prompting_intro.webp" alt="A close-up of a rock with a pattern on it." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/blog/prompting-an-agent/prompting-intro.webp" alt="A close-up of a rock with a pattern on it." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
     <figcaption class="mt-4 text-center italic opacity-60">Photo by <a href="https://unsplash.com/@mattartz?utm_source=unsplash&utm_medium=referral&utm_content=creditCopyText">Matt Artz</a> on <a href="https://unsplash.com/photos/a-close-up-of-a-rock-with-a-pattern-on-it-ahomIKVfN4A?utm_source=unsplash&utm_medium=referral&utm_content=creditCopyText">Unsplash</a></figcaption>
 </figure>
 

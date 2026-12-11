@@ -4,7 +4,7 @@ import { Link as RouterLink } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ItemGroup, ItemSeparator } from "@/components/ui/item";
-import { MarkdownText } from "./markdown-text";
+import { MarkdownText } from "@/registry/markdown-text";
 
 export interface RowEntry {
 	key: string;

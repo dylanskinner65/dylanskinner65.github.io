@@ -11,7 +11,7 @@ category: "Math & ML"
 The term "AI Agent" has become heavily overloaded. Depending on who you ask, an agent might be a fully autonomous digital employee, a complex multi-step reasoning system, or simply any LLM with a system prompt. This ambiguity makes it difficult to reason about what agents actually are and how to build them effectively.
 
 <figure class="flex flex-col items-center my-8">
-    <img src="/blog_files/agents_loop/intro_picture.jpg" alt="A robotic arm." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/blog/agents-are-just-a-while-loop/intro-picture.jpg" alt="A robotic arm." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
     <figcaption class="mt-4 text-center italic opacity-60">Photo by <a href="https://unsplash.com/@possessedphotography?utm_content=creditCopyText&utm_medium=referral&utm_source=unsplash">Possessed Photography</a> on <a href="https://unsplash.com/photos/white-robotic-arm-jIBMSMs4_68?utm_content=creditCopyText&utm_medium=referral&utm_source=unsplash">Unsplash</a></figcaption>
 </figure>
 

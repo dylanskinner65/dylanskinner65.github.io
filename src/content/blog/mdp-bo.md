@@ -11,7 +11,7 @@ category: "Math & ML"
 Reinforcement learning is a type of machine learning that is concerned with how an agent should take actions in an environment in order to maximize some notion of cumulative reward. In this blog post, we will begin a brief introduction to reinforcement learning by talking about the Markov decision process (MDP).
 
 <figure class="flex flex-col items-center my-12">
-    <img src="/blog_files/mdp_bo/intro_picture.webp" alt="A man rock climbing." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/blog/mdp-bo/intro-picture.webp" alt="A man rock climbing." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
     <figcaption class="mt-4 text-center italic opacity-60">Photo by <a href="https://unsplash.com/@neom?utm_content=creditCopyText&utm_medium=referral&utm_source=unsplash">NEOM</a> on <a href="https://unsplash.com/photos/a-man-climbing-up-the-side-of-a-cliff-xhMz5xIbhRg?utm_content=creditCopyText&utm_medium=referral&utm_source=unsplash">Unsplash</a></figcaption>
 </figure>
 
@@ -20,7 +20,7 @@ Reinforcement learning is a type of machine learning that is concerned with how 
 Reinforcement learning (RL) is a branch of machine learning that allows an agent to interact with an environment that it is placed in and to learn from the results of its interactions. When the agent is placed into an environment it is given a set of actions that it is allowed to take, which is how it interacts with the environment. The goal of reinforcement learning is to train the agent in such a way that it learns to select actions that yield optimal results given whatever situation it is in. As a simple example, consider the Atari game *Breakout*. The goal of the game is to break all the bricks in the level, which is done by using the paddle to hit a ball at the bricks. Tackling this problem using reinforcement learning, the agent controls the paddle and learns to move it in the most efficient way to break the bricks.
 
 <figure class="flex flex-col items-center my-12">
-    <img src="/blog_files/mdp_bo/Breakout2600.png" alt="A picture of the Atari game, Breakout." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" id="figure1" />
+    <img src="/media/blog/mdp-bo/breakout2600.png" alt="A picture of the Atari game, Breakout." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" id="figure1" />
     <figcaption class="mt-4 text-center italic opacity-60"><strong>Figure 1:</strong> The Atari 2600 version of Breakout.</figcaption>
 </figure>
 

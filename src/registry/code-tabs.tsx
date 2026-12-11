@@ -1,10 +1,14 @@
 import { useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
+import { useTheme } from "@/components/theme-provider";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useTheme } from "@/hooks/ThemeContext";
-import { oneDark, oneLight, SyntaxHighlighter } from "@/lib/syntaxHighlighting";
-import { CopyButton } from "./copy-button";
+import {
+	oneDark,
+	oneLight,
+	SyntaxHighlighter,
+} from "@/lib/syntax-highlighting";
+import { CopyButton } from "@/registry/copy-button";
 
 interface CodeBlock {
 	lang: string;
