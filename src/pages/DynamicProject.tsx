@@ -18,17 +18,14 @@ function NhlPredictorCta() {
 			<CardHeader>
 				<div className="flex flex-wrap items-center gap-2">
 					<Badge>
-						<span className="relative flex size-1.5">
-							<span className="absolute inline-flex size-full animate-ping rounded-full bg-primary-foreground opacity-75" />
-							<span className="relative inline-flex size-1.5 rounded-full bg-primary-foreground" />
-						</span>
+						<span className="inline-flex size-1.5 rounded-full bg-primary-foreground" />
 						Interactive Live Dashboard
 					</Badge>
-					<span className="font-mono text-[11px] text-muted-foreground">
+					<span className="text-sm text-muted-foreground">
 						Active homelab container
 					</span>
 				</div>
-				<CardTitle className="font-serif text-2xl font-normal italic sm:text-3xl">
+				<CardTitle className="text-2xl sm:text-3xl">
 					Real-Time Win Predictor
 				</CardTitle>
 				<CardDescription className="max-w-2xl text-base">

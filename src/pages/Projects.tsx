@@ -1,22 +1,7 @@
-import { ArrowRight } from "lucide-react";
 import { useLayoutEffect } from "react";
-import {
-	Link as RouterLink,
-	useLocation,
-	useSearchParams,
-} from "react-router-dom";
-import { Badge } from "@/components/ui/badge";
-import {
-	Card,
-	CardAction,
-	CardDescription,
-	CardFooter,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
-import { MarkdownText } from "@/registry/markdown-text";
+import { useLocation, useSearchParams } from "react-router-dom";
 import { PageHeader } from "@/registry/page-header";
-import { Pager } from "@/registry/row-list";
+import { Pager, RowList } from "@/registry/row-list";
 import { getAllProjects } from "../hooks/useContent";
 import { useDocumentMeta } from "../hooks/useDocumentMeta";
 
@@ -56,47 +41,20 @@ export function Projects() {
 		<div className="space-y-10">
 			<PageHeader eyebrow={`${projects.length} projects`} title="Projects." />
 
-			<div className="grid gap-4 md:grid-cols-2">
-				{projects.slice((page - 1) * PER_PAGE, page * PER_PAGE).map((p) => (
-					<RouterLink
-						key={p.slug}
-						id={p.slug}
-						to={`/projects/${p.slug}?fromPage=${page}`}
-						className="group rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-					>
-						<Card className="h-full transition-colors group-hover:border-primary/40">
-							<CardHeader>
-								<CardDescription className="font-mono text-[11px] uppercase tracking-wider">
-									{p.category} · {p.date.slice(0, 4)}
-								</CardDescription>
-								<CardAction>
-									<ArrowRight className="size-5 text-muted-foreground transition-transform group-hover:translate-x-1 group-hover:text-primary" />
-								</CardAction>
-								<CardTitle className="font-serif text-2xl font-normal italic leading-tight group-hover:text-primary sm:text-3xl">
-									<MarkdownText content={p.title} />
-								</CardTitle>
-								<CardDescription className="line-clamp-3 text-base">
-									<MarkdownText content={p.summary ?? p.description} />
-								</CardDescription>
-							</CardHeader>
-							{(p.result || p.stack?.length) && (
-								<CardFooter className="mt-auto flex-wrap gap-1.5">
-									{p.result && <Badge variant="result">{p.result}</Badge>}
-									{p.stack?.map((s) => (
-										<Badge
-											key={s}
-											variant="outline"
-											className="font-mono font-normal text-muted-foreground"
-										>
-											{s}
-										</Badge>
-									))}
-								</CardFooter>
-							)}
-						</Card>
-					</RouterLink>
-				))}
-			</div>
+			<RowList
+				entries={projects
+					.slice((page - 1) * PER_PAGE, page * PER_PAGE)
+					.map((p) => ({
+						key: p.slug,
+						id: p.slug,
+						to: `/projects/${p.slug}?fromPage=${page}`,
+						title: p.title,
+						description: p.summary ?? p.description,
+						date: p.date.slice(0, 4),
+						meta: p.category,
+						result: p.result,
+					}))}
+			/>
 
 			<Pager
 				page={page}

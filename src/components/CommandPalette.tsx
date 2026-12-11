@@ -222,7 +222,7 @@ export function CommandPalette() {
 							? 1
 							: defaultFilter(value, search, keywords)
 					}
-					className="**:data-[slot=command-input-wrapper]:h-12 [&_[cmdk-group-heading]]:font-mono [&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-[0.2em] [&_[cmdk-group]]:px-2 [&_[cmdk-input]]:h-12 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-2.5"
+					className="**:data-[slot=command-input-wrapper]:h-12 [&_[cmdk-group]]:px-2 [&_[cmdk-input]]:h-12 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-2.5"
 				>
 					<CommandInput
 						placeholder="Search by meaning, or type a command…"

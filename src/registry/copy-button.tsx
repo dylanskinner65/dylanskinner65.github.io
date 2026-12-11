@@ -21,9 +21,9 @@ export function CopyButton({ text }: { text: string }) {
 			variant="ghost"
 			size="xs"
 			onClick={copy}
-			className="font-mono text-[11px] text-muted-foreground"
+			className="font-mono text-xs text-muted-foreground"
 		>
-			{copied ? <Check className="text-emerald-500" /> : <Copy />}
+			{copied ? <Check className="text-success" /> : <Copy />}
 			{copied ? "Copied" : "Copy"}
 		</Button>
 	);

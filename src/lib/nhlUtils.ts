@@ -28,16 +28,47 @@ export const parseTimeInPeriod = (timeStr: string): number => {
 	return Number.parseInt(parts[0], 10) * 60 + Number.parseInt(parts[1], 10);
 };
 
-/**
- * Get color representations based on win probability strength
- */
-export const getProbabilityColor = (prob: number): string => {
-	if (prob >= 0.75) return "text-emerald-500 shadow-emerald-500/20";
-	if (prob >= 0.55) return "text-blue-500 shadow-blue-500/20";
-	if (prob >= 0.45) return "text-neutral-400 shadow-neutral-400/20";
-	if (prob >= 0.25) return "text-amber-500 shadow-amber-500/20";
-	return "text-red-500 shadow-red-500/20";
+const luminance = (hex: string): number => {
+	const [r, g, b] = [1, 3, 5].map((i) => {
+		const v = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
+		return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+	});
+	return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
+
+const contrast = (a: string, b: string): number => {
+	const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+	return (hi + 0.05) / (lo + 0.05);
+};
+
+const mix = (hex: string, toward: number, t: number): string =>
+	`#${[1, 3, 5]
+		.map((i) => {
+			const v = Number.parseInt(hex.slice(i, i + 2), 16);
+			return Math.round(v + (toward - v) * t)
+				.toString(16)
+				.padStart(2, "0");
+		})
+		.join("")}`;
+
+/**
+ * A team colour that stays readable as text on the given card colour:
+ * lightened on dark cards, darkened on light ones, until it reaches 4.5:1.
+ */
+export const readableTeamColor = (hex: string, card: string): string => {
+	const toward = luminance(card) > 0.5 ? 0 : 255;
+	for (let t = 0; t <= 1; t += 0.05) {
+		const c = mix(hex, toward, t);
+		if (contrast(c, card) >= 4.5) return c;
+	}
+	return toward === 0 ? "#000000" : "#ffffff";
+};
+
+/** CSS variables for a team colour as text in both themes. */
+export const teamInkVars = (hex: string): Record<string, string> => ({
+	"--team-ink": readableTeamColor(hex, "#ffffff"),
+	"--team-ink-dark": readableTeamColor(hex, "#141821"),
+});
 
 /**
  * Custom play formatter to build granular, human-readable descriptors

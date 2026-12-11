@@ -13,12 +13,14 @@ import {
 	InputGroupInput,
 } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
+import { fmtDate } from "@/lib/format";
 import { PageHeader } from "@/registry/page-header";
 import { RowList } from "@/registry/row-list";
 import { useDocumentMeta } from "../hooks/useDocumentMeta";
 import { useSearch } from "../hooks/useSearch";
 
 const ROUTE = { blog: "blog", talk: "talks", project: "projects" } as const;
+const KIND = { blog: "Post", talk: "Talk", project: "Project" } as const;
 
 function Message({
 	title,
@@ -81,7 +83,8 @@ export function Search() {
 						to: `/${ROUTE[item.type]}/${item.slug}`,
 						title: item.title,
 						description: item.description,
-						meta: `${item.type} · ${item.date}`,
+						date: fmtDate(item.date),
+						meta: KIND[item.type],
 					}))}
 				/>
 			) : query && failed ? (

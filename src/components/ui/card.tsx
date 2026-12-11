@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
  *   run to the card's edge
  */
 const cardVariants = cva(
-	"group/card flex flex-col rounded-xl border text-card-foreground shadow-sm",
+	"group/card flex flex-col rounded-xl border text-card-foreground",
 	{
 		variants: {
 			variant: {
@@ -61,7 +61,7 @@ function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
 	return (
 		<div
 			data-slot="card-title"
-			className={cn("leading-none font-semibold", className)}
+			className={cn("font-serif text-xl leading-snug italic", className)}
 			{...props}
 		/>
 	);

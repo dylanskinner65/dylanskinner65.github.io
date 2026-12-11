@@ -215,7 +215,7 @@ export function LatentExplorer({
 															<MarkdownText content={doc.title} />
 														</ItemTitle>
 													</ItemContent>
-													<ItemActions className="max-w-[45%] truncate font-mono text-[10px] text-muted-foreground">
+													<ItemActions className="max-w-[45%] truncate text-xs text-muted-foreground">
 														<span className="truncate">
 															{heading ? (
 																<>
@@ -264,10 +264,7 @@ export function LatentExplorer({
 									placeholder="search by meaning, try “clipped objective”"
 									aria-label="Search the map"
 								/>
-								<InputGroupAddon
-									align="inline-end"
-									className="font-mono text-[10px]"
-								>
+								<InputGroupAddon align="inline-end" className="text-xs">
 									{engineState === "loading" && (
 										<>
 											<Spinner />
@@ -335,7 +332,7 @@ export function LatentFallbackList({ layout }: { layout: LatentLayout }) {
 			{layout.topics.map((t, i) => (
 				<Card key={t.id} size="sm">
 					<CardHeader>
-						<CardTitle className="flex items-center gap-2 font-mono text-xs font-normal uppercase tracking-wider text-muted-foreground">
+						<CardTitle className="flex items-center gap-2 text-lg">
 							<span
 								className="size-2 rounded-full"
 								style={{ background: TOPIC_COLORS[i] }}

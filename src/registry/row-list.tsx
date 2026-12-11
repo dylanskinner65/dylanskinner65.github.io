@@ -1,16 +1,9 @@
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 import { Link as RouterLink } from "react-router-dom";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-	Item,
-	ItemActions,
-	ItemContent,
-	ItemDescription,
-	ItemGroup,
-	ItemSeparator,
-	ItemTitle,
-} from "@/components/ui/item";
+import { ItemGroup, ItemSeparator } from "@/components/ui/item";
 import { MarkdownText } from "./markdown-text";
 
 export interface RowEntry {
@@ -18,36 +11,49 @@ export interface RowEntry {
 	to: string;
 	title: string;
 	description: string;
-	/** Small mono line above the title (date, type, venue). */
-	meta: ReactNode;
+	/** Already formatted, e.g. "Jul 28, 2026". Shown right-aligned in mono. */
+	date: string;
+	/** Short context in sentence case: venue, or "Project". */
+	meta?: ReactNode;
+	/** A measured outcome; rendered as a result tag. */
+	result?: string;
 	id?: string;
 }
 
-/** The house list format (DESIGN.md "Rows"): posts, talks and search results, one linked row each. */
+/**
+ * The house list format (DESIGN.md "Rows"): a serif title, the date on the
+ * right in mono, one line of description, then optional context and a result
+ * tag. Used for posts, projects, talks and search results.
+ */
 export function RowList({ entries }: { entries: RowEntry[] }) {
 	return (
 		<ItemGroup>
 			{entries.map((e, i) => (
 				<Fragment key={e.key}>
 					{i > 0 && <ItemSeparator />}
-					<Item asChild className="group px-2 py-6 sm:px-4">
-						<RouterLink to={e.to} id={e.id}>
-							<ItemContent className="gap-2">
-								<ItemDescription className="font-mono text-[11px] uppercase tracking-wider">
-									{e.meta}
-								</ItemDescription>
-								<ItemTitle className="font-serif text-2xl font-normal italic leading-tight group-hover:text-primary sm:text-3xl">
-									<MarkdownText content={e.title} />
-								</ItemTitle>
-								<ItemDescription className="text-base">
-									<MarkdownText content={e.description} />
-								</ItemDescription>
-							</ItemContent>
-							<ItemActions className="hidden sm:flex">
-								<ArrowRight className="size-5 text-muted-foreground transition-transform group-hover:translate-x-1 group-hover:text-primary" />
-							</ItemActions>
-						</RouterLink>
-					</Item>
+					<RouterLink
+						to={e.to}
+						id={e.id}
+						className="group block rounded-md px-2 py-5 outline-none transition-colors hover:bg-muted/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:px-4"
+					>
+						<div className="flex items-baseline justify-between gap-4">
+							<h2 className="font-serif text-xl italic leading-snug group-hover:text-primary sm:text-2xl">
+								<MarkdownText content={e.title} />
+							</h2>
+							<time className="shrink-0 font-mono text-xs text-muted-foreground tabular-nums">
+								{e.date}
+							</time>
+						</div>
+						<p className="mt-1.5 max-w-[64ch] text-base leading-relaxed text-muted-foreground">
+							<MarkdownText content={e.description} />
+						</p>
+						{(e.meta || e.result) && (
+							<div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted-foreground">
+								{e.result && <Badge variant="result">{e.result}</Badge>}
+								{e.meta && <span>{e.meta}</span>}
+							</div>
+						)}
+					</RouterLink>
 				</Fragment>
 			))}
 		</ItemGroup>
@@ -78,8 +84,8 @@ export function Pager({
 				<ArrowLeft />
 				Previous page
 			</Button>
-			<span className="font-mono text-xs text-muted-foreground">
-				{String(page).padStart(2, "0")} / {String(pages).padStart(2, "0")}
+			<span className="font-mono text-xs text-muted-foreground tabular-nums">
+				{page} / {pages}
 			</span>
 			<Button
 				variant="outline"

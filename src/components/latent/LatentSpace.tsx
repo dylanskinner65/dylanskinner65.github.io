@@ -492,7 +492,7 @@ export function LatentSpace({
 			<span
 				ref={statusRef}
 				aria-hidden="true"
-				className="pointer-events-none absolute bottom-2 right-3 font-mono text-[11px] text-muted-foreground"
+				className="pointer-events-none absolute bottom-2 right-3 font-mono text-xs text-muted-foreground"
 			/>
 			{hover && chunk && doc && (
 				<div
@@ -506,7 +506,7 @@ export function LatentSpace({
 						top: Math.max(8, hover.y - 84),
 					}}
 				>
-					<div className="font-mono text-[10px] uppercase tracking-wider text-foreground/50">
+					<div className="text-muted-foreground">
 						{doc.kind} · {layout.topics[chunk.topic]?.label}
 					</div>
 					<div className="mt-0.5 font-medium text-foreground">
@@ -517,9 +517,7 @@ export function LatentSpace({
 							§ <MarkdownText content={chunk.heading} />
 						</div>
 					)}
-					<div className="mt-1 font-mono text-[10px] text-foreground/40">
-						click to open
-					</div>
+					<div className="mt-1 text-muted-foreground">click to open</div>
 				</div>
 			)}
 		</div>

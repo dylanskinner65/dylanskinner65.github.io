@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
+import { fmtDate } from "@/lib/format";
 import { MarkdownText } from "@/registry/markdown-text";
 
 interface BlogPostLayoutProps {
@@ -32,11 +33,11 @@ export function BlogPostLayout({
 	return (
 		<article className="mx-auto max-w-4xl space-y-16 pb-24 sm:space-y-20 sm:pb-32">
 			<header className="space-y-8">
-				<div className="flex flex-wrap items-center gap-3 font-mono text-xs text-muted-foreground">
-					<time dateTime={date}>{date}</time>
-					<Badge variant="outline" className="font-mono font-normal">
-						{category}
-					</Badge>
+				<div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+					<time dateTime={date} className="font-mono text-xs tabular-nums">
+						{fmtDate(date)}
+					</time>
+					<Badge variant="outline">{category}</Badge>
 				</div>
 				<h1 className="animate-in fade-in slide-in-from-bottom-2 font-serif text-4xl italic leading-[0.95] tracking-tight duration-500 sm:text-6xl md:text-7xl">
 					<MarkdownText content={title} />
@@ -52,7 +53,7 @@ export function BlogPostLayout({
 						"{quote}"
 					</blockquote>
 					{quoteAuthor && (
-						<figcaption className="mt-4 font-mono text-xs uppercase tracking-[0.3em] text-muted-foreground">
+						<figcaption className="mt-4 text-sm text-muted-foreground">
 							— {quoteAuthor}
 						</figcaption>
 					)}

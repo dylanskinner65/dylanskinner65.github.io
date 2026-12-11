@@ -21,6 +21,7 @@ import {
 	ItemTitle,
 } from "@/components/ui/item";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { fmtDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { MarkdownText } from "@/registry/markdown-text";
 import {
@@ -296,10 +297,6 @@ const JOBS: Job[] = [
 
 const byDateDesc = <T extends { date: string }>(a: T, b: T) =>
 	new Date(b.date).getTime() - new Date(a.date).getTime();
-
-function fmtDate(date: string, opts: Intl.DateTimeFormatOptions) {
-	return new Date(`${date}T12:00:00`).toLocaleDateString("en-US", opts);
-}
 
 type OnLight = (v: { refs: LatentRef[]; label: string }) => void;
 
@@ -644,7 +641,7 @@ export function Home() {
 												{fmtDate(post.date, { month: "short", day: "numeric" })}
 											</span>
 										</div>
-										<p className="mt-1.5 max-w-[60ch] text-[15px] leading-relaxed text-foreground/85">
+										<p className="mt-1.5 max-w-[60ch] text-base leading-relaxed text-foreground/85">
 											<MarkdownText content={post.description} />
 										</p>
 									</Lights>
@@ -740,7 +737,7 @@ export function Home() {
 											{p.date.slice(0, 4)}
 										</span>
 									</div>
-									<p className="mt-1.5 max-w-[60ch] text-[15px] leading-relaxed text-foreground/85">
+									<p className="mt-1.5 max-w-[60ch] text-base leading-relaxed text-foreground/85">
 										{p.summary ?? p.description}
 									</p>
 									<div className="mt-2.5 flex flex-wrap items-center gap-1.5">

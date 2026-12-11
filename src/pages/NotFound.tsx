@@ -18,9 +18,7 @@ export function NotFound() {
 	return (
 		<Empty className="py-16">
 			<EmptyHeader>
-				<p className="font-mono text-[10px] uppercase tracking-[0.3em] text-primary">
-					404
-				</p>
+				<p className="font-mono text-sm text-muted-foreground">404</p>
 				<EmptyTitle className="font-serif text-4xl font-normal italic sm:text-5xl">
 					Nothing lives here
 				</EmptyTitle>

@@ -25,9 +25,9 @@ const TONE: Record<
 		sign: "−",
 	},
 	good: {
-		card: "border-emerald-500/20 bg-emerald-500/5",
-		title: "text-emerald-700 dark:text-emerald-400",
-		marker: "text-emerald-600 dark:text-emerald-400",
+		card: "border-success/20 bg-success/5",
+		title: "text-success",
+		marker: "text-success",
 		sign: "+",
 	},
 	neutral: {
@@ -46,10 +46,7 @@ function ComparePanel({ label, tone, kind = "code", lang, code }: CompareSide) {
 		<Card size="flush" className={t.card}>
 			<CardHeader className="border-b px-4 py-3 [.border-b]:pb-3">
 				<CardTitle
-					className={cn(
-						"font-mono text-[11px] font-medium uppercase tracking-wider",
-						t.title,
-					)}
+					className={cn("font-sans text-sm font-medium not-italic", t.title)}
 				>
 					{label}
 				</CardTitle>
