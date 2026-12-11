@@ -35,7 +35,7 @@ function CopyCodeBlock({
 	const syntaxTheme = resolvedTheme === "dark" ? oneDark : oneLight;
 
 	return (
-		<Card size="flush" className="not-prose my-12 w-full font-sans">
+		<Card size="flush" className="not-prose my-12 w-full">
 			<div className="flex items-center justify-between border-b bg-muted/50 py-1.5 pr-1.5 pl-4">
 				<span className="font-mono text-xs text-muted-foreground">
 					{language || "code"}

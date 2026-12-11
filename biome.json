@@ -1,5 +1,5 @@
 {
-	"$schema": "https://biomejs.dev/schemas/2.4.6/schema.json",
+	"$schema": "https://biomejs.dev/schemas/2.5.5/schema.json",
 	"vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
 	"files": {
 		"includes": [
@@ -30,6 +30,25 @@
 		}
 	},
 	"overrides": [
+		{
+			"includes": [
+				"src/**/*.{ts,tsx}",
+				"!src/components/ui/**",
+				"!src/lib/nhlConstants.ts",
+				"!src/lib/nhlUtils.ts",
+				"!src/components/latent/LatentSpace.tsx"
+			],
+			"plugins": ["./lint/design/no-raw-colour.grit"]
+		},
+		{
+			"includes": ["src/**/*.{ts,tsx}", "!src/components/ui/**"],
+			"plugins": [
+				"./lint/design/no-palette-colour.grit",
+				"./lint/design/no-one-off-type.grit",
+				"./lint/design/no-effects.grit",
+				"./lint/design/no-restyled-components.grit"
+			]
+		},
 		{
 			"includes": ["src/components/ui/**"],
 			"linter": {

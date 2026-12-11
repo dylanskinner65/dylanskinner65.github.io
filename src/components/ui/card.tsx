@@ -16,6 +16,10 @@ const cardVariants = cva(
 			variant: {
 				default: "bg-card",
 				callout: "border-primary/30 bg-accent",
+				/** The "before" side of a comparison. */
+				bad: "border-destructive/20 bg-destructive/5",
+				/** The "after" side of a comparison. */
+				good: "border-success/20 bg-success/5",
 			},
 			size: {
 				default: "gap-6 py-6",

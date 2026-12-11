@@ -315,12 +315,7 @@ function SectionHeading({
 				{children}
 			</h2>
 			{to && (
-				<Button
-					asChild
-					variant="link"
-					size="sm"
-					className="h-auto p-0 text-sm text-muted-foreground hover:text-primary"
-				>
+				<Button asChild variant="muted-link" size="sm" className="h-auto p-0">
 					<RouterLink to={to}>
 						{more ?? "all"}
 						<ArrowRight />
@@ -502,10 +497,7 @@ export function Home() {
 	const sideCard = (
 		<Card size="sm">
 			<CardHeader>
-				<CardTitle
-					aria-live="polite"
-					className="min-h-[2.5rem] font-serif text-lg font-normal leading-snug"
-				>
+				<CardTitle aria-live="polite" className="min-h-[2.5rem] text-lg">
 					{lit
 						? lit.label
 						: "Hover a post, job, project or talk to see where it sits."}

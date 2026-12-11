@@ -224,7 +224,7 @@ Gently rounded: 8px (`--radius`) is the base. Inputs and buttons use 6px, cards 
 
 ## Components
 
-System components live in two places: `src/components/ui/` (shadcn primitives with the house variants below) and `src/registry/` (house components: `Prose`, `RowList`, `PageHeader`, `Compare`, `CodeTabs`, `CopyButton`, `MarkdownText`). Pages use these and choose a variant; they don't restyle them.
+System components live in two places: `src/components/ui/` (shadcn primitives with the house variants below) and `src/registry/` (house components: `Prose`, `RowList`, `PageHeader`, `Compare`, `CodeTabs`, `CopyButton`, `MarkdownText`). Pages use these and choose a variant; they don't restyle them. The rules in `lint/design/` enforce this, along with the colour, type and flat-page rules. `npm run lint` and the PR check fail on raw colours, Tailwind palette colours, one-off type, shadows and blur, and on visual classes, or classes passed in from a variable, on `Card`, `CardTitle`, `Badge` or `Button`. `tests/designLint.test.mjs` checks each rule against the fixtures in `lint/design/fixtures/`. The rules read class strings as written, so they don't follow a renamed import (`Card as Panel`) or classes assembled elsewhere and passed through a variable to a plain element. A real exception names its rule and gives a reason: `// biome-ignore lint/plugin/no-raw-colour: <reason>`.
 
 ### Buttons
 - **Shape:** 6px radius, 36px tall (32px small, 40px large).

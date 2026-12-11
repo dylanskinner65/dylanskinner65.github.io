@@ -134,7 +134,6 @@ export function MainLayout() {
 							size="sm"
 							onClick={openCommandPalette}
 							aria-label="Search"
-							className="text-muted-foreground"
 						>
 							<Search />
 							<span className="hidden sm:inline">Search…</span>
@@ -201,13 +200,7 @@ export function MainLayout() {
 					</p>
 					<div className="flex gap-2">
 						{FOOTER.map((l) => (
-							<Button
-								key={l.href}
-								asChild
-								variant="link"
-								size="sm"
-								className="text-sm text-muted-foreground hover:text-primary"
-							>
+							<Button key={l.href} asChild variant="muted-link" size="sm">
 								<a
 									href={l.href}
 									target={l.href.startsWith("http") ? "_blank" : undefined}

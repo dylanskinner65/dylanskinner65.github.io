@@ -1,0 +1,31 @@
+// Text uses the type scale in DESIGN.md → Typography.
+// Silence one real exception with: // biome-ignore lint/plugin/no-one-off-type: <reason>
+language js
+
+or {
+	// Unambiguous class names, in any string or class key.
+	or {
+		JsStringLiteralExpression(),
+		JsxString(),
+		JsTemplateChunkElement(),
+		JsLiteralMemberName()
+	} as $s where {
+		$s <: r"(?s).*(?:\btext-\[[0-9.]+(?:px|rem|em)\]|\btracking-(?:wide|wider|widest|\[)|\bfont-(?:black|extrabold)\b).*"
+	},
+	// "uppercase" is also an English word, so only inside className or cn/clsx/cva.
+	or {
+		JsxAttribute(name=$n, initializer=$v) where { $n <: r"^className$" },
+		JsCallExpression(callee=$c) as $v where { $c <: r"^(?:cn|clsx|cva|cx)$" }
+	} where {
+		$v <: contains or {
+			JsStringLiteralExpression(),
+			JsxString(),
+			JsTemplateChunkElement(),
+			JsLiteralMemberName()
+		} as $s where {
+			$s <: r"(?s).*(?:^|[\s\x22\x27`:!])uppercase(?:$|[\s\x22\x27`]).*"
+		}
+	}
+} where {
+	register_diagnostic(span=$s, message="Design system: one-off type. Use the type scale (text-xs to text-7xl, at least 12px), sentence case, and font-medium or font-semibold. See DESIGN.md → Typography.", severity="error")
+}

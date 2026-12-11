@@ -1,0 +1,36 @@
+// Pages are flat (DESIGN.md → Elevation & Depth: The Flat Page Rule).
+// shadow-none is allowed. Focus rings (ring-*) are not shadows here.
+// Silence one real exception with: // biome-ignore lint/plugin/no-effects: <reason>
+language js
+
+or {
+	// Unambiguous class names, in any string or class key.
+	or {
+		JsStringLiteralExpression(),
+		JsxString(),
+		JsTemplateChunkElement(),
+		JsLiteralMemberName()
+	} as $s where {
+		$s <: r"(?s).*(?:\b(?:inset-|text-)?shadow-(?:2xs|xs|sm|md|lg|xl|2xl|\[|\()|\bdrop-shadow\b|\bdrop-shadow-|\bbackdrop-blur\b|\bbackdrop-blur-|\banimate-ping\b).*"
+	},
+	// Bare "shadow" is also an English word, so only inside className or cn/clsx/cva.
+	or {
+		JsxAttribute(name=$n, initializer=$v) where { $n <: r"^className$" },
+		JsCallExpression(callee=$c) as $v where { $c <: r"^(?:cn|clsx|cva|cx)$" }
+	} where {
+		$v <: contains or {
+			JsStringLiteralExpression(),
+			JsxString(),
+			JsTemplateChunkElement(),
+			JsLiteralMemberName()
+		} as $s where {
+			$s <: r"(?s).*(?:^|[\s\x22\x27`:!])shadow(?:$|[\s\x22\x27`]).*"
+		}
+	},
+	// Inline styles.
+	JsPropertyObjectMember(name=$key) as $s where {
+		$key <: r"^[\x22\x27]?(?:boxShadow|textShadow|backdropFilter)[\x22\x27]?$"
+	}
+} where {
+	register_diagnostic(span=$s, message="Design system: shadow, glow, blur or ping. Pages are flat; use a border or the callout Card variant. See DESIGN.md → Elevation & Depth.", severity="error")
+}

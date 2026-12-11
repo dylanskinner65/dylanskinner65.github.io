@@ -1,0 +1,37 @@
+// Colours come from the tokens in src/index.css (DESIGN.md → Colors).
+// Silence one real exception with: // biome-ignore lint/plugin/no-raw-colour: <reason>
+language js
+
+or {
+	// Arbitrary Tailwind colours and colour functions in any string or class key:
+	// bg-[#fff], text-[rgb(0_0_0)], "rgba(0,0,0,.5)", "oklch(0.7 0.1 200)".
+	or {
+		JsStringLiteralExpression(),
+		JsxString(),
+		JsTemplateChunkElement(),
+		JsLiteralMemberName()
+	} as $s where {
+		$s <: r"(?s).*(?:\[#[0-9a-fA-F]{3,8}\]|\b(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb)\().*"
+	},
+	// A string that is a whole 6- or 8-digit hex colour: "#3b82f6".
+	or {
+		JsStringLiteralExpression(),
+		JsxString()
+	} as $s where {
+		$s <: r"^[\x22\x27]#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})[\x22\x27]$"
+	},
+	// Any hex length, or a named colour, as the value of a colour property:
+	// style={{ color: "#f00" }}, { background: "red" }, fill="#123".
+	JsPropertyObjectMember(name=$key, value=$s) where {
+		$key <: r"^[\x22\x27]?(?:color|background|backgroundColor|border(?:Top|Right|Bottom|Left)?Color|outlineColor|textDecorationColor|caretColor|accentColor|fill|stroke|stopColor|floodColor|lightingColor)[\x22\x27]?$",
+		$s <: JsStringLiteralExpression(),
+		not $s <: r"^[\x22\x27](?:transparent|currentColor|currentcolor|inherit|initial|unset|none|var\(.*\))[\x22\x27]$"
+	},
+	JsxAttribute(name=$attr, initializer=JsxAttributeInitializerClause(value=$s)) where {
+		$attr <: r"^(?:fill|stroke|color|stopColor|floodColor|lightingColor)$",
+		$s <: JsxString(),
+		not $s <: r"^[\x22\x27](?:transparent|currentColor|currentcolor|inherit|none|var\(.*\)|url\(.*\))[\x22\x27]$"
+	}
+} as $hit where {
+	register_diagnostic(span=$hit, message="Design system: raw colour. Use a token instead, e.g. text-primary, bg-muted or var(--chart-1). See DESIGN.md → Colors.", severity="error")
+}
