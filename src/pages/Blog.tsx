@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { fmtDate } from "@/lib/format";
 import { PageHeader } from "@/registry/page-header";
 import { Pager, RowList } from "@/registry/row-list";
 import { getAllPosts } from "../hooks/useContent";
@@ -30,7 +31,7 @@ export function Blog() {
 						to: `/blog/${post.slug}`,
 						title: post.title,
 						description: post.description,
-						meta: post.date,
+						date: fmtDate(post.date),
 					}))}
 			/>
 			<Pager

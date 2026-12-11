@@ -37,7 +37,7 @@ function CopyCodeBlock({
 	return (
 		<Card size="flush" className="not-prose my-12 w-full font-sans">
 			<div className="flex items-center justify-between border-b bg-muted/50 py-1.5 pr-1.5 pl-4">
-				<span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
+				<span className="font-mono text-xs text-muted-foreground">
 					{language || "code"}
 				</span>
 				<CopyButton text={value} />
@@ -278,8 +278,7 @@ const markdownComponents: Components & {
 			alt={alt}
 			{...props}
 			className={
-				className ||
-				"w-full h-auto rounded-none shadow-2xl border border-foreground/5"
+				className || "w-full h-auto rounded-none border border-foreground/5"
 			}
 		/>
 	),
@@ -294,7 +293,7 @@ const markdownComponents: Components & {
 	th: ({ children, style }) => (
 		<TableHead
 			style={style}
-			className="px-4 font-mono text-xs uppercase tracking-wider text-primary"
+			className="px-4 text-sm font-medium text-foreground"
 		>
 			{children}
 		</TableHead>

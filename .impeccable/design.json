@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-11T01:15:06+00:00",
+  "generatedAt": "2026-12-11T03:53:20.013158+00:00",
   "title": "Design System: Dylan Skinner",
   "extensions": {
     "colorMeta": {
@@ -315,6 +315,34 @@
           "#e8cf90",
           "#feedc4"
         ]
+      },
+      "live-green": {
+        "role": "status",
+        "displayName": "Live Green",
+        "tonalRamp": [
+          "#041109",
+          "#0e3e22",
+          "#19703e",
+          "#25a75c",
+          "#3fd47e",
+          "#7ae1a5",
+          "#b4eecc",
+          "#e2f8eb"
+        ]
+      },
+      "night-live-green": {
+        "role": "status",
+        "displayName": "Night Live Green",
+        "tonalRamp": [
+          "#050f0a",
+          "#133927",
+          "#236746",
+          "#339968",
+          "#4fc48c",
+          "#85d6af",
+          "#bae8d2",
+          "#e4f6ee"
+        ]
       }
     },
     "typographyMeta": {
@@ -427,7 +455,7 @@
       "kind": "input",
       "refersTo": "input-search",
       "description": "Search box with an example query as placeholder.",
-      "html": "<input class=\"ds-input\" placeholder=\"search by meaning, try “clipped objective”\">",
+      "html": "<input class=\"ds-input\" placeholder=\"search by meaning, try \u201cclipped objective\u201d\">",
       "css": ".ds-input{background:var(--card);color:var(--foreground);border:1px solid var(--input);border-radius:6px;height:36px;padding:0 12px;font:400 14px Inter,system-ui,sans-serif;width:100%;max-width:360px}.ds-input::placeholder{color:var(--muted-foreground)}.ds-input:focus-visible{outline:3px solid color-mix(in srgb,var(--ring) 50%,transparent);border-color:var(--ring)}"
     },
     {
@@ -443,7 +471,7 @@
       "kind": "custom",
       "refersTo": null,
       "description": "KaTeX display maths in the text colour, centred, scrolling sideways on phones.",
-      "html": "<div class=\"ds-eq\"><i>x</i><sub>k+1</sub> = <i>x</i><sub>k</sub> − α ∇<i>f</i>(<i>x</i><sub>k</sub>)</div>",
+      "html": "<div class=\"ds-eq\"><i>x</i><sub>k+1</sub> = <i>x</i><sub>k</sub> \u2212 \u03b1 \u2207<i>f</i>(<i>x</i><sub>k</sub>)</div>",
       "css": ".ds-eq{color:var(--foreground);font:400 20px 'STIX Two Text',Georgia,serif;text-align:center;margin:48px 0;padding:16px 0;overflow-x:auto}"
     }
   ],
@@ -509,7 +537,7 @@
       "**Don't** add stack or technology tag pills under rows.",
       "**Don't** use pulsing status dots or a green that isn't a token.",
       "**Don't** override a system component's look with `className` at the place it's used. Add or change a variant instead. Layout (margin, width, grid placement) is fine.",
-      "**Don't** add boilerplate (\"© 2026 … ALL RIGHTS RESERVED\")."
+      "**Don't** add boilerplate (\"\u00a9 2026 \u2026 ALL RIGHTS RESERVED\")."
     ]
   }
 }

@@ -19,9 +19,6 @@ export function LatentLab() {
 	return (
 		<div className="space-y-6">
 			<header className="space-y-2">
-				<p className="font-mono text-[10px] uppercase tracking-[0.3em] text-primary">
-					latent space
-				</p>
 				<h1 className="font-serif text-4xl italic tracking-tight text-foreground sm:text-5xl">
 					Everything I've written, by meaning
 				</h1>

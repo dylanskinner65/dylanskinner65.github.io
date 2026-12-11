@@ -1,3 +1,4 @@
+import { fmtDate } from "@/lib/format";
 import { PageHeader } from "@/registry/page-header";
 import { RowList } from "@/registry/row-list";
 import { getAllTalks } from "../hooks/useContent";
@@ -23,7 +24,8 @@ export function Talks() {
 					to: `/talks/${talk.slug}`,
 					title: talk.title,
 					description: talk.description,
-					meta: talk.venue ? `${talk.date} · ${talk.venue}` : talk.date,
+					date: fmtDate(talk.date, { month: "short", year: "numeric" }),
+					meta: talk.venue,
 				}))}
 			/>
 		</div>

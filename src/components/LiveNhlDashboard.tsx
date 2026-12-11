@@ -1,12 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQuery } from "@tanstack/react-query";
-import {
-	Activity,
-	AlertTriangle,
-	Clock,
-	MapPin,
-	RefreshCw,
-} from "lucide-react";
+import { Activity, AlertTriangle, Clock, RefreshCw } from "lucide-react";
 import type React from "react";
 import { useRef, useState } from "react";
 import {
@@ -51,7 +45,7 @@ import {
 	getCoordinates,
 	getGameStatusText,
 	getGoalScorerColor,
-	getProbabilityColor,
+	teamInkVars,
 } from "../lib/nhlUtils";
 import { getSupabase } from "../lib/supabase";
 import type { Game, PlayEvent, StatRowProps } from "../types/nhl";
@@ -70,19 +64,13 @@ function StatRow({
 	return (
 		<div className="space-y-1.5 py-2.5 border-b border-foreground/5 last:border-0">
 			<div className="flex justify-between items-center text-xs md:text-sm font-bold">
-				<span
-					className="tabular-nums font-black transition-all"
-					style={{ color: homeColor }}
-				>
+				<span className="tabular-nums font-semibold transition-all">
 					{homeVal}
 				</span>
-				<span className="opacity-55 uppercase tracking-wider text-[10px] md:text-xs italic select-none">
+				<span className="text-muted-foreground text-xs select-none">
 					{label}
 				</span>
-				<span
-					className="tabular-nums font-black transition-all"
-					style={{ color: awayColor }}
-				>
+				<span className="tabular-nums font-semibold transition-all">
 					{awayVal}
 				</span>
 			</div>
@@ -451,30 +439,23 @@ export function LiveNhlDashboard() {
 	return (
 		<Card className="relative block w-full gap-0 overflow-hidden p-4 md:p-8">
 			{redirect && <Navigate to={redirect} replace />}
-			{/* Header controls & Homelab configuration */}
+			{/* Header */}
 			<div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-foreground/5 pb-6 mb-8">
 				<div>
 					<div className="flex items-center gap-3">
-						<span className="flex h-3.5 w-3.5 relative">
-							{isOnline ? (
-								<>
-									<span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 bg-emerald-400" />
-									<span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-emerald-500" />
-								</>
-							) : (
-								<span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-blue-500" />
-							)}
-						</span>
-						<h1 className="text-2xl md:text-3xl font-extrabold italic tracking-tight text-foreground">
-							NHL LIVE WIN PREDICTOR
-						</h1>
+						<span
+							aria-hidden="true"
+							className={`size-2 shrink-0 rounded-full ${isOnline ? "bg-success" : "bg-muted-foreground"}`}
+						/>
+						<h2 className="font-serif text-2xl italic tracking-tight text-foreground md:text-3xl">
+							Live win probability
+						</h2>
 					</div>
-					<p className="text-sm opacity-60 mt-1.5 flex items-center gap-1.5 font-medium">
-						<MapPin size={14} className="text-primary" />
-						{isOnline
-							? "Raspberry Pi Homelab Environment"
-							: "Prediction Server Offline"}
-					</p>
+					{!isOnline && (
+						<p className="mt-1.5 text-sm text-muted-foreground">
+							Prediction server offline
+						</p>
+					)}
 				</div>
 
 				<div className="flex items-center gap-3 w-full md:w-auto">
@@ -512,17 +493,17 @@ export function LiveNhlDashboard() {
 									onClick={() => handleDateTabChange(dateStr)}
 									className={`flex flex-col items-center p-3 px-4 rounded-xl border shrink-0 w-24 snap-center transition-all cursor-pointer select-none outline-none ${
 										selectedDate === dateStr
-											? "bg-primary/15 border-primary text-primary shadow-lg shadow-primary/5 scale-105"
+											? "bg-primary/15 border-primary text-primary scale-105"
 											: "bg-foreground/[0.02] border-foreground/5 hover:bg-foreground/[0.04] text-foreground/60"
 									}`}
 								>
-									<span className="text-[9px] font-black tracking-widest leading-none mb-1">
+									<span className="text-xs font-semibold leading-none mb-1">
 										{d.dayName}
 									</span>
-									<span className="text-lg font-black leading-none my-0.5">
+									<span className="text-lg font-semibold leading-none my-0.5">
 										{d.dayNum}
 									</span>
-									<span className="text-[8px] font-bold opacity-50 tracking-wider leading-none">
+									<span className="text-xs font-bold text-muted-foreground leading-none">
 										{d.monthName}
 									</span>
 								</button>
@@ -533,7 +514,7 @@ export function LiveNhlDashboard() {
 
 			{/* Games Selector (Horizontal Carousel) */}
 			<div className="mb-8 w-full overflow-hidden">
-				<h3 className="text-sm font-bold opacity-40 uppercase tracking-widest mb-3 italic">
+				<h3 className="mb-3 font-serif text-lg italic">
 					{(() => {
 						const todayStr = getLocalDateString(new Date());
 						const yesterdayStr = shiftNhlDate(nhlDate(), -1);
@@ -582,11 +563,11 @@ export function LiveNhlDashboard() {
 								onClick={() => handleSelectGame(game.game_id)}
 								className={`p-4 rounded-xl border shrink-0 w-56 md:w-64 text-left transition-all snap-center ${
 									selectedGameId === game.game_id
-										? "bg-primary/10 border-primary shadow-lg shadow-primary/5"
+										? "bg-primary/10 border-primary"
 										: "bg-foreground/[0.02] border-foreground/5 hover:bg-foreground/[0.04]"
 								}`}
 							>
-								<div className="flex justify-between items-center text-xs opacity-50 mb-2 font-bold">
+								<div className="flex justify-between items-center text-xs text-muted-foreground mb-2 font-bold">
 									<span>
 										{new Date(game.start_time).toLocaleTimeString([], {
 											hour: "2-digit",
@@ -597,8 +578,8 @@ export function LiveNhlDashboard() {
 										const statusLower = (game.status || "").toLowerCase();
 										if (statusLower === "live" || statusLower === "crit") {
 											return (
-												<span className="flex items-center gap-1 text-red-400 font-extrabold animate-pulse">
-													<span className="h-1.5 w-1.5 bg-red-500 rounded-full" />
+												<span className="flex items-center gap-1 text-destructive font-semibold">
+													<span className="h-1.5 w-1.5 bg-destructive rounded-full" />
 													LIVE (
 													{game.period <= 3
 														? `P${game.period}`
@@ -611,7 +592,7 @@ export function LiveNhlDashboard() {
 										}
 										if (statusLower === "final" || statusLower === "off") {
 											return (
-												<span className="text-neutral-400 font-extrabold">
+												<span className="text-muted-foreground font-semibold">
 													FINAL
 													{game.period > 3
 														? ` / ${game.period === 4 ? "OT" : `${game.period - 3}OT`}`
@@ -619,11 +600,11 @@ export function LiveNhlDashboard() {
 												</span>
 											);
 										}
-										return <span className="text-blue-400">PRE-GAME</span>;
+										return <span className="text-primary">Pre-game</span>;
 									})()}
 								</div>
 
-								<div className="space-y-2 font-bold italic">
+								<div className="space-y-2 font-bold">
 									<div className="flex justify-between items-center text-sm">
 										<span className="flex items-center gap-2 truncate">
 											<img
@@ -692,13 +673,8 @@ export function LiveNhlDashboard() {
 									size="sm"
 									variant={isPolling ? "default" : "outline"}
 									onClick={() => setIsPolling(!isPolling)}
-									className={
-										isPolling
-											? "bg-emerald-500 text-white hover:bg-emerald-600"
-											: ""
-									}
 								>
-									<Activity className={isPolling ? "animate-pulse" : ""} />
+									<Activity />
 									{isPolling ? "Real-time updates ON" : "Turn real-time ON"}
 								</Button>
 							)}
@@ -707,12 +683,12 @@ export function LiveNhlDashboard() {
 						{/* Desktop Scoreboard Layout */}
 						<div className="hidden md:flex flex-row justify-between items-center gap-6 mt-6 md:mt-0">
 							{/* Away Team Details */}
-							<div className="flex items-center gap-4 flex-1 justify-end font-bold italic">
+							<div className="flex items-center gap-4 flex-1 justify-end font-bold">
 								<div className="text-right">
-									<h4 className="text-2xl font-black">
+									<h4 className="text-2xl font-semibold">
 										{selectedGame.away.name}
 									</h4>
-									<p className="text-xs opacity-50 font-medium">
+									<p className="text-xs text-muted-foreground font-medium">
 										Prior strength:{" "}
 										{Math.round(gameDetail.away_team.rolling_win_pct * 100)}%
 										win
@@ -721,9 +697,9 @@ export function LiveNhlDashboard() {
 								<img
 									src={selectedGame.away.logo}
 									alt=""
-									className="w-20 h-20 drop-shadow-xl"
+									className="w-20 h-20"
 								/>
-								<span className="text-5xl font-black">
+								<span className="text-5xl font-semibold">
 									{selectedGame.away.score}
 								</span>
 							</div>
@@ -745,12 +721,12 @@ export function LiveNhlDashboard() {
 
 									return (
 										<span
-											className={`px-3.5 py-1.5 rounded-lg border text-xs font-extrabold uppercase tracking-wider italic ${
+											className={`px-3.5 py-1.5 rounded-lg border text-xs font-semibold ${
 												isLiveOrIntermission
-													? "bg-primary/10 border-primary/20 text-primary animate-pulse"
+													? "bg-primary/10 border-primary/20 text-primary"
 													: isFinal
-														? "bg-foreground/5 border-foreground/5 text-neutral-400 font-extrabold"
-														: "bg-foreground/5 border-foreground/5 text-neutral-400"
+														? "bg-foreground/5 border-foreground/5 text-muted-foreground font-semibold"
+														: "bg-foreground/5 border-foreground/5 text-muted-foreground"
 											}`}
 										>
 											{statusText}
@@ -758,8 +734,8 @@ export function LiveNhlDashboard() {
 									);
 								})()}
 								{gameOdds && (
-									<div className="mt-3.5 inline-flex flex-col items-center px-3 py-1.5 rounded-xl bg-foreground/[0.03] border border-foreground/5 text-[10px] font-extrabold text-neutral-400 select-none italic">
-										<div className="uppercase tracking-widest text-[8px] opacity-50 mb-0.5 font-black">
+									<div className="mt-3.5 inline-flex flex-col items-center px-3 py-1.5 rounded-xl bg-foreground/[0.03] border border-foreground/5 text-xs font-semibold text-muted-foreground select-none">
+										<div className="text-xs text-muted-foreground mb-0.5 font-semibold">
 											Vegas Closing Line (Puck Drop)
 										</div>
 										<div className="flex gap-2">
@@ -774,7 +750,7 @@ export function LiveNhlDashboard() {
 											</span>
 										</div>
 										{gameOdds.over_under && (
-											<div className="text-[9px] opacity-65 mt-0.5">
+											<div className="text-xs text-muted-foreground mt-0.5">
 												O/U {gameOdds.over_under}
 											</div>
 										)}
@@ -783,20 +759,20 @@ export function LiveNhlDashboard() {
 							</div>
 
 							{/* Home Team Details */}
-							<div className="flex items-center gap-4 flex-1 justify-start font-bold italic">
-								<span className="text-5xl font-black">
+							<div className="flex items-center gap-4 flex-1 justify-start font-bold">
+								<span className="text-5xl font-semibold">
 									{selectedGame.home.score}
 								</span>
 								<img
 									src={selectedGame.home.logo}
 									alt=""
-									className="w-20 h-20 drop-shadow-xl"
+									className="w-20 h-20"
 								/>
 								<div className="text-left">
-									<h4 className="text-2xl font-black">
+									<h4 className="text-2xl font-semibold">
 										{selectedGame.home.name}
 									</h4>
-									<p className="text-xs opacity-50 font-medium">
+									<p className="text-xs text-muted-foreground font-medium">
 										Prior strength:{" "}
 										{Math.round(gameDetail.home_team.rolling_win_pct * 100)}%
 										win
@@ -806,24 +782,24 @@ export function LiveNhlDashboard() {
 						</div>
 
 						{/* Mobile Scoreboard Layout (Classic Horizontal Row) */}
-						<div className="flex md:hidden flex-row justify-between items-center w-full gap-2 font-bold italic mt-8">
+						<div className="flex md:hidden flex-row justify-between items-center w-full gap-2 font-bold mt-8">
 							{/* Away Team (Compact) */}
 							<div className="flex flex-col items-center flex-1 min-w-0">
 								<img
 									src={selectedGame.away.logo}
 									alt=""
-									className="w-12 h-12 drop-shadow-lg"
+									className="w-12 h-12"
 								/>
-								<span className="text-sm font-black uppercase mt-1 truncate max-w-full">
+								<span className="text-sm font-semibold mt-1 truncate max-w-full">
 									{selectedGame.away.abbrev}
 								</span>
-								<span className="text-[10px] opacity-40 font-semibold mt-0.5">
+								<span className="text-xs text-muted-foreground font-semibold mt-0.5">
 									{Math.round(gameDetail.away_team.rolling_win_pct * 100)}% win
 								</span>
 							</div>
 
 							{/* Away Score */}
-							<div className="text-3xl font-black font-mono shrink-0 px-2">
+							<div className="text-3xl font-semibold font-mono shrink-0 px-2">
 								{selectedGame.away.score}
 							</div>
 
@@ -844,12 +820,12 @@ export function LiveNhlDashboard() {
 
 									return (
 										<span
-											className={`px-2 py-0.5 rounded border text-[8px] font-extrabold uppercase tracking-widest ${
+											className={`px-2 py-0.5 rounded border text-xs font-semibold ${
 												isLiveOrIntermission
-													? "bg-primary/10 border-primary/20 text-primary animate-pulse"
+													? "bg-primary/10 border-primary/20 text-primary"
 													: isFinal
-														? "bg-foreground/5 border-foreground/5 text-neutral-400 font-extrabold"
-														: "bg-foreground/5 border-foreground/5 text-neutral-400"
+														? "bg-foreground/5 border-foreground/5 text-muted-foreground font-semibold"
+														: "bg-foreground/5 border-foreground/5 text-muted-foreground"
 											}`}
 										>
 											{statusText}
@@ -859,7 +835,7 @@ export function LiveNhlDashboard() {
 							</div>
 
 							{/* Home Score */}
-							<div className="text-3xl font-black font-mono shrink-0 px-2">
+							<div className="text-3xl font-semibold font-mono shrink-0 px-2">
 								{selectedGame.home.score}
 							</div>
 
@@ -868,20 +844,20 @@ export function LiveNhlDashboard() {
 								<img
 									src={selectedGame.home.logo}
 									alt=""
-									className="w-12 h-12 drop-shadow-lg"
+									className="w-12 h-12"
 								/>
-								<span className="text-sm font-black uppercase mt-1 truncate max-w-full">
+								<span className="text-sm font-semibold mt-1 truncate max-w-full">
 									{selectedGame.home.abbrev}
 								</span>
-								<span className="text-[10px] opacity-40 font-semibold mt-0.5">
+								<span className="text-xs text-muted-foreground font-semibold mt-0.5">
 									{Math.round(gameDetail.home_team.rolling_win_pct * 100)}% win
 								</span>
 							</div>
 						</div>
 
 						{gameOdds && (
-							<div className="flex md:hidden flex-col items-center mt-4 p-2.5 rounded-xl bg-foreground/[0.03] border border-foreground/5 text-[9px] font-extrabold text-neutral-400 w-full select-none italic">
-								<div className="uppercase tracking-widest text-[8px] opacity-50 mb-0.5 font-black">
+							<div className="flex md:hidden flex-col items-center mt-4 p-2.5 rounded-xl bg-foreground/[0.03] border border-foreground/5 text-xs font-semibold text-muted-foreground w-full select-none">
+								<div className="text-xs text-muted-foreground mb-0.5 font-semibold">
 									Vegas Closing Line (Puck Drop)
 								</div>
 								<div className="flex gap-2">
@@ -906,7 +882,7 @@ export function LiveNhlDashboard() {
 
 						{/* Glowing Live Win Probability Gauge */}
 						<div className="border-t border-foreground/5 mt-6 pt-5 flex flex-col items-center justify-center">
-							<span className="text-xs font-bold opacity-40 uppercase tracking-widest mb-1.5 italic">
+							<span className="mb-1.5 font-serif text-lg italic">
 								Active Live Win Probability
 							</span>
 							{gameDetail.trajectory.length > 0 &&
@@ -934,18 +910,21 @@ export function LiveNhlDashboard() {
 									return (
 										<div className="flex flex-col items-center w-full max-w-md">
 											<span
-												className={`text-3xl md:text-4xl font-extrabold italic drop-shadow-lg transition-all duration-300 ${getProbabilityColor(
-													latestProb,
-												)}`}
+												className="text-3xl font-semibold tabular-nums text-(color:--team-ink) md:text-4xl dark:text-(color:--team-ink-dark)"
+												style={
+													teamInkVars(
+														isHomeFavored ? homeColor : awayColor,
+													) as React.CSSProperties
+												}
 											>
 												{Math.round(displayProb * 100)}%
 											</span>
-											<span className="text-xs font-bold opacity-60 italic mt-0.5 text-center">
+											<span className="text-xs font-bold text-muted-foreground mt-0.5 text-center">
 												{displayTeamName} chance to win
 											</span>
 
 											{/* Premium Tactile Dual-Color Probability Bar */}
-											<div className="w-full h-3 bg-foreground/5 rounded-full overflow-hidden mt-5 flex relative border border-foreground/10 shadow-inner">
+											<div className="w-full h-3 bg-foreground/5 rounded-full overflow-hidden mt-5 flex relative border border-foreground/10">
 												<div
 													className="h-full transition-all duration-500 ease-out"
 													style={{
@@ -962,7 +941,7 @@ export function LiveNhlDashboard() {
 												/>
 												{/* Glowing Dividing Indicator Dot */}
 												<div
-													className="absolute top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-white border-2 border-slate-900 shadow-md shadow-white/80 transition-all duration-500 ease-out pointer-events-none"
+													className="absolute top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-background border-2 border-foreground transition-all duration-500 ease-out pointer-events-none"
 													style={{
 														left: `calc(${(1 - latestProb) * 100}% - 8px)`,
 													}}
@@ -975,10 +954,8 @@ export function LiveNhlDashboard() {
 					</Card>
 
 					{/* Interactive Chart Container */}
-					<div className="bg-foreground/[0.01] border border-foreground/5 rounded-2xl p-4 md:p-6 shadow-inner relative">
-						<h3 className="text-sm font-bold opacity-40 uppercase tracking-widest mb-4 italic">
-							Win Probability
-						</h3>
+					<div className="bg-foreground/[0.01] border border-foreground/5 rounded-2xl p-4 md:p-6 relative">
+						<h3 className="mb-4 font-serif text-lg italic">Win Probability</h3>
 
 						{gameDetail.trajectory.length >= 2 ? (
 							<>
@@ -1021,7 +998,7 @@ export function LiveNhlDashboard() {
 										<text
 											x="12"
 											y="24"
-											className="fill-foreground/40 font-bold text-[11px] md:text-[9px]"
+											className="fill-muted-foreground font-bold text-xs"
 										>
 											100%
 										</text>
@@ -1038,7 +1015,7 @@ export function LiveNhlDashboard() {
 										<text
 											x="12"
 											y="129"
-											className="fill-foreground/50 font-black text-[12px] md:text-[10px]"
+											className="fill-muted-foreground font-semibold text-xs"
 										>
 											50%
 										</text>
@@ -1055,7 +1032,7 @@ export function LiveNhlDashboard() {
 										<text
 											x="12"
 											y="234"
-											className="fill-foreground/40 font-bold text-[11px] md:text-[9px]"
+											className="fill-muted-foreground font-bold text-xs"
 										>
 											0%
 										</text>
@@ -1093,7 +1070,7 @@ export function LiveNhlDashboard() {
 													<text
 														x={xP1 + 5}
 														y="32"
-														className="fill-foreground/45 font-bold text-[11px] md:text-[9px] italic select-none"
+														className="fill-muted-foreground font-bold text-xs select-none"
 													>
 														END P1
 													</text>
@@ -1111,7 +1088,7 @@ export function LiveNhlDashboard() {
 													<text
 														x={xP2 + 5}
 														y="32"
-														className="fill-foreground/45 font-bold text-[11px] md:text-[9px] italic select-none"
+														className="fill-muted-foreground font-bold text-xs select-none"
 													>
 														END P2
 													</text>
@@ -1129,7 +1106,7 @@ export function LiveNhlDashboard() {
 													<text
 														x={xP3 - 48} // Always draw to the left of the line to prevent any overlap
 														y="32"
-														className="fill-foreground/45 font-bold text-[11px] md:text-[9px] italic select-none"
+														className="fill-muted-foreground font-bold text-xs select-none"
 													>
 														END P3
 													</text>
@@ -1149,7 +1126,7 @@ export function LiveNhlDashboard() {
 															<text
 																x="740"
 																y="32"
-																className="fill-foreground/45 font-bold text-[11px] md:text-[9px] italic select-none"
+																className="fill-muted-foreground font-bold text-xs select-none"
 															>
 																END OT
 															</text>
@@ -1200,9 +1177,9 @@ export function LiveNhlDashboard() {
 											<path
 												d={getPathD()}
 												fill="none"
-												stroke="#ffffff"
+												stroke="currentColor"
 												strokeWidth="3"
-												className="transition-all duration-300 drop-shadow-[0_2px_8px_rgba(255,255,255,0.15)]"
+												className="text-foreground transition-all duration-300"
 											/>
 										)}
 
@@ -1253,7 +1230,7 @@ export function LiveNhlDashboard() {
 															r="12"
 															fill={scorerColor}
 															fillOpacity={0.2}
-															className="animate-pulse pointer-events-none"
+															className="pointer-events-none"
 														/>
 													</g>
 												);
@@ -1292,12 +1269,9 @@ export function LiveNhlDashboard() {
 															cx={activeCoord.x}
 															cy={activeCoord.y}
 															r="7"
-															fill="#0b0f19"
+															fill="var(--background)"
 															stroke={activeColor}
 															strokeWidth="3"
-															style={{
-																filter: `drop-shadow(0 0 8px ${activeColor})`,
-															}}
 														/>
 													</g>
 												);
@@ -1307,10 +1281,10 @@ export function LiveNhlDashboard() {
 
 								{/* Dynamic Glassmorphic Floating Tooltip Card */}
 								{activeCoord && (
-									<div className="animate-in fade-in zoom-in-95 mt-4 p-3 md:p-4 rounded-xl bg-foreground/[0.02] border border-foreground/10 shadow-xl backdrop-blur-xl flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs md:text-sm">
+									<div className="animate-in fade-in zoom-in-95 mt-4 p-3 md:p-4 rounded-xl bg-foreground/[0.02] border border-foreground/10 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs md:text-sm">
 										<div className="space-y-1 select-none">
 											<div className="flex items-center gap-2">
-												<span className="px-2 py-0.5 rounded bg-primary/15 text-primary font-black text-[10px] md:text-xs uppercase tracking-wider italic">
+												<span className="px-2 py-0.5 rounded bg-primary/15 text-primary font-semibold text-xs">
 													{activeCoord.pt.period <= 3
 														? `P${activeCoord.pt.period}`
 														: activeCoord.pt.period === 4
@@ -1328,12 +1302,12 @@ export function LiveNhlDashboard() {
 														),
 													).padStart(2, "0")}
 												</span>
-												<span className="text-xs md:text-sm font-black italic">
+												<span className="text-xs md:text-sm font-semibold">
 													Score: {activeCoord.pt.home_score} -{" "}
 													{activeCoord.pt.away_score}
 												</span>
 											</div>
-											<p className="text-xs md:text-sm opacity-80 leading-relaxed font-semibold italic">
+											<p className="text-xs md:text-sm opacity-80 leading-relaxed font-semibold">
 												"{activeCoord.pt.description}"
 											</p>
 										</div>
@@ -1345,14 +1319,28 @@ export function LiveNhlDashboard() {
 											const displayTeamAbbrev = isHomeFavored
 												? selectedGame.home.abbrev
 												: selectedGame.away.abbrev;
+											const displayTeamColor = isHomeFavored
+												? getTeamColor(
+														selectedGame.home.name,
+														selectedGame.home.abbrev,
+													)
+												: getTeamColor(
+														selectedGame.away.name,
+														selectedGame.away.abbrev,
+													);
 
 											return (
 												<div className="shrink-0 flex items-center gap-3 bg-background/40 border border-foreground/5 p-1.5 px-3 md:p-2 md:px-4 rounded-lg">
-													<span className="text-[10px] md:text-xs opacity-50 font-bold italic uppercase tracking-wider">
+													<span className="text-xs text-muted-foreground font-bold">
 														{displayTeamAbbrev} chance to win:
 													</span>
 													<span
-														className={`text-lg md:text-xl font-black italic transition-all ${getProbabilityColor(prob)}`}
+														className="text-lg md:text-xl font-semibold text-(color:--team-ink) dark:text-(color:--team-ink-dark)"
+														style={
+															teamInkVars(
+																displayTeamColor,
+															) as React.CSSProperties
+														}
 													>
 														{Math.round(displayProb * 100)}%
 													</span>
@@ -1385,7 +1373,7 @@ export function LiveNhlDashboard() {
 						{/* Left Column: Interactive Play-by-Play Event Feed Scroller */}
 						<div className="space-y-3">
 							<div className="flex justify-between items-center">
-								<h3 className="text-sm font-bold opacity-40 uppercase tracking-widest italic">
+								<h3 className="font-serif text-lg italic">
 									Play-by-Play Scroller Log
 								</h3>
 								<div className="flex items-center gap-1">
@@ -1439,16 +1427,16 @@ export function LiveNhlDashboard() {
 														}}
 														tabIndex={0}
 														role="button"
-														className="flex justify-between items-center p-2.5 md:p-3 rounded-xl bg-background border border-foreground/10 cursor-pointer hover:bg-foreground/[0.03] select-none transition-all sticky top-0 z-10 shadow-lg shadow-black/20 backdrop-blur-md outline-none text-xs md:text-sm"
+														className="flex justify-between items-center p-2.5 md:p-3 rounded-xl bg-background border border-foreground/10 cursor-pointer hover:bg-foreground/[0.03] select-none transition-all sticky top-0 z-10  outline-none text-xs md:text-sm"
 													>
-														<div className="flex items-center gap-2 font-bold italic text-xs md:text-sm text-foreground">
+														<div className="flex items-center gap-2 font-bold text-xs md:text-sm text-foreground">
 															<span className="h-2 w-2 rounded-full bg-primary shrink-0"></span>
 															{p <= 3
 																? `Period ${p}`
 																: p === 4
 																	? "OT"
 																	: `${p - 3}OT`}{" "}
-															<span className="opacity-40 text-[10px] md:text-xs font-normal">
+															<span className="text-muted-foreground text-xs font-normal">
 																({pEvents.length} events)
 															</span>
 														</div>
@@ -1492,13 +1480,13 @@ export function LiveNhlDashboard() {
 																		}
 																		className={`w-full p-2.5 md:p-3.5 rounded-xl border text-left flex items-start justify-between gap-3 md:gap-4 transition-all duration-200 select-none ${
 																			isSelected
-																				? "bg-primary/15 border-primary/40 shadow-lg scale-[0.995]"
+																				? "bg-primary/15 border-primary/40 scale-[0.995]"
 																				: "bg-background/40 border-foreground/5 hover:bg-foreground/[0.02]"
 																		}`}
 																	>
 																		<div className="space-y-1 md:space-y-1.5 min-w-0 flex-1">
 																			<div className="flex items-center gap-2">
-																				<span className="text-[10px] md:text-xs opacity-50 font-bold uppercase tracking-wider italic">
+																				<span className="text-xs text-muted-foreground font-bold">
 																					{event.period <= 3
 																						? `P${event.period}`
 																						: event.period === 4
@@ -1520,18 +1508,18 @@ export function LiveNhlDashboard() {
 																				</span>
 
 																				{event.event_type === "GOAL" && (
-																					<span className="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 text-[9px] md:text-[10px] font-black uppercase italic tracking-widest animate-pulse">
+																					<span className="px-2 py-0.5 rounded bg-success/10 text-success text-xs font-semibold">
 																						Goal
 																					</span>
 																				)}
 																				{event.event_type === "PENALTY" && (
-																					<span className="px-2 py-0.5 rounded bg-red-500/10 text-red-400 text-[9px] md:text-[10px] font-black uppercase italic tracking-widest">
+																					<span className="px-2 py-0.5 rounded bg-destructive/10 text-destructive text-xs font-semibold">
 																						Penalty
 																					</span>
 																				)}
 																			</div>
 
-																			<p className="text-xs md:text-sm font-semibold italic leading-relaxed opacity-90 truncate md:whitespace-normal">
+																			<p className="text-xs md:text-sm font-semibold leading-relaxed opacity-90 truncate md:whitespace-normal">
 																				"{event.description}"
 																			</p>
 																		</div>
@@ -1545,14 +1533,28 @@ export function LiveNhlDashboard() {
 																			const displayTeamAbbrev = isHomeFavored
 																				? selectedGame.home.abbrev
 																				: selectedGame.away.abbrev;
+																			const displayTeamColor = isHomeFavored
+																				? getTeamColor(
+																						selectedGame.home.name,
+																						selectedGame.home.abbrev,
+																					)
+																				: getTeamColor(
+																						selectedGame.away.name,
+																						selectedGame.away.abbrev,
+																					);
 
 																			return (
-																				<div className="shrink-0 text-right space-y-0.5 md:space-y-1 font-bold italic pl-2">
-																					<span className="text-[9px] md:text-xs opacity-50">
+																				<div className="shrink-0 text-right space-y-0.5 md:space-y-1 font-bold pl-2">
+																					<span className="text-xs text-muted-foreground">
 																						{displayTeamAbbrev}
 																					</span>
 																					<p
-																						className={`text-sm md:text-base font-black transition-all ${getProbabilityColor(prob)}`}
+																						className="text-sm md:text-base font-semibold text-(color:--team-ink) dark:text-(color:--team-ink-dark)"
+																						style={
+																							teamInkVars(
+																								displayTeamColor,
+																							) as React.CSSProperties
+																						}
 																					>
 																						{Math.round(displayProb * 100)}%
 																					</p>
@@ -1574,13 +1576,13 @@ export function LiveNhlDashboard() {
 						{/* Right Column: Game Stats Aggregation Card */}
 						<div className="space-y-3">
 							<div className="flex justify-between items-center">
-								<h3 className="text-sm font-bold opacity-40 uppercase tracking-widest italic">
+								<h3 className="font-serif text-lg italic">
 									Live Team Stats Aggregation
 								</h3>
 								{activeIndex !== null && (
 									<Badge
 										variant="secondary"
-										className="animate-pulse bg-primary/10 text-primary"
+										className="bg-primary/10 text-primary"
 									>
 										Scrubber Active
 									</Badge>
@@ -1628,15 +1630,15 @@ export function LiveNhlDashboard() {
 														alt=""
 														className="w-6 h-6 shrink-0"
 													/>
-													<span className="font-extrabold italic text-sm">
+													<span className="font-semibold text-sm">
 														{selectedGame.home.abbrev}
 													</span>
 												</div>
-												<span className="text-[10px] md:text-xs font-bold opacity-50 px-2.5 py-1 rounded-lg bg-foreground/5 select-none uppercase tracking-wider tabular-nums">
+												<span className="text-xs font-bold text-muted-foreground px-2.5 py-1 rounded-lg bg-foreground/5 select-none tabular-nums">
 													{statusText}
 												</span>
 												<div className="flex items-center gap-2">
-													<span className="font-extrabold italic text-sm">
+													<span className="font-semibold text-sm">
 														{selectedGame.away.abbrev}
 													</span>
 													<img
@@ -1725,7 +1727,7 @@ export function LiveNhlDashboard() {
 			{gameQuery.isLoading && (
 				<div className="flex flex-col items-center justify-center p-20 gap-3">
 					<Spinner className="size-8 text-primary" />
-					<span className="text-sm opacity-60 font-semibold italic">
+					<span className="text-sm text-muted-foreground font-semibold">
 						Processing play-by-play datasets...
 					</span>
 				</div>

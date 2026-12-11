@@ -12,12 +12,14 @@ colors:
   periwinkle-wash: "#e7ebfb"
   periwinkle-ink: "#1f3184"
   red-pen: "#d43c45"
+  live-green: "#1f8a4c"
   night: "#0d0f14"
   night-sheet: "#141821"
   bone: "#e8e6df"
   night-pencil: "#8d93a1"
   night-wash: "#1b202c"
   night-periwinkle: "#8fb0ff"
+  night-live-green: "#4cc38a"
   topic-agents: "#6d8bfb"
   topic-rl: "#b25800"
   topic-optimization: "#008f5f"
@@ -144,6 +146,7 @@ A warm paper and a cool ink, with one periwinkle accent borrowed from the latent
 - **Wash** / **Night Wash**: muted fills (hover, code background).
 - **Rule**: hairline borders and dividers (ink at 10% alpha).
 - **Red Pen**: errors and destructive actions only.
+- **Live Green** / **Night Live Green** (`--success`): "live" and "copied" states only. Always paired with a label or icon.
 
 ### Data colours
 Seven topic colours identify the topics on the latent map and everywhere that topic appears. In order, they are agents & LLMs, reinforcement learning, optimization, trees & boosting, statistics, knots & topology, and applied ML (`topic-*` above). They live in `--chart-1` … `--chart-7` and in `TOPIC_COLORS` (`src/components/latent/LatentSpace.tsx`), and the two must match. One set serves both themes.
@@ -152,12 +155,14 @@ The set was chosen on 2026-12-10 with the dataviz validator, comparing every pai
 - every pair is distinguishable for red-green colour-blind readers (worst ΔE 8.5);
 - every pair is distinguishable with normal vision (worst ΔE 15.1).
 
+Sports teams are the one other data colour. On the NHL dashboard a team's own colour marks its bars, its chart area and the win probability of whichever team is ahead. As text, a team colour goes through `readableTeamColor` (`src/lib/nhlUtils.ts`), which darkens it on paper or lightens it on night until it reaches 4.5:1.
+
 On paper, agents, knots and applied ML sit under 3:1 contrast. They are allowed because the map always has a colour key and hover labels, so colour is never the only cue.
 
 ### Named Rules
 **The One Pen Rule.** Periwinkle is the only accent in the interface. Status colours (red pen; a green only for "live") must carry an icon or a label, never colour alone.
 
-**The Topic Owns Its Colour Rule.** A data colour means a topic. It never decorates, and it never means "series 4" in an unrelated chart. Text never wears a data colour; a dot or mark beside the text carries it.
+**The Topic Owns Its Colour Rule.** A data colour means a topic. It never decorates, and it never means "series 4" in an unrelated chart. Text never wears a topic colour; a dot or mark beside the text carries it. (Team win probabilities are the one exception, and only through `readableTeamColor`.)
 
 ## Typography
 
@@ -229,10 +234,10 @@ System components live in two places: `src/components/ui/` (shadcn primitives wi
 
 ### Rows
 The house list format (Latest, Writing, Projects, Talks, Work):
-- Serif title.
-- One line of description in Pencil.
-- A mono date on the right.
-- An optional topic dot and result tag.
+- `RowList` in `src/registry/row-list.tsx`.
+- Serif italic title, with a mono date on the right.
+- A description in Pencil, capped at 64ch and never cut off.
+- An optional second line with a result tag and plain meta text (venue, category, kind).
 
 Hovering a row tints it with Wash and lights the related dots on the map. These replace card grids for lists.
 
@@ -240,6 +245,7 @@ Hovering a row tints it with Wash and lights the related dots on the map. These 
 - **Use:** something you interact with or that frames live content (the map, the NHL scoreboard, a comparison figure). Lists are not cards.
 - **Corner Style:** 12px.
 - **Background:** Sheet, with a 1px rule border and no shadow.
+- **Title:** `CardTitle` is serif italic by default; pages change only its size.
 - **Variants:** `variant="default" | "callout"` (callout is the periwinkle-washed summary box).
 - **Sizes:** `size="default" | "sm" | "flush"`. `sm` is for compact side panels; `flush` has no padding, for code, figures and tables that run to the edge.
 

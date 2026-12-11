@@ -1,7 +1,6 @@
 import { AlertTriangle, ArrowLeft, ArrowRight, BookOpen } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
 	Card,
@@ -37,22 +36,6 @@ export function NhlPredictor() {
 	return (
 		<div className="space-y-12 pb-24">
 			<header className="space-y-6">
-				<div className="flex flex-wrap items-center gap-3 font-mono text-[10px] uppercase tracking-[0.3em] text-primary">
-					<span>Application</span>
-					<span className="text-muted-foreground">/</span>
-					<span>Live tracking</span>
-					<Badge
-						variant="outline"
-						className="border-emerald-500/30 font-mono tracking-normal normal-case text-emerald-600 dark:text-emerald-400"
-					>
-						<span className="relative flex size-1.5">
-							<span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-							<span className="relative inline-flex size-1.5 rounded-full bg-emerald-500" />
-						</span>
-						pipeline online
-					</Badge>
-				</div>
-
 				<div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
 					<div className="space-y-4">
 						<h1 className="animate-in fade-in slide-in-from-bottom-2 font-serif text-4xl italic leading-[0.95] tracking-tight duration-500 sm:text-6xl md:text-7xl">
@@ -92,12 +75,7 @@ export function NhlPredictor() {
 
 				<Card className="max-w-2xl flex-1">
 					<CardHeader>
-						<CardDescription className="font-mono text-[10px] uppercase tracking-[0.2em] text-primary">
-							Mathematics & engineering
-						</CardDescription>
-						<CardTitle className="font-serif text-xl font-normal italic">
-							Where this started
-						</CardTitle>
+						<CardTitle>Where this started</CardTitle>
 						<CardDescription className="max-w-md">
 							This began as a class project in which three friends and I
 							compared a Bayesian network, XGBoost and an MCMC game simulator.
