@@ -30,13 +30,13 @@
 	--border: rgba(21, 24, 31, 0.1);
 	--input: rgba(21, 24, 31, 0.16);
 	--ring: #3a5bd9;
-	--chart-1: #6b8afd;
-	--chart-2: #ec8b45;
-	--chart-3: #36b37e;
-	--chart-4: #e5566f;
-	--chart-5: #a274e8;
-	--chart-6: #2eb0cc;
-	--chart-7: #cfa524;
+	--chart-1: #6d8bfb;
+	--chart-2: #b25800;
+	--chart-3: #008f5f;
+	--chart-4: #f23d66;
+	--chart-5: #8052c0;
+	--chart-6: #1daec2;
+	--chart-7: #be9500;
 	--header-weight: 400;
 
 	/* Diagram Variables */
@@ -165,7 +165,7 @@ body {
 }
 
 .prose p {
-	@apply mb-8 leading-relaxed font-light italic text-base md:text-lg opacity-80;
+	@apply mb-8 leading-relaxed text-base md:text-lg;
 }
 
 .prose ul {
@@ -177,7 +177,7 @@ body {
 }
 
 .prose li {
-	@apply text-base md:text-lg font-light italic opacity-80 leading-relaxed;
+	@apply text-base md:text-lg leading-relaxed;
 }
 
 .prose li::marker {
@@ -188,14 +188,10 @@ body {
 	@apply border-l-4 border-primary px-8 py-6 italic text-foreground bg-accent my-16;
 }
 
-/* KaTeX Centering & Spacing */
+/* KaTeX: maths takes the text colour; display equations are centred and scroll sideways on phones */
 .katex-display {
 	@apply my-12 py-4 w-full overflow-x-auto overflow-y-hidden text-center;
 	display: block !important;
-}
-
-.katex {
-	color: var(--primary) !important;
 }
 
 /* Custom Scrollbars for Overflow Containers */
@@ -224,7 +220,7 @@ body {
 }
 
 .thesis {
-	@apply text-xl md:text-2xl font-serif italic border-l-4 border-orange-500 pl-6 my-16 py-1 text-foreground opacity-100;
+	@apply text-xl md:text-2xl font-serif italic border-l-4 border-primary pl-6 my-16 py-1 text-foreground opacity-100;
 }
 
 /* No orphaned last words; headings break evenly */

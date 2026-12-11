@@ -1,0 +1,292 @@
+---
+name: Dylan Skinner
+description: Ink on paper for maths, models and the writing about them.
+colors:
+  paper: "#f7f6f2"
+  ink: "#15181f"
+  sheet: "#ffffff"
+  pencil: "#5d6371"
+  rule: "rgba(21, 24, 31, 0.1)"
+  wash: "#ecebe5"
+  periwinkle: "#3a5bd9"
+  periwinkle-wash: "#e7ebfb"
+  periwinkle-ink: "#1f3184"
+  red-pen: "#d43c45"
+  night: "#0d0f14"
+  night-sheet: "#141821"
+  bone: "#e8e6df"
+  night-pencil: "#8d93a1"
+  night-wash: "#1b202c"
+  night-periwinkle: "#8fb0ff"
+  topic-agents: "#6d8bfb"
+  topic-rl: "#b25800"
+  topic-optimization: "#008f5f"
+  topic-trees: "#f23d66"
+  topic-statistics: "#8052c0"
+  topic-knots: "#1daec2"
+  topic-applied: "#be9500"
+typography:
+  display:
+    fontFamily: "STIX Two Text, Iowan Old Style, Georgia, serif"
+    fontSize: "4.5rem"
+    fontWeight: 400
+    lineHeight: 1
+    letterSpacing: "-0.02em"
+  headline:
+    fontFamily: "STIX Two Text, Iowan Old Style, Georgia, serif"
+    fontSize: "2.25rem"
+    fontWeight: 400
+    lineHeight: 1.15
+    letterSpacing: "-0.02em"
+  title:
+    fontFamily: "STIX Two Text, Iowan Old Style, Georgia, serif"
+    fontSize: "1.5rem"
+    fontWeight: 400
+    lineHeight: 1.25
+    letterSpacing: "-0.02em"
+  body:
+    fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.125rem"
+    fontWeight: 400
+    lineHeight: 1.625
+  ui:
+    fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "0.875rem"
+    fontWeight: 400
+    lineHeight: 1.45
+  numeral:
+    fontFamily: "JetBrains Mono, ui-monospace, monospace"
+    fontSize: "0.75rem"
+    fontWeight: 400
+    lineHeight: 1.4
+    fontFeature: "\"tnum\""
+rounded:
+  sm: "4px"
+  md: "6px"
+  lg: "8px"
+  xl: "12px"
+  full: "9999px"
+spacing:
+  "1": "4px"
+  "2": "8px"
+  "3": "12px"
+  "4": "16px"
+  "6": "24px"
+  "8": "32px"
+  "12": "48px"
+  "16": "64px"
+  "24": "96px"
+components:
+  button-primary:
+    backgroundColor: "{colors.periwinkle}"
+    textColor: "{colors.sheet}"
+    rounded: "{rounded.md}"
+    height: "36px"
+    padding: "8px 16px"
+  button-ghost:
+    textColor: "{colors.ink}"
+    rounded: "{rounded.md}"
+    height: "36px"
+    padding: "8px 12px"
+  card:
+    backgroundColor: "{colors.sheet}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.xl}"
+    padding: "24px"
+  row:
+    textColor: "{colors.ink}"
+    padding: "16px 0"
+  result-tag:
+    backgroundColor: "{colors.periwinkle-wash}"
+    textColor: "{colors.periwinkle-ink}"
+    typography: "{typography.numeral}"
+    rounded: "{rounded.sm}"
+    padding: "2px 6px"
+  input-search:
+    backgroundColor: "{colors.sheet}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.md}"
+    height: "36px"
+---
+
+# Design System: Dylan Skinner
+
+## Overview
+
+**Creative North Star: "The Lab Notebook"**
+
+A working researcher's notebook, kept neatly. Paper, ink and one blue pen. The work itself is the decoration: the latent-space map, the equations, the charts and the measured results. Everything around them stays quiet so they can be read. Pages are written in the first person and show how something was measured, not just the headline number.
+
+Density is comfortable rather than sparse. Lists are plain rows with a date and a line of description, not grids of boxed cards. The serif carries the voice (names, titles, headings). The sans carries the reading and the interface. The mono appears only where a number needs to line up.
+
+The home page is the reference surface. It was reviewed with Impeccable on 2026-12-08, and every rule below is drawn from it or from the shared tokens in `src/index.css`.
+
+**Key Characteristics:**
+- Paper and ink, light and dark, with periwinkle as the single accent.
+- Italic serif for names and headings; Inter for body text; mono for dates and numbers only.
+- Plain rows over cards; cards hold something you interact with.
+- Flat surfaces, hairline rules, no decoration layers.
+- Data colours belong to topics and keep them everywhere (map, dots, charts).
+
+## Colors
+
+A warm paper and a cool ink, with one periwinkle accent borrowed from the latent map.
+
+### Primary
+- **Periwinkle** (light: `periwinkle`, dark: `night-periwinkle`): links, focus rings, the selected state, the caret and text selection. It is the colour of the "agents & LLMs" topic on the map, which is why the accent is blue.
+- **Periwinkle Wash / Periwinkle Ink**: the tinted background and its text for result tags and the active row.
+
+### Neutral
+- **Paper** / **Night**: the page.
+- **Sheet** / **Night Sheet**: raised surfaces (cards, popovers, the map frame).
+- **Ink** / **Bone**: body text and headings.
+- **Pencil** / **Night Pencil**: secondary text, dates and captions. Must stay at 4.5:1 or better on its surface.
+- **Wash** / **Night Wash**: muted fills (hover, code background).
+- **Rule**: hairline borders and dividers (ink at 10% alpha).
+- **Red Pen**: errors and destructive actions only.
+
+### Data colours
+Seven topic colours identify the topics on the latent map and everywhere that topic appears. In order, they are agents & LLMs, reinforcement learning, optimization, trees & boosting, statistics, knots & topology, and applied ML (`topic-*` above). They live in `--chart-1` … `--chart-7` and in `TOPIC_COLORS` (`src/components/latent/LatentSpace.tsx`), and the two must match. One set serves both themes.
+
+The set was chosen on 2026-12-10 with the dataviz validator, comparing every pair because any two topics can sit side by side on the map. It passes every check in both themes:
+- every pair is distinguishable for red-green colour-blind readers (worst ΔE 8.5);
+- every pair is distinguishable with normal vision (worst ΔE 15.1).
+
+On paper, agents, knots and applied ML sit under 3:1 contrast. They are allowed because the map always has a colour key and hover labels, so colour is never the only cue.
+
+### Named Rules
+**The One Pen Rule.** Periwinkle is the only accent in the interface. Status colours (red pen; a green only for "live") must carry an icon or a label, never colour alone.
+
+**The Topic Owns Its Colour Rule.** A data colour means a topic. It never decorates, and it never means "series 4" in an unrelated chart. Text never wears a data colour; a dot or mark beside the text carries it.
+
+## Typography
+
+**Display Font:** STIX Two Text (with Iowan Old Style, Georgia)
+**Body Font:** Inter (with system-ui)
+**Label/Mono Font:** JetBrains Mono
+
+**Character:** A bookish maths serif against a neutral sans. The serif in italic is the signature, the way the name is written on the cover of the notebook.
+
+### Hierarchy
+The scale is Tailwind's default steps, with nothing in between and nothing below 12px:
+
+| Step | Size | Use |
+|---|---|---|
+| xs | 12px | dates, counts, captions (mono for numbers) |
+| sm | 14px | interface text, nav, descriptions in dense rows |
+| base | 16px | interface body, row descriptions |
+| lg | 18px | long-form reading (posts, project write-ups) |
+| xl | 20px | lead paragraph, row titles |
+| 2xl | 24px | **Title**: section headings, card titles |
+| 3xl | 30px | prose h2 |
+| 4xl | 36px | **Headline**: page titles on index pages |
+| 5xl | 48px | post titles |
+| 7xl | 72px | **Display**: the home-page name only |
+
+- **Display** (serif italic, 400, 72px, line-height 1): the name on the home page.
+- **Headline** (serif italic, 400, 36–48px, 1.15): page and post titles.
+- **Title** (serif italic, 400, 20–24px, 1.25): section headings, row and card titles.
+- **Body** (Inter 400, 18px, 1.625, max 64ch): posts and long reading. Interface body is 16px.
+- **Numeral** (JetBrains Mono 400, 12px, tabular figures): dates, counts and scores.
+
+The site uses 28 font-and-size combinations today (82 distinct text styles). Moving onto this scale is step 4.
+
+### Named Rules
+**The Twelve Pixel Floor.** No text below 12px, and no arbitrary sizes (`text-[11px]`). If something doesn't fit at 12px, it needs less text, not a smaller font.
+
+**The Mono Means Numbers Rule.** The mono font is for dates, scores, counts and code. It is never used for labels, eyebrows or navigation.
+
+**The No Shouting Rule.** No all-caps, letter-spaced labels. Section labels are small italic serif headings in sentence case.
+
+**The Upright Reading Rule.** Body text in posts is upright Inter at full ink. Italic is for headings, the opening paragraph under a title, captions and emphasis the writer chose. Never set whole paragraphs in italic, light weight or reduced opacity.
+
+## Layout
+
+A single reading column inside a 7xl (1280px) frame with a 16px gutter on phones. Long-form text is capped at 64ch. Index pages (blog, projects, talks) are rows down that column. The home page adds a sticky map card at the side on wide screens.
+
+Spacing uses the 4px Tailwind steps listed in the frontmatter. Sections are separated by 64–96px. Rows are separated by a hairline rule and 16px of padding. Hero text, section headings and the footer share one left edge.
+
+## Elevation & Depth
+
+Flat. Depth comes from the Sheet surface against Paper and from hairline rules, not from shadows. The only shadows allowed are shadcn's defaults on floating layers (popover, dropdown, dialog, tooltip). Outside the shadcn components the site has 21 shadows today, 19 of them in the NHL dashboard; they go in step 4.
+
+### Named Rules
+**The Flat Page Rule.** Nothing on the page casts a shadow. Only things that float above the page (menus, dialogs, tooltips) do.
+
+## Shapes
+
+Gently rounded: 8px (`--radius`) is the base. Inputs and buttons use 6px, cards 12px, tags 4px. Full rounding is only for dots and the avatar. Borders are 1px rules. Heavier strokes are reserved for the blockquote's 4px left rule and the selected state.
+
+## Components
+
+System components live in two places: `src/components/ui/` (shadcn primitives with the house variants below) and `src/registry/` (house components: `Prose`, `RowList`, `PageHeader`, `Compare`, `CodeTabs`, `CopyButton`, `MarkdownText`). Pages use these and choose a variant; they don't restyle them.
+
+### Buttons
+- **Shape:** 6px radius, 36px tall (32px small, 40px large).
+- **Primary:** periwinkle fill, sheet text. One per view at most.
+- **Ghost / Outline:** ink text; a wash fill on hover. These are the default for toolbars and actions in a row.
+- **Hover / Focus:** colour change only, no movement. The focus ring is periwinkle at 50%.
+
+### Rows
+The house list format (Latest, Writing, Projects, Talks, Work):
+- Serif title.
+- One line of description in Pencil.
+- A mono date on the right.
+- An optional topic dot and result tag.
+
+Hovering a row tints it with Wash and lights the related dots on the map. These replace card grids for lists.
+
+### Cards / Containers
+- **Use:** something you interact with or that frames live content (the map, the NHL scoreboard, a comparison figure). Lists are not cards.
+- **Corner Style:** 12px.
+- **Background:** Sheet, with a 1px rule border and no shadow.
+- **Variants:** `variant="default" | "callout"` (callout is the periwinkle-washed summary box).
+- **Sizes:** `size="default" | "sm" | "flush"`. `sm` is for compact side panels; `flush` has no padding, for code, figures and tables that run to the edge.
+
+### Result Tag
+- `<Badge variant="result">`.
+- A small mono tag in Periwinkle Wash that states a measured outcome ("91% with a minute left").
+- At most one per row.
+- Technology stacks are not tags; they go in the write-up.
+
+### Inputs / Fields
+- Sheet background, 1px input rule, 6px radius.
+- Focus: periwinkle ring.
+- The placeholder is an example query and must fit at every width.
+
+### Navigation
+- Sentence-case Inter at 14px, Pencil at rest and Ink when hovered or active.
+- The search box with its keyboard shortcut ("⌘K" on Mac, "Ctrl K" elsewhere) and the theme toggle sit on the right.
+
+### Prose (signature)
+Markdown posts with KaTeX maths:
+- Display equations are centred and scroll sideways on phones instead of overflowing.
+- All maths, inline and display, uses the text colour, like a textbook. Maths is never periwinkle.
+- Code blocks use mono at 0.85em on Wash.
+- Figures and comparisons use the `flush` card.
+- The thesis callout uses a periwinkle left rule.
+
+### Latent Map (signature)
+- Topic-coloured dots on the page surface.
+- Light mode: smaller solid dots with no glow. Dark mode: soft glow.
+- A colour key always sits next to the map.
+- This is a one-off and stays app code, not part of the registry.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** use the token colours (`bg-background`, `text-muted-foreground`, `border-border`) and never a raw hex or a Tailwind palette colour (`orange-500`, `emerald-400`).
+- **Do** use the type scale steps; the floor is 12px.
+- **Do** list things as rows; use a card only for interactive or live content.
+- **Do** put a measured result in a result tag and a topic in a topic dot.
+- **Do** cap long text at 64ch and let headings balance (`text-wrap: balance`).
+- **Do** check both themes; dark mode values are chosen, not inverted.
+
+### Don't:
+- **Don't** use all-caps letter-spaced labels or eyebrows ("APPLICATION / LIVE TRACKING", "6 PROJECTS").
+- **Don't** use the mono font for anything but numbers, dates and code.
+- **Don't** add film grain, animated gradients, glows or frosted glass.
+- **Don't** add stack or technology tag pills under rows.
+- **Don't** use pulsing status dots or a green that isn't a token.
+- **Don't** override a system component's look with `className` at the place it's used. Add or change a variant instead. Layout (margin, width, grid placement) is fine.
+- **Don't** add boilerplate ("© 2026 … ALL RIGHTS RESERVED").

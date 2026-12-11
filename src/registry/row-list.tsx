@@ -11,9 +11,9 @@ import {
 	ItemSeparator,
 	ItemTitle,
 } from "@/components/ui/item";
-import { MarkdownText } from "./MarkdownText";
+import { MarkdownText } from "./markdown-text";
 
-export interface ContentListEntry {
+export interface RowEntry {
 	key: string;
 	to: string;
 	title: string;
@@ -23,8 +23,8 @@ export interface ContentListEntry {
 	id?: string;
 }
 
-/** Posts, talks and search results: one linked row each. */
-export function ContentList({ entries }: { entries: ContentListEntry[] }) {
+/** The house list format (DESIGN.md "Rows"): posts, talks and search results, one linked row each. */
+export function RowList({ entries }: { entries: RowEntry[] }) {
 	return (
 		<ItemGroup>
 			{entries.map((e, i) => (

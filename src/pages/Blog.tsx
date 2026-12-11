@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { ContentList, Pager } from "../components/ContentList";
-import { PageHeader } from "../components/PageHeader";
+import { PageHeader } from "@/registry/page-header";
+import { Pager, RowList } from "@/registry/row-list";
 import { getAllPosts } from "../hooks/useContent";
 import { useDocumentMeta } from "../hooks/useDocumentMeta";
 
@@ -22,7 +22,7 @@ export function Blog() {
 	return (
 		<div className="space-y-10">
 			<PageHeader eyebrow={`${posts.length} posts`} title="My Blog." />
-			<ContentList
+			<RowList
 				entries={posts
 					.slice((page - 1) * PER_PAGE, page * PER_PAGE)
 					.map((post) => ({

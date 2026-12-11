@@ -27,6 +27,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
+import { MarkdownText } from "@/registry/markdown-text";
 import {
 	type LatentLayout,
 	type LatentSearch,
@@ -36,7 +37,6 @@ import {
 	loadTrajectory,
 	type SearchResult,
 } from "../../lib/latent/data";
-import { MarkdownText } from "../MarkdownText";
 import { LatentSpace, TOPIC_COLORS } from "./LatentSpace";
 
 // Sections scoring within this much of the best match light up on the map.
@@ -188,7 +188,7 @@ export function LatentExplorer({
 				<div className="pointer-events-none absolute inset-x-3 bottom-3 sm:inset-x-6 sm:bottom-6">
 					<div className={cn("flex flex-col gap-2", contentClassName)}>
 						{result && (
-							<Card className="pointer-events-auto max-w-md gap-0 overflow-hidden py-1">
+							<Card size="flush" className="pointer-events-auto max-w-md py-1">
 								<ItemGroup>
 									{result.docs.map((hit, rank) => {
 										const doc = layout.docs[hit.doc];
@@ -333,8 +333,8 @@ export function LatentFallbackList({ layout }: { layout: LatentLayout }) {
 	return (
 		<div className="grid gap-4 sm:grid-cols-2">
 			{layout.topics.map((t, i) => (
-				<Card key={t.id} className="gap-2 py-4">
-					<CardHeader className="px-4">
+				<Card key={t.id} size="sm">
+					<CardHeader>
 						<CardTitle className="flex items-center gap-2 font-mono text-xs font-normal uppercase tracking-wider text-muted-foreground">
 							<span
 								className="size-2 rounded-full"

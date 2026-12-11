@@ -1,11 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useTheme } from "@/hooks/ThemeContext";
+import { oneDark, oneLight, SyntaxHighlighter } from "@/lib/syntaxHighlighting";
 import { cn } from "@/lib/utils";
-import { useTheme } from "../hooks/ThemeContext";
-import {
-	oneDark,
-	oneLight,
-	SyntaxHighlighter,
-} from "../lib/syntaxHighlighting";
 
 export type CompareTone = "bad" | "good" | "neutral";
 export type CompareKind = "code" | "list";
@@ -47,7 +43,7 @@ function ComparePanel({ label, tone, kind = "code", lang, code }: CompareSide) {
 	const t = TONE[tone];
 
 	return (
-		<Card className={cn("gap-0 overflow-hidden py-0", t.card)}>
+		<Card size="flush" className={t.card}>
 			<CardHeader className="border-b px-4 py-3 [.border-b]:pb-3">
 				<CardTitle
 					className={cn(

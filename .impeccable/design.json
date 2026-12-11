@@ -1,0 +1,515 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-11T01:15:06+00:00",
+  "title": "Design System: Dylan Skinner",
+  "extensions": {
+    "colorMeta": {
+      "paper": {
+        "role": "neutral",
+        "displayName": "Warm Paper",
+        "tonalRamp": [
+          "#0b0b0a",
+          "#272625",
+          "#464542",
+          "#676663",
+          "#8a8986",
+          "#afaeab",
+          "#d1d1ce",
+          "#efeeec"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Fountain-Pen Ink",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#24262b",
+          "#42454b",
+          "#62666e",
+          "#858991",
+          "#abaeb5",
+          "#ced1d7",
+          "#eceef3"
+        ]
+      },
+      "sheet": {
+        "role": "neutral",
+        "displayName": "Clean Sheet",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#aeaeae",
+          "#d1d1d1",
+          "#eeeeee"
+        ]
+      },
+      "pencil": {
+        "role": "neutral",
+        "displayName": "Pencil Grey",
+        "tonalRamp": [
+          "#090b10",
+          "#23262e",
+          "#40454f",
+          "#606673",
+          "#838996",
+          "#a9aeb9",
+          "#cdd1db",
+          "#ebeef7"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Hairline Rule"
+      },
+      "wash": {
+        "role": "neutral",
+        "displayName": "Paper Wash",
+        "tonalRamp": [
+          "#0b0b09",
+          "#272624",
+          "#464541",
+          "#676661",
+          "#8a8984",
+          "#afaeaa",
+          "#d2d1cd",
+          "#efeeeb"
+        ]
+      },
+      "periwinkle": {
+        "role": "primary",
+        "displayName": "Periwinkle Pen",
+        "tonalRamp": [
+          "#020133",
+          "#0e1b63",
+          "#223997",
+          "#3959cf",
+          "#5b80f3",
+          "#8dabf9",
+          "#bfd0fc",
+          "#e8eefe"
+        ]
+      },
+      "periwinkle-wash": {
+        "role": "primary",
+        "displayName": "Periwinkle Wash",
+        "tonalRamp": [
+          "#0a0b10",
+          "#24262e",
+          "#42444f",
+          "#626572",
+          "#858895",
+          "#abadb9",
+          "#ced0da",
+          "#eceef6"
+        ]
+      },
+      "periwinkle-ink": {
+        "role": "primary",
+        "displayName": "Periwinkle Ink",
+        "tonalRamp": [
+          "#030628",
+          "#152152",
+          "#2c3f80",
+          "#4760b2",
+          "#6984d5",
+          "#92abf1",
+          "#c0d0fb",
+          "#e8eefe"
+        ]
+      },
+      "red-pen": {
+        "role": "status",
+        "displayName": "Red Pen",
+        "tonalRamp": [
+          "#1f0002",
+          "#4f000b",
+          "#830a1c",
+          "#b62733",
+          "#dd5659",
+          "#fa8785",
+          "#ffbebb",
+          "#fee9e7"
+        ]
+      },
+      "night": {
+        "role": "neutral",
+        "displayName": "Night Page",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#25262a",
+          "#43454a",
+          "#63666c",
+          "#86898f",
+          "#acaeb3",
+          "#cfd1d5",
+          "#edeef2"
+        ]
+      },
+      "night-sheet": {
+        "role": "neutral",
+        "displayName": "Night Sheet",
+        "tonalRamp": [
+          "#090b0f",
+          "#24262d",
+          "#41454d",
+          "#616671",
+          "#848994",
+          "#aaaeb7",
+          "#cdd1d9",
+          "#ebeef5"
+        ]
+      },
+      "bone": {
+        "role": "neutral",
+        "displayName": "Bone",
+        "tonalRamp": [
+          "#0c0b09",
+          "#272623",
+          "#464540",
+          "#686660",
+          "#8b8983",
+          "#afaea9",
+          "#d2d1cd",
+          "#efeeeb"
+        ]
+      },
+      "night-pencil": {
+        "role": "neutral",
+        "displayName": "Night Pencil",
+        "tonalRamp": [
+          "#090b10",
+          "#23262e",
+          "#41454f",
+          "#616672",
+          "#848995",
+          "#a9aeb9",
+          "#cdd1da",
+          "#ebeef6"
+        ]
+      },
+      "night-wash": {
+        "role": "neutral",
+        "displayName": "Night Wash",
+        "tonalRamp": [
+          "#090b10",
+          "#23262e",
+          "#404550",
+          "#606674",
+          "#838997",
+          "#a9aeba",
+          "#cdd1db",
+          "#ebeef7"
+        ]
+      },
+      "night-periwinkle": {
+        "role": "primary",
+        "displayName": "Night Periwinkle",
+        "tonalRamp": [
+          "#030823",
+          "#15234c",
+          "#2d4278",
+          "#4862a7",
+          "#6b87cb",
+          "#94ade7",
+          "#bdd1fd",
+          "#e7effe"
+        ]
+      },
+      "topic-agents": {
+        "role": "data",
+        "displayName": "Agents & LLMs",
+        "tonalRamp": [
+          "#03032d",
+          "#141e5a",
+          "#2b3b8c",
+          "#445bc0",
+          "#6681e4",
+          "#8fa9fe",
+          "#c0d0fe",
+          "#e8eeff"
+        ]
+      },
+      "topic-rl": {
+        "role": "data",
+        "displayName": "Reinforcement Learning",
+        "tonalRamp": [
+          "#170600",
+          "#3f1b01",
+          "#6a350a",
+          "#9a4f11",
+          "#c47136",
+          "#e39b6d",
+          "#fec29c",
+          "#feeade"
+        ]
+      },
+      "topic-optimization": {
+        "role": "data",
+        "displayName": "Optimization",
+        "tonalRamp": [
+          "#000f07",
+          "#002f1c",
+          "#095236",
+          "#0f7951",
+          "#3b9e72",
+          "#74c19a",
+          "#a4e1c1",
+          "#cafce1"
+        ]
+      },
+      "topic-trees": {
+        "role": "data",
+        "displayName": "Trees & Boosting",
+        "tonalRamp": [
+          "#1d0105",
+          "#4c0518",
+          "#83022c",
+          "#b72047",
+          "#e54767",
+          "#fb8493",
+          "#fbbfc4",
+          "#fee8ea"
+        ]
+      },
+      "topic-statistics": {
+        "role": "data",
+        "displayName": "Statistics",
+        "tonalRamp": [
+          "#110125",
+          "#301352",
+          "#512e80",
+          "#764bb1",
+          "#9871d5",
+          "#ba9bf1",
+          "#d8c7fb",
+          "#f1ebfe"
+        ]
+      },
+      "topic-knots": {
+        "role": "data",
+        "displayName": "Knots & Topology",
+        "tonalRamp": [
+          "#010e11",
+          "#042c32",
+          "#034e58",
+          "#017382",
+          "#1e9aab",
+          "#67bdcc",
+          "#9bdeea",
+          "#d0f7fe"
+        ]
+      },
+      "topic-applied": {
+        "role": "data",
+        "displayName": "Applied ML",
+        "tonalRamp": [
+          "#100a00",
+          "#312501",
+          "#55420b",
+          "#7d6213",
+          "#a8840b",
+          "#c9ab5b",
+          "#e8cf90",
+          "#feedc4"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The name on the home page only."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page and post titles."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Section headings, row and card titles."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Long-form reading; upright, full ink."
+      },
+      "ui": {
+        "displayName": "Interface",
+        "purpose": "Nav, buttons, descriptions in rows."
+      },
+      "numeral": {
+        "displayName": "Numeral",
+        "purpose": "Dates, counts and scores; tabular figures."
+      }
+    },
+    "shadows": [
+      {
+        "name": "floating",
+        "value": "0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)",
+        "purpose": "Menus, popovers, dialogs and tooltips only. Nothing on the page casts a shadow."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-standard",
+        "value": "cubic-bezier(0.4, 0, 0.2, 1)",
+        "purpose": "Theme change (0.4s) and state transitions."
+      },
+      {
+        "name": "duration-state",
+        "value": "150ms",
+        "purpose": "Hover and focus colour changes. No movement on hover."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "xl",
+        "value": "1280px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one main action in a view.",
+      "html": "<button class=\"ds-btn-primary\">Read the post</button>",
+      "css": ".ds-btn-primary{background:var(--primary);color:var(--primary-foreground);font:500 14px/1 Inter,system-ui,sans-serif;height:36px;padding:0 16px;border:0;border-radius:6px;cursor:pointer;transition:background-color .15s}.ds-btn-primary:hover{background:color-mix(in srgb,var(--primary) 90%,black)}.ds-btn-primary:focus-visible{outline:3px solid color-mix(in srgb,var(--ring) 50%,transparent);outline-offset:1px}"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Toolbar and row actions.",
+      "html": "<button class=\"ds-btn-ghost\">Share</button>",
+      "css": ".ds-btn-ghost{background:transparent;color:var(--foreground);font:500 14px/1 Inter,system-ui,sans-serif;height:36px;padding:0 12px;border:0;border-radius:6px;cursor:pointer;transition:background-color .15s}.ds-btn-ghost:hover{background:var(--accent);color:var(--accent-foreground)}.ds-btn-ghost:focus-visible{outline:3px solid color-mix(in srgb,var(--ring) 50%,transparent)}"
+    },
+    {
+      "name": "Row",
+      "kind": "custom",
+      "refersTo": "row",
+      "description": "The house list item: serif title, one line of description, mono date, optional topic dot.",
+      "html": "<a class=\"ds-row\" href=\"#\"><span class=\"ds-row-dot\"></span><span class=\"ds-row-main\"><span class=\"ds-row-title\">Prompting an Agent</span><span class=\"ds-row-desc\">A chatbot prompt is a request, but an agent prompt is a policy.</span></span><time class=\"ds-row-date\">Jul 25</time></a>",
+      "css": ".ds-row{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:baseline;padding:16px 8px;border-bottom:1px solid var(--border);color:var(--foreground);text-decoration:none;border-radius:6px;transition:background-color .15s}.ds-row:hover{background:var(--muted)}.ds-row:focus-visible{outline:3px solid color-mix(in srgb,var(--ring) 50%,transparent)}.ds-row-dot{width:8px;height:8px;border-radius:9999px;background:#6d8bfb;transform:translateY(-2px)}.ds-row-main{display:flex;flex-direction:column;gap:4px}.ds-row-title{font:italic 400 20px/1.25 'STIX Two Text',Georgia,serif;letter-spacing:-.02em}.ds-row-desc{font:400 14px/1.45 Inter,system-ui,sans-serif;color:var(--muted-foreground);max-width:64ch}.ds-row-date{font:400 12px/1.4 'JetBrains Mono',monospace;color:var(--muted-foreground);font-variant-numeric:tabular-nums}"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Frames interactive or live content only (the map, the scoreboard, a figure).",
+      "html": "<div class=\"ds-card\"><h3 class=\"ds-card-title\">NHL live win predictor</h3><p class=\"ds-card-body\">Updated every play during the game.</p></div>",
+      "css": ".ds-card{background:var(--card);color:var(--card-foreground);border:1px solid var(--border);border-radius:12px;padding:24px}.ds-card-title{margin:0 0 8px;font:italic 400 24px/1.25 'STIX Two Text',Georgia,serif;letter-spacing:-.02em}.ds-card-body{margin:0;font:400 16px/1.5 Inter,system-ui,sans-serif;color:var(--muted-foreground)}"
+    },
+    {
+      "name": "Result Tag",
+      "kind": "chip",
+      "refersTo": "result-tag",
+      "description": "A measured outcome, at most one per row.",
+      "html": "<span class=\"ds-result\">91% with a minute left</span>",
+      "css": ".ds-result{display:inline-block;background:var(--accent);color:var(--accent-foreground);font:400 12px/1.4 'JetBrains Mono',monospace;padding:2px 6px;border-radius:4px}"
+    },
+    {
+      "name": "Search Input",
+      "kind": "input",
+      "refersTo": "input-search",
+      "description": "Search box with an example query as placeholder.",
+      "html": "<input class=\"ds-input\" placeholder=\"search by meaning, try “clipped objective”\">",
+      "css": ".ds-input{background:var(--card);color:var(--foreground);border:1px solid var(--input);border-radius:6px;height:36px;padding:0 12px;font:400 14px Inter,system-ui,sans-serif;width:100%;max-width:360px}.ds-input::placeholder{color:var(--muted-foreground)}.ds-input:focus-visible{outline:3px solid color-mix(in srgb,var(--ring) 50%,transparent);border-color:var(--ring)}"
+    },
+    {
+      "name": "Navigation",
+      "kind": "nav",
+      "refersTo": null,
+      "description": "Sentence-case links, pencil at rest, ink when active.",
+      "html": "<nav class=\"ds-nav\"><a href=\"#\" aria-current=\"page\">Index</a><a href=\"#\">Blog</a><a href=\"#\">Projects</a><a href=\"#\">Talks</a></nav>",
+      "css": ".ds-nav{display:flex;gap:20px;font:400 14px Inter,system-ui,sans-serif}.ds-nav a{color:var(--muted-foreground);text-decoration:none;transition:color .15s}.ds-nav a:hover,.ds-nav a[aria-current=page]{color:var(--foreground)}.ds-nav a:focus-visible{outline:3px solid color-mix(in srgb,var(--ring) 50%,transparent);border-radius:4px}"
+    },
+    {
+      "name": "Display Equation",
+      "kind": "custom",
+      "refersTo": null,
+      "description": "KaTeX display maths in the text colour, centred, scrolling sideways on phones.",
+      "html": "<div class=\"ds-eq\"><i>x</i><sub>k+1</sub> = <i>x</i><sub>k</sub> − α ∇<i>f</i>(<i>x</i><sub>k</sub>)</div>",
+      "css": ".ds-eq{color:var(--foreground);font:400 20px 'STIX Two Text',Georgia,serif;text-align:center;margin:48px 0;padding:16px 0;overflow-x:auto}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Lab Notebook",
+    "overview": "A working researcher's notebook, kept neatly. Paper, ink and one blue pen. The work itself is the decoration: the latent-space map, the equations, the charts and the measured results. Everything around them stays quiet so they can be read. Pages are written in the first person and show how something was measured, not just the headline number.\n\nDensity is comfortable rather than sparse. Lists are plain rows with a date and a line of description, not grids of boxed cards. The serif carries the voice (names, titles, headings). The sans carries the reading and the interface. The mono appears only where a number needs to line up.\n\nThe home page is the reference surface. It was reviewed with Impeccable on 2026-12-08, and every rule below is drawn from it or from the shared tokens in `src/index.css`.",
+    "keyCharacteristics": [
+      "Paper and ink, light and dark, with periwinkle as the single accent.",
+      "Italic serif for names and headings; Inter for body text; mono for dates and numbers only.",
+      "Plain rows over cards; cards hold something you interact with.",
+      "Flat surfaces, hairline rules, no decoration layers.",
+      "Data colours belong to topics and keep them everywhere (map, dots, charts)."
+    ],
+    "rules": [
+      {
+        "name": "The One Pen Rule",
+        "body": "Periwinkle is the only accent in the interface. Status colours (red pen; a green only for \"live\") must carry an icon or a label, never colour alone.",
+        "section": "colors"
+      },
+      {
+        "name": "The Topic Owns Its Colour Rule",
+        "body": "A data colour means a topic. It never decorates, and it never means \"series 4\" in an unrelated chart. Text never wears a data colour; a dot or mark beside the text carries it.",
+        "section": "colors"
+      },
+      {
+        "name": "The Twelve Pixel Floor",
+        "body": "No text below 12px, and no arbitrary sizes (`text-[11px]`). If something doesn't fit at 12px, it needs less text, not a smaller font.",
+        "section": "typography"
+      },
+      {
+        "name": "The Mono Means Numbers Rule",
+        "body": "The mono font is for dates, scores, counts and code. It is never used for labels, eyebrows or navigation.",
+        "section": "typography"
+      },
+      {
+        "name": "The No Shouting Rule",
+        "body": "No all-caps, letter-spaced labels. Section labels are small italic serif headings in sentence case.",
+        "section": "typography"
+      },
+      {
+        "name": "The Upright Reading Rule",
+        "body": "Body text in posts is upright Inter at full ink. Italic is for headings, the opening paragraph under a title, captions and emphasis the writer chose. Never set whole paragraphs in italic, light weight or reduced opacity.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Page Rule",
+        "body": "Nothing on the page casts a shadow. Only things that float above the page (menus, dialogs, tooltips) do.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** use the token colours (`bg-background`, `text-muted-foreground`, `border-border`) and never a raw hex or a Tailwind palette colour (`orange-500`, `emerald-400`).",
+      "**Do** use the type scale steps; the floor is 12px.",
+      "**Do** list things as rows; use a card only for interactive or live content.",
+      "**Do** put a measured result in a result tag and a topic in a topic dot.",
+      "**Do** cap long text at 64ch and let headings balance (`text-wrap: balance`).",
+      "**Do** check both themes; dark mode values are chosen, not inverted."
+    ],
+    "donts": [
+      "**Don't** use all-caps letter-spaced labels or eyebrows (\"APPLICATION / LIVE TRACKING\", \"6 PROJECTS\").",
+      "**Don't** use the mono font for anything but numbers, dates and code.",
+      "**Don't** add film grain, animated gradients, glows or frosted glass.",
+      "**Don't** add stack or technology tag pills under rows.",
+      "**Don't** use pulsing status dots or a green that isn't a token.",
+      "**Don't** override a system component's look with `className` at the place it's used. Add or change a variant instead. Layout (margin, width, grid placement) is fine.",
+      "**Don't** add boilerplate (\"© 2026 … ALL RIGHTS RESERVED\")."
+    ]
+  }
+}

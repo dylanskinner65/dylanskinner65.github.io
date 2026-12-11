@@ -13,8 +13,8 @@ import {
 	InputGroupInput,
 } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
-import { ContentList } from "../components/ContentList";
-import { PageHeader } from "../components/PageHeader";
+import { PageHeader } from "@/registry/page-header";
+import { RowList } from "@/registry/row-list";
 import { useDocumentMeta } from "../hooks/useDocumentMeta";
 import { useSearch } from "../hooks/useSearch";
 
@@ -75,7 +75,7 @@ export function Search() {
 			</PageHeader>
 
 			{results.length > 0 ? (
-				<ContentList
+				<RowList
 					entries={results.map(({ item }) => ({
 						key: `${item.type}-${item.slug}`,
 						to: `/${ROUTE[item.type]}/${item.slug}`,

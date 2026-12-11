@@ -2,13 +2,9 @@ import { useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useTheme } from "../hooks/ThemeContext";
-import {
-	oneDark,
-	oneLight,
-	SyntaxHighlighter,
-} from "../lib/syntaxHighlighting";
-import { CopyButton } from "./CopyButton";
+import { useTheme } from "@/hooks/ThemeContext";
+import { oneDark, oneLight, SyntaxHighlighter } from "@/lib/syntaxHighlighting";
+import { CopyButton } from "./copy-button";
 
 interface CodeBlock {
 	lang: string;
@@ -58,7 +54,7 @@ export function CodeTabs({
 	if (!activeBlock) return null;
 
 	return (
-		<Card className="not-prose my-12 gap-0 overflow-hidden py-0">
+		<Card size="flush" className="not-prose my-12">
 			<Tabs
 				value={activeBlock.lang}
 				onValueChange={selectLang}

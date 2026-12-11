@@ -14,7 +14,7 @@ import { getProjectBySlug, useContentBody } from "../hooks/useContent";
 
 function NhlPredictorCta() {
 	return (
-		<Card className="not-prose mb-16 border-primary/30 bg-accent">
+		<Card variant="callout" className="not-prose mb-16">
 			<CardHeader>
 				<div className="flex flex-wrap items-center gap-2">
 					<Badge>
