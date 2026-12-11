@@ -2,18 +2,18 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { cn } from "@/lib/utils";
+import { MarkdownText } from "@/registry/markdown-text";
 import type { LatentLayout, LatentTrajectory } from "../../lib/latent/data";
-import { MarkdownText } from "../MarkdownText";
 
 /** One colour per topic, in topics.json order; readable on light and dark. */
 export const TOPIC_COLORS = [
-	"#6b8afd", // agents & LLMs
-	"#ec8b45", // reinforcement learning
-	"#36b37e", // optimization
-	"#e5566f", // trees & boosting
-	"#a274e8", // statistics
-	"#2eb0cc", // knots & topology
-	"#cfa524", // applied ML
+	"#6d8bfb", // agents & LLMs
+	"#b25800", // reinforcement learning
+	"#008f5f", // optimization
+	"#f23d66", // trees & boosting
+	"#8052c0", // statistics
+	"#1daec2", // knots & topology
+	"#be9500", // applied ML
 ];
 
 const REPLAY_MS = 7000;

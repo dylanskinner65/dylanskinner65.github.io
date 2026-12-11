@@ -17,6 +17,8 @@ const badgeVariants = cva(
 					"border-border text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
 				ghost: "[a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
 				link: "text-primary underline-offset-4 [a&]:hover:underline",
+				/** A measured outcome ("91% with a minute left"); one per row at most. */
+				result: "bg-primary/10 font-mono text-primary",
 			},
 		},
 		defaultVariants: {

@@ -14,9 +14,9 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card";
-import { Pager } from "../components/ContentList";
-import { MarkdownText } from "../components/MarkdownText";
-import { PageHeader } from "../components/PageHeader";
+import { MarkdownText } from "@/registry/markdown-text";
+import { PageHeader } from "@/registry/page-header";
+import { Pager } from "@/registry/row-list";
 import { getAllProjects } from "../hooks/useContent";
 import { useDocumentMeta } from "../hooks/useDocumentMeta";
 
@@ -81,14 +81,7 @@ export function Projects() {
 							</CardHeader>
 							{(p.result || p.stack?.length) && (
 								<CardFooter className="mt-auto flex-wrap gap-1.5">
-									{p.result && (
-										<Badge
-											variant="secondary"
-											className="bg-primary/10 font-mono text-primary"
-										>
-											{p.result}
-										</Badge>
-									)}
+									{p.result && <Badge variant="result">{p.result}</Badge>}
 									{p.stack?.map((s) => (
 										<Badge
 											key={s}

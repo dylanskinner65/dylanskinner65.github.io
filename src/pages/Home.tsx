@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/item";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
+import { MarkdownText } from "@/registry/markdown-text";
 import {
 	LatentExplorer,
 	useLatentLayout,
@@ -32,7 +33,6 @@ import {
 	resolveRefs,
 } from "../components/latent/LatentFocusMap";
 import { TOPIC_COLORS } from "../components/latent/LatentSpace";
-import { MarkdownText } from "../components/MarkdownText";
 import { getAllPosts, getAllProjects, getAllTalks } from "../hooks/useContent";
 import { useDocumentMeta } from "../hooks/useDocumentMeta";
 
@@ -503,8 +503,8 @@ export function Home() {
 	const talks = [...getAllTalks()].sort(byDateDesc);
 
 	const sideCard = (
-		<Card className="gap-3 py-4">
-			<CardHeader className="px-4">
+		<Card size="sm">
+			<CardHeader>
 				<CardTitle
 					aria-live="polite"
 					className="min-h-[2.5rem] font-serif text-lg font-normal leading-snug"
@@ -514,7 +514,7 @@ export function Home() {
 						: "Hover a post, job, project or talk to see where it sits."}
 				</CardTitle>
 			</CardHeader>
-			<CardContent className="space-y-3 px-4">
+			<CardContent className="space-y-3">
 				{layout && (
 					<LatentFocusMap
 						layout={layout}
@@ -744,14 +744,7 @@ export function Home() {
 										{p.summary ?? p.description}
 									</p>
 									<div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-										{p.result && (
-											<Badge
-												variant="secondary"
-												className="bg-primary/10 font-mono text-primary"
-											>
-												{p.result}
-											</Badge>
-										)}
+										{p.result && <Badge variant="result">{p.result}</Badge>}
 										{p.live && (
 											<Button
 												asChild

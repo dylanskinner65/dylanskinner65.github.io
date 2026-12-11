@@ -1,5 +1,5 @@
-import { ContentList } from "../components/ContentList";
-import { PageHeader } from "../components/PageHeader";
+import { PageHeader } from "@/registry/page-header";
+import { RowList } from "@/registry/row-list";
 import { getAllTalks } from "../hooks/useContent";
 import { useDocumentMeta } from "../hooks/useDocumentMeta";
 
@@ -17,7 +17,7 @@ export function Talks() {
 	return (
 		<div className="space-y-10">
 			<PageHeader eyebrow={`${talks.length} talks`} title="Talks." />
-			<ContentList
+			<RowList
 				entries={talks.map((talk) => ({
 					key: talk.slug,
 					to: `/talks/${talk.slug}`,

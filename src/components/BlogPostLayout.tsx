@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { MarkdownText } from "./MarkdownText";
+import { MarkdownText } from "@/registry/markdown-text";
 
 interface BlogPostLayoutProps {
 	title: string;
@@ -59,7 +59,7 @@ export function BlogPostLayout({
 				</figure>
 			)}
 
-			<div className="prose max-w-none space-y-6 font-sans leading-[1.8] text-foreground/80 sm:space-y-8 md:space-y-12">
+			<div className="prose max-w-none space-y-6 font-sans leading-[1.8] text-foreground sm:space-y-8 md:space-y-12">
 				{children}
 			</div>
 
