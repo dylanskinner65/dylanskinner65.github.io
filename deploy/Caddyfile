@@ -1,0 +1,11 @@
+:8080 {
+    root * /srv
+    encode zstd gzip
+
+    # Old asset URLs (blog_files/, projects_files/, the resume and thesis
+    # PDFs) moved to clean paths; keep every old link working.
+    import redirects.caddy
+
+    file_server
+    try_files {path} /index.html
+}

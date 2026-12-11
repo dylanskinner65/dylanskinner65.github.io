@@ -8,7 +8,7 @@
  * Theme tokens, named as shadcn/ui expects. Light is "paper", dark is "ink";
  * primary is the periwinkle of the latent-space map, and --chart-1..7 are
  * its topic colours (keep in sync with TOPIC_COLORS in
- * src/components/latent/LatentSpace.tsx).
+ * src/features/latent/components/latent-space.tsx).
  */
 :root {
 	--radius: 0.5rem;

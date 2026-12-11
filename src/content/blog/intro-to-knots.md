@@ -11,7 +11,7 @@ category: "Topology & Theory"
 Knot theory is a branch of topology that studies the properties of mathematical knots. In this blog post, we will briefly explore the basics of knot theory and define some common terms used in the field. This blog post is a high level introduction to knot theory that is meant to not only be accessible to a general audience, but also prepare you for more advanced topics in knot theory that I will cover in subsequent blog posts.
 
 <figure class="flex flex-col items-center my-12">
-    <img src="/blog_files/intro_to_knots/first_knot.gif" alt="Fun knot gif." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/blog/intro-to-knots/first-knot.gif" alt="Fun knot gif." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
     <figcaption class="mt-4 text-center italic opacity-60">A fun knot. Credit to <a href="https://giphy.com/gifs/3d-abstract-math-3oz8xu8AVoL9dShI9G" target="_blank" rel="noopener noreferrer">Clayton Shonkwiler</a>.</figcaption>
 </figure>
 
@@ -20,7 +20,7 @@ Knot theory is a branch of topology that studies the properties of mathematical 
 When a non-mathematician thinks of a knot, they typically think about taking a piece of string and tying the two ends together in some specific way. In mathematics, knots are thought of differently. Instead of taking a piece of string and tying the two ends together, a mathematical *knot* can be thought of by taking the two ends of a necklace, tying a knot in the middle of the necklace, and then clasping the two ends together. This results in a knotted loop where the only way to untangle the knot in the middle of the necklace is to cut the necklace and remove the knot. Put another way, a knot is a knotted loop of string except that we think of the string as having no thickness, and its cross-section being a single point [[1]](#adams). Similarly, a *link* is a collection of multiple knots linked together.
 
 <figure class="flex flex-col items-center my-12">
-    <img src="/blog_files/intro_to_knots/Figure1.png" alt="Basic knots." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/blog/intro-to-knots/figure1.png" alt="Basic knots." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
     <figcaption class="mt-4 text-center italic opacity-60"><strong>Figure 1:</strong> Three of the most basic knots that are used. On the left we have the unknot, the middle is $3_1$ (the trefoil knot), and the right is $4_{1}$ (the figure 8 knot).</figcaption>
 </figure>
 
@@ -29,7 +29,7 @@ An important idea in knot theory is that there is no distinction between any par
 Before looking at the mathematical equivalence of knots, it is important to understand a few key terms. The first is *projection*. Knots live in three-dimensional space. However, it is often convenient to describe them using two-dimensional pictures. These two-dimensional pictures are obtained by projecting the three-dimensional knot onto a two-dimensional plane. If you were to take two 'different' projections of the same knot to a plane and create a model of one of those projections out of string, you should be able to rearrange the string into the second projection without cutting the string. This idea of rearranging the string in 3-dimensional space is something knot theorists call an *ambient isotopy*. *Ambient* refers to the fact that the string is being deformed in three-dimensional space, and *isotopy* the deformation of the string. When deforming a knot projection, knot theorists use the term *planar isotopy*, with *planar* referring to the fact that the knot is only being deformed within the projection plane.
 
 <figure class="flex flex-col items-center my-12">
-    <img src="/blog_files/intro_to_knots/Figure2.png" alt="Isotopic knots." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/blog/intro-to-knots/figure2.png" alt="Isotopic knots." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
     <figcaption class="mt-4 text-center italic opacity-60"><strong>Figure 2:</strong> Here we have the knot $5_1$ in two different configurations. While these knots have been stretched in different ways, they are clearly ambient isotopic and their projections are planar isotopic.</figcaption>
 </figure>
 
@@ -46,7 +46,7 @@ Reidemeister's theorem states that two links are ambient isotopic if and only if
 For more information about this theorem, you can check out chapter 1.4 in [[1]](#adams).
 
 <figure class="flex flex-col items-center my-12">
-    <img src="/blog_files/intro_to_knots/Figure3.png" alt="Reidemeister moves." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" id="figure3" />
+    <img src="/media/blog/intro-to-knots/figure3.png" alt="Reidemeister moves." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" id="figure3" />
     <figcaption class="mt-4 text-center italic opacity-60"><strong>Figure 3:</strong> Move I (Left), Move II (Middle), Move III (Right)</figcaption>
 </figure>
 

@@ -23,7 +23,7 @@ declare module "virtual:content-index" {
 		deck?: string;
 		/** Talks only: path to a slides PDF under /public. */
 		slides?: string;
-		/** Key into the lazy import.meta.glob("../content/...") in src/hooks/useContent.ts */
+		/** Key into the lazy import.meta.glob("../content/...") in src/lib/content.ts */
 		path: string;
 	}
 

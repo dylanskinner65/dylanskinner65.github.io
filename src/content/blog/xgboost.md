@@ -15,7 +15,7 @@ Note, this blog post builds off of my previous blog posts about [decision trees]
 Additionally, this blog post is **very** math heavy. If you are more interested in the implementation of XGBoost and seeing how it compares against random forests and gradient boosted trees, I would recommend skipping to the [Python Example](#python-example) section.
 
 <figure class="flex flex-col items-center my-12">
-    <img src="/blog_files/xgboost/XGBoost_logo.png" alt="XGBoost logo." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/blog/xgboost/xgboost-logo.png" alt="XGBoost logo." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
     <figcaption class="mt-4 text-center italic opacity-60"></figcaption>
 </figure>
 
@@ -329,4 +329,4 @@ In a previous project I participated in where we tried to [predict taxi duration
 
 ### Conclusion
 
-In this article, we went deep into the math behind newton boosted trees, the backbone of XGBoost. We discussed how to find the optimal cost function for our trees without the Hessian, and how avoiding overfitting is built into the cost function. We then went through an example of implementing XGBoost in Python and compared it to gradient boosting and random forests. I hope that through this article, you now understand XGBoost especially why it is so successful (which most people don't)! If you want to see the code used in this article, you can find it on my [Github](https://github.com/dylanskinner65/dylanskinner65.github.io/blob/main/blog/blog_files/xgboost/xgboost.ipynb). I hope that you choose to try out XGBoost in your next project!
+In this article, we went deep into the math behind newton boosted trees, the backbone of XGBoost. We discussed how to find the optimal cost function for our trees without the Hessian, and how avoiding overfitting is built into the cost function. We then went through an example of implementing XGBoost in Python and compared it to gradient boosting and random forests. I hope that through this article, you now understand XGBoost especially why it is so successful (which most people don't)! If you want to see the code used in this article, you can find it on my [Github](https://github.com/dylanskinner65/dylanskinner65.github.io/blob/main/public/media/blog/xgboost/xgboost.ipynb). I hope that you choose to try out XGBoost in your next project!

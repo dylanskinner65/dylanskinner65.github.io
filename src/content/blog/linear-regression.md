@@ -109,7 +109,7 @@ y = 2 + 3*X + epsilon  # Generate y coordinates
 This code produces the following graph
 
 <figure class="flex flex-col items-center my-12">
-    <img src="/blog_files/linear_regression/scatter.png" alt="Scatter plot of generated data." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/blog/linear-regression/scatter.png" alt="Scatter plot of generated data." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
 </figure>
 
 It is pretty easy to see the linear relationship between this data, but there is no clear linear line that best fits this.
@@ -144,7 +144,7 @@ def OLS(X, y):
 Running this code on our generated data, calculating the RSS, and plotting our results, we can visualize how well our OLS line fits the data.
 
 <figure class="flex flex-col items-center my-12">
-    <img src="/blog_files/linear_regression/scatter_ols.png" alt="Scatter plot with OLS line." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/blog/linear-regression/scatter-ols.png" alt="Scatter plot with OLS line." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
 </figure>
 
 Pretty good!
@@ -185,7 +185,7 @@ def SVD_OLS(X, y):
 Running this code on our generated data, calculating the RSS, and plotting our results (along with the results from the OLS method), we can visualize how well our SVD line fits the data.
 
 <figure class="flex flex-col items-center my-12">
-    <img src="/blog_files/linear_regression/scatter_ols_svd.png" alt="Scatter plot with OLS and SVD lines." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/blog/linear-regression/scatter-ols-svd.png" alt="Scatter plot with OLS and SVD lines." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
 </figure>
 
 As you can see, the lines are exactly the same with the exact same RSS score. Thus, either option is viable for our randomly generated data!
@@ -244,4 +244,4 @@ where $\lambda_1, \lambda_2\geq 0$. We can minimize this loss function using sim
 
 Linear regression is a simple, yet powerful tool for analyzing data. It is a simple machine learning algorithm, but it is easy to understand and implement, making it a helpful first algorithm in a data scientist's toolkit.
 
-To see the code used in this blog post (including creating the images), checkout the file on my [Github](https://github.com/dylanskinner65/dylanskinner65.github.io/blob/main/blog/blog_files/linear_regression/linear_regression.ipynb).
+To see the code used in this blog post (including creating the images), checkout the file on my [Github](https://github.com/dylanskinner65/dylanskinner65.github.io/blob/main/public/media/blog/linear-regression/linear-regression.ipynb).

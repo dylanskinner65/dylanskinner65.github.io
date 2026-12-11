@@ -19,7 +19,7 @@ Creating ANOVA tables can help us better understand the relationship and interac
 I want to start this off with an example from the article [“Nutrient Deprivation Improves Field Performance of Woody Seedlings in a Degraded Semi-arid Shrubland” (R. Trubata, J. Cortina, and A. Vilagrosaa, Ecological Engineering, 2011:1164–1173)](https://www.sciencedirect.com/science/article/pii/S0925857411000802). One part of this article looks at the effect of three different types of fertilizers on the height of a specific Mediterranean tree species. One experiment the group conducts takes three samples of 10 different trees, with each sample being grown with a different fertilizer. One group—the control group—was grown with a standard fertilizer, a second group was grown with a fertilizer that contained half the nutrients of the standard fertilizer, and the third group was grown using a commercial slow-release fertilizer. After one year, the heights of the trees were measured and are listed in the following table.
 
 <figure class="flex flex-col items-center my-12">
-    <img src="/blog_files/creating_anova/tree_height_picture.png" alt="Tree height data table." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/blog/one-factor-anova-r/tree-height-picture.png" alt="Tree height data table." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
     <figcaption class="mt-4 text-center italic opacity-60">Data table courtesy of <a href="https://www.mheducation.com/highered/product/statistics-engineers-scientists-navidi/M9781259717604.html">William Navidi, “Statistics for Engineers and Scientists,” 5th edition (page 688–9)</a>.</figcaption>
 </figure>
 
@@ -52,7 +52,7 @@ height_dataset <- data.frame(Control, Deficient, Slow_release)
 This will give us a nice data frame that looks like this:
 
 <figure class="flex flex-col items-center my-12">
-    <img src="/blog_files/creating_anova/height_dataset.png" alt="Height dataset dataframe." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/blog/one-factor-anova-r/height-dataset.png" alt="Height dataset dataframe." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
 </figure>
 
 3.  To help prepare the data for the ANOVA table, we will want to stack the data together using the `stack()` function
@@ -66,7 +66,7 @@ stack_height_dataset <- stack(height_dataset)
 When we stack our dataset together, we see that our data frame turns into a two column frame where the first column has the heights, and the second column as the three types of fertilizer. But, the column headers do not fully represent this.
 
 <figure class="flex flex-col items-center my-12">
-    <img src="/blog_files/creating_anova/stack_height_dataset.png" alt="Stacked height dataset." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/blog/one-factor-anova-r/stack-height-dataset.png" alt="Stacked height dataset." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
     <figcaption class="mt-4 text-center italic opacity-60">This data frame has 30 rows, but these 21 should help you get the idea.</figcaption>
 </figure>
 
@@ -81,7 +81,7 @@ names(stack_height_dataset) <- c("Height", "Method")
 If we look at our data frame again, we will see that the column headers are renamed and accurately represent what we are looking at.
 
 <figure class="flex flex-col items-center my-12">
-    <img src="/blog_files/creating_anova/stack_height_dataset_renamed.png" alt="Renamed stacked dataset." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/blog/one-factor-anova-r/stack-height-dataset-renamed.png" alt="Renamed stacked dataset." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
     <figcaption class="mt-4 text-center italic opacity-60">We see that the column headers are renamed.</figcaption>
 </figure>
 
@@ -96,7 +96,7 @@ height_fit <- lm(Height~Method, data=stack_height_dataset)
 If you look at our newly created height_fit linear model, we see a few weird things. Do not worry too much about this. This is all information that our next step requires.
 
 <figure class="flex flex-col items-center my-12">
-    <img src="/blog_files/creating_anova/height_fit.png" alt="Linear model fit." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/blog/one-factor-anova-r/height-fit.png" alt="Linear model fit." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
     <figcaption class="mt-4 text-center italic opacity-60">There is a lot of information here, but do not worry about it if you are new! It is not super important for you to understand right now.</figcaption>
 </figure>
 
@@ -136,7 +136,7 @@ And that is it! Creating One-Factor ANOVA tables in R is super easy! Make sure t
 Here is a picture of the full code in an R console.
 
 <figure class="flex flex-col items-center my-12">
-    <img src="/blog_files/creating_anova/full_example_terminal.png" alt="Full example in R console." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/blog/one-factor-anova-r/full-example-terminal.png" alt="Full example in R console." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
     <figcaption class="mt-4 text-center italic opacity-60">Here is a picture of the full code in an R console.</figcaption>
 </figure>
 

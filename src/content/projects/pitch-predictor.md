@@ -16,7 +16,7 @@ This project was a joint effort by me and my friend [Jason Vasquez](https://www.
 Pitch prediction is a very complicated process that remains (for the most part) unsolved. Many different independent researchers, as well as well-funded MLB analytics departments, have set out to achieve the highest degree of accuracy possible. However, with all of the factors involved, including the unpredictable nature of pitchers, any degree of accuracy that would be noticeably helpful to in-game batters remains elusive. Nevertheless, this problem remains a fun classification/prediction exercise that allows for experimenting with all types of Neural Networks. For our project, we established accuracy baselines, first on random sampling of pitching distributions and then on a shallow CatBoost machine learning model. Then, we iteratively experimented with different models, feature engineering, activation functions, and optimizers to attempt to achieve the highest degree of accuracy we could. Our ultimate goal was to beat 51% accuracy, which was what the author of the dataset on Kaggle achieved by using built-in Keras models.
 
 <figure class="flex flex-col items-center my-8">
-    <img src="/projects_files/pitch_predictor/pitcher_initial.jpg" alt="Salt Lake Bees player throwing a pitch." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/projects/pitch-predictor/pitcher-initial.jpg" alt="Salt Lake Bees player throwing a pitch." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
 </figure>
 
 #### The Dataset
@@ -28,7 +28,7 @@ The data from our dataset was downloaded from [Kaggle](https://www.kaggle.com/da
 The data includes a `pitches.csv`, which includes each pitch, the pitcher id, batter id, game id, and lots of information about the pitch such as spin rate, velocity, break angle, etc. It also contains a prelabeled column `pitch type` that we will use as our truth values. There is also a file called `atbats.csv`, which includes information about the specific at bat, including the score, runners on base, result of the at bat, handedness of the pitcher, and handedness of the batter. Finally, there is a `players.csv` that includes the player name to link to the id's in the above tables. For this project, we want to only use data that would be available to a batter or team before a pitch is thrown, such as the handedness of pitcher, runners on, and most importantly, prior pitches that have been thrown. We calculated a pitch distribution for each pitcher, and our first accuracy baseline was a model that randomly sampled from the pitcher's distribution for each pitch. Figure 1 below shows the distribution as well as distribution of 2500 random samples for 4 random pitchers in the database. The random model produced an accuracy of 32.9%.
 
 <figure class="flex flex-col items-center my-8">
-    <img src="/projects_files/pitch_predictor/sampled_dists.png" alt="The sampled distributions." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/projects/pitch-predictor/sampled-dists.png" alt="The sampled distributions." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
 </figure>
 
 #### Our Methodology
@@ -44,12 +44,12 @@ After this, we thought that a transformer with self-attention would be a good wa
 With our updated dataset, we shifted the focus of our model to dense linear networks, and experimented with several different amounts of layers, activation functions, etc. We found that this method worked best of all, and initially saw a result of around 51%. We also formatted the code in a way that allowed us to run it on the supercomputer so we could train for longer with denser networks. With using the [AdaBelief optimizer](https://arxiv.org/abs/2010.07468), and Penalized TanH as an activation function on our deep model, we achieved accuracy of around 55% after 10 epochs of training. Then, as a final experiment, we attached a self-attention transformer to our linear model, and found that while the final accuracy didn't improve all that much, the network trained much faster, which is still an improvement.
 
 <figure class="flex flex-col items-center my-8">
-    <img src="/projects_files/pitch_predictor/test_acc_deep_linear.png" alt="The test accuracy for our deep linear model" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/projects/pitch-predictor/test-acc-deep-linear.png" alt="The test accuracy for our deep linear model" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
     <figcaption class="mt-4 text-center italic opacity-60">The test accuracy for our deep linear model.</figcaption>
 </figure>
 
 <figure class="flex flex-col items-center my-8">
-    <img src="/projects_files/pitch_predictor/test_acc_for_transformer.png" alt="The test accuracy for our transformer involved model." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/projects/pitch-predictor/test-acc-for-transformer.png" alt="The test accuracy for our transformer involved model." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
     <figcaption class="mt-4 text-center italic opacity-60">The test accuracy for our transformer involved model.</figcaption>
 </figure>
 

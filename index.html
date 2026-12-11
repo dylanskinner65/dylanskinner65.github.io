@@ -3,9 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <script>
-      // Pre-hydration theme flash guard: mirrors ThemeContext's "theme"
+      // Pre-hydration theme flash guard: mirrors theme-provider.tsx's "theme"
       // localStorage key + data-theme attribute so dark-mode users don't see
-      // a light flash before React mounts. ThemeContext remains the runtime
+      // a light flash before React mounts. ThemeProvider remains the runtime
       // source of truth; this only sets the initial paint.
       (function () {
         try {

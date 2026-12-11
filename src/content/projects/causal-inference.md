@@ -15,7 +15,7 @@ This project was a joint effort by me, and my friends [Jason Vasquez](https://ww
 Neural networks have revolutionized computer science by modeling complex data relationships, yet the need to elucidate their predictions and understand underlying causality grows increasingly crucial. This project explores the integration of causal inference, traditionally rooted in statistics and philosophy, into neural networks, particularly focusing on Graph Neural Networks (GNNs) for causal modeling. Leveraging GNNs' capabilities in learning graph-structured data representations, we conduct supervised classification tasks on the LUCAS0 dataset to assess GNNs' ability to capture causal relationships and enhance interpretability and robustness. Results reveal varying accuracies across GNN architectures, with Transformer convolutional layers showing the highest performance. Comparisons against Bayesian networks, which exploit causal relationships, demonstrate superior accuracy with less training time. Moreover, employing **do**-calculus exposes GNNs' limitations in discerning precise causal relationships, underscoring the importance of causal inference for improving neural networks' predictive power. This study advocates for deeper integration of causal inference into neural network research to foster more interpretable and reliable AI systems, suggesting future exploration of diverse datasets and model architectures to validate and extend these findings.
 
 <figure class="flex flex-col items-center my-8">
-    <img src="/projects_files/causal_inference/visualized_graph.webp" alt="A visualized graph." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/projects/causal-inference/visualized-graph.webp" alt="A visualized graph." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
     <figcaption class="mt-4 text-center italic opacity-60">This image was found on <a href="https://www.reddit.com/r/dataisbeautiful/comments/78vo65/visualizing_neural_networks_as_large_directed/">Reddit</a>.</figcaption>
 </figure>
 
@@ -92,7 +92,7 @@ $$
 Let us now consider a basic example to see how this works. Consider the following causal diagram in Figure 1.
 
 <figure class="flex flex-col items-center my-8">
-    <img src="/projects_files/causal_inference/figure1.png" alt="Basic directional graph." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/projects/causal-inference/figure1.png" alt="Basic directional graph." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
     <figcaption class="mt-4 text-center italic opacity-60"><b>Figure 1:</b> Basic causal diagram. Note it is in the form of a directed acyclic graph (DAG).</figcaption>
 </figure>
 
@@ -145,7 +145,7 @@ While this introduction to the $\textbf{do}$ operator might feel a bit abstract,
 For our project, we used the LUCAS0 dataset [7], which is a synthetic toy data set with causal Bayesian networks and binary variables. The LUCAS0 dataset is a DAG with 11 nodes and 2000 training samples (see Figure 2).
 
 <figure class="flex flex-col items-center my-8">
-    <img src="/projects_files/causal_inference/figure2.png" alt="The dataset." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/projects/causal-inference/figure2.png" alt="The dataset." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
     <figcaption class="mt-4 text-center italic opacity-60"><b>Figure 2:</b> Basic causal diagram. Note it is in the form of a directed acyclic graph (DAG). Our target variable is shaded in pink, and the nodes in teal constitute the Markov blanket of the target variable.</figcaption>
 </figure>
 

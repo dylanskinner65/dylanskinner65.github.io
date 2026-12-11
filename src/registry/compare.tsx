@@ -1,6 +1,10 @@
+import { useTheme } from "@/components/theme-provider";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { useTheme } from "@/hooks/ThemeContext";
-import { oneDark, oneLight, SyntaxHighlighter } from "@/lib/syntaxHighlighting";
+import {
+	oneDark,
+	oneLight,
+	SyntaxHighlighter,
+} from "@/lib/syntax-highlighting";
 import { cn } from "@/lib/utils";
 
 export type CompareTone = "bad" | "good" | "neutral";

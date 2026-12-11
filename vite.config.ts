@@ -13,7 +13,7 @@ const FRONTMATTER_REGEX = /^---\s*\n([\s\S]*?)\n---\s*\n?([\s\S]*)$/;
 // Parses frontmatter for every markdown file at build time so pages can
 // render titles/dates/descriptions without shipping the (much larger)
 // markdown bodies in an eager chunk. Bodies are loaded on demand through a
-// lazy import.meta.glob in src/hooks/useContent.ts, whose keys match the
+// lazy import.meta.glob in src/lib/content.ts, whose keys match the
 // `path` field emitted here.
 function readContentIndex(dir: string, globPrefix: string) {
 	return readdirSync(dir)

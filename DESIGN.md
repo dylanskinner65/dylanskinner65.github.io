@@ -149,13 +149,13 @@ A warm paper and a cool ink, with one periwinkle accent borrowed from the latent
 - **Live Green** / **Night Live Green** (`--success`): "live" and "copied" states only. Always paired with a label or icon.
 
 ### Data colours
-Seven topic colours identify the topics on the latent map and everywhere that topic appears. In order, they are agents & LLMs, reinforcement learning, optimization, trees & boosting, statistics, knots & topology, and applied ML (`topic-*` above). They live in `--chart-1` … `--chart-7` and in `TOPIC_COLORS` (`src/components/latent/LatentSpace.tsx`), and the two must match. One set serves both themes.
+Seven topic colours identify the topics on the latent map and everywhere that topic appears. In order, they are agents & LLMs, reinforcement learning, optimization, trees & boosting, statistics, knots & topology, and applied ML (`topic-*` above). They live in `--chart-1` … `--chart-7` and in `TOPIC_COLORS` (`src/features/latent/components/latent-space.tsx`), and the two must match. One set serves both themes.
 
 The set was chosen on 2026-12-10 with the dataviz validator, comparing every pair because any two topics can sit side by side on the map. It passes every check in both themes:
 - every pair is distinguishable for red-green colour-blind readers (worst ΔE 8.5);
 - every pair is distinguishable with normal vision (worst ΔE 15.1).
 
-Sports teams are the one other data colour. On the NHL dashboard a team's own colour marks its bars, its chart area and the win probability of whichever team is ahead. As text, a team colour goes through `readableTeamColor` (`src/lib/nhlUtils.ts`), which darkens it on paper or lightens it on night until it reaches 4.5:1.
+Sports teams are the one other data colour. On the NHL dashboard a team's own colour marks its bars, its chart area and the win probability of whichever team is ahead. As text, a team colour goes through `readableTeamColor` (`src/features/nhl/utils/teams.ts`), which darkens it on paper or lightens it on night until it reaches 4.5:1.
 
 On paper, agents, knots and applied ML sit under 3:1 contrast. They are allowed because the map always has a colour key and hover labels, so colour is never the only cue.
 
@@ -224,7 +224,7 @@ Gently rounded: 8px (`--radius`) is the base. Inputs and buttons use 6px, cards 
 
 ## Components
 
-System components live in two places: `src/components/ui/` (shadcn primitives with the house variants below) and `src/registry/` (house components: `Prose`, `RowList`, `PageHeader`, `Compare`, `CodeTabs`, `CopyButton`, `MarkdownText`). Pages use these and choose a variant; they don't restyle them. The rules in `lint/design/` enforce this, along with the colour, type and flat-page rules. `npm run lint` and the PR check fail on raw colours, Tailwind palette colours, one-off type, shadows and blur, and on visual classes, or classes passed in from a variable, on `Card`, `CardTitle`, `Badge` or `Button`. `tests/designLint.test.mjs` checks each rule against the fixtures in `lint/design/fixtures/`. The rules read class strings as written, so they don't follow a renamed import (`Card as Panel`) or classes assembled elsewhere and passed through a variable to a plain element. A real exception names its rule and gives a reason: `// biome-ignore lint/plugin/no-raw-colour: <reason>`.
+System components live in two places: `src/components/ui/` (shadcn primitives with the house variants below) and `src/registry/` (house components: `Prose`, `RowList`, `PageHeader`, `Compare`, `CodeTabs`, `CopyButton`, `MarkdownText`). Pages use these and choose a variant; they don't restyle them. The rules in `lint/design/` enforce this, along with the colour, type and flat-page rules. `npm run lint` and the PR check fail on raw colours, Tailwind palette colours, one-off type, shadows and blur, and on visual classes, or classes passed in from a variable, on `Card`, `CardTitle`, `Badge` or `Button`. `tests/design-lint.test.mjs` checks each rule against the fixtures in `lint/design/fixtures/`. The rules read class strings as written, so they don't follow a renamed import (`Card as Panel`) or classes assembled elsewhere and passed through a variable to a plain element. A real exception names its rule and gives a reason: `// biome-ignore lint/plugin/no-raw-colour: <reason>`.
 
 ### Buttons
 - **Shape:** 6px radius, 36px tall (32px small, 40px large).

@@ -124,7 +124,7 @@ model = sm.OLS(y, X).fit()
 Once our model is fitted, we can use the `.summary()` method to get all the information we need to perform steps $3-6$ of stepwise feature removal. Running `model.summary()` gives us the following output.
 
 <figure class="flex flex-col items-center my-12">
-    <img src="/blog_files/feature_selection_l1_aic/model_summary_result_1.png" alt="Initial Result of model.summary()" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/blog/feature-selection-l1-aic/model-summary-result-1.png" alt="Initial Result of model.summary()" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
     <figcaption class="mt-4 text-center italic opacity-60">Initial Result of model.summary()</figcaption>
 </figure>
 
@@ -133,7 +133,7 @@ First, note the AIC and BIC. We see that they have values of $2059$ and $2095$, 
 Once we have dropped the feature, we can refit the model and call `model.summmary()` again (remember to use `X1` instead of `X`). This yields
 
 <figure class="flex flex-col items-center my-12">
-    <img src="/blog_files/feature_selection_l1_aic/model_summary_result_2.png" alt="Second Result of model.summary()" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/blog/feature-selection-l1-aic/model-summary-result-2.png" alt="Second Result of model.summary()" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
     <figcaption class="mt-4 text-center italic opacity-60">Second Result of model.summary()</figcaption>
 </figure>
 
@@ -142,7 +142,7 @@ We note that the AIC and BIC have decreased from $2059$ and $2095$ to $2057$ and
 We now select the next feature to drop. Looking at the `P>|t|` column, we see that the `acceleration` feature has a p-value of $0.421$ and contains $0$ in its $95\%$ confidence interval. This means that we can drop this feature. To do this, we simply run `X2 = X1.drop('acceleration', axis=1)`. Refitting and calling `model.summary()` again yields
 
 <figure class="flex flex-col items-center my-12">
-    <img src="/blog_files/feature_selection_l1_aic/model_summary_result_3.png" alt="Third Result of model.summary()" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/blog/feature-selection-l1-aic/model-summary-result-3.png" alt="Third Result of model.summary()" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
     <figcaption class="mt-4 text-center italic opacity-60">Third Result of model.summary()</figcaption>
 </figure>
 
@@ -151,7 +151,7 @@ Since the AIC and BIC have decreased from $2057$ and $2089$ to $2056$ and $2084$
 Finally, we select the next feature to drop. Looking at the `P>|t|` column, we see that the `cylinders` feature has a p-value of $0.122$ and contains $0$ in its $95\%$ confidence interval. This means that we can drop this feature. To do this, we simply run `X3 = X2.drop('cylinders', axis=1)`. Refitting and calling `model.summary()` again yields
 
 <figure class="flex flex-col items-center my-12">
-    <img src="/blog_files/feature_selection_l1_aic/model_summary_result_4.png" alt="Fourth Result of model.summary()" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/blog/feature-selection-l1-aic/model-summary-result-4.png" alt="Fourth Result of model.summary()" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
     <figcaption class="mt-4 text-center italic opacity-60">Fourth Result of model.summary()</figcaption>
 </figure>
 
@@ -304,4 +304,4 @@ This brings up an important point. In general, $L^1$ regularization often outper
 
 ### Conclusion
 
-In this article, we explored two different ways to perform feature selection, namely using $L^1$ regularization and stepwise feature removal. We also discussed how $L^1$ regularization often out performs stepwise feature removal. My hope is that you now understand how you can improve your machine learning models by performing feature selection, specifically using $L^1$ regularization. If you want to see the code used in this article, you can find it on my [Github](https://github.com/dylanskinner65/dylanskinner65.github.io/blob/main/blog/blog_files/feature_selection_l1_aic/feature_selection_l1_aic.ipynb). If you want to read a paper that me and some of my friend wrote that used $L^1$ regularization for feature selection, you can find it [here](https://github.com/jeffxhansen/NYC_Taxi_Trip_Duration/blob/main/NYC%20Taxi%20Duration%20Prediction.ipynb).
+In this article, we explored two different ways to perform feature selection, namely using $L^1$ regularization and stepwise feature removal. We also discussed how $L^1$ regularization often out performs stepwise feature removal. My hope is that you now understand how you can improve your machine learning models by performing feature selection, specifically using $L^1$ regularization. If you want to see the code used in this article, you can find it on my [Github](https://github.com/dylanskinner65/dylanskinner65.github.io/blob/main/public/media/blog/feature-selection-l1-aic/feature-selection-l1-aic.ipynb). If you want to read a paper that me and some of my friend wrote that used $L^1$ regularization for feature selection, you can find it [here](https://github.com/jeffxhansen/NYC_Taxi_Trip_Duration/blob/main/NYC%20Taxi%20Duration%20Prediction.ipynb).

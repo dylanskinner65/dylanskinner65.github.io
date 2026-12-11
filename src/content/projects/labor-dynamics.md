@@ -15,7 +15,7 @@ This project was a joint effort by me, and my friends [Jason Vasquez](https://ww
 The labor market, including the unemployment rate and the amount of workers looking for jobs, can have a large impact on the economy. The more people employed means more money being spent, which in turn means more money being made. Furthermore, rise in unemployment can lead to a recession. Being able to predict the labor market can help us prepare for a recession and help us understand the economy better. In this paper, we adapt an SIR model to characterize the dynamics of employed, unemployed, and retired individuals in the labor market. Additionally, we employ a quasi predator-prey model to illustrate the oscillatory behavior observed in the white-collar and blue-collar industries. By comparing the SIR model to the predator-prey model, we aim to enhance our understanding of the complex interactions within the labor market, providing potential insights for recession prediction and economic analysis.
 
 :::figure
-![Blackboard with math on it.](/projects_files/labor_dynamics/ode_board.jpg)
+![Blackboard with math on it.](/media/projects/labor-dynamics/ode-board.jpg)
 
 This is an image of Camillo De Lellis, taken by Thomas Robert Clarke. You can find the image [here](https://www.ias.edu/ideas/curiosities-partial-differential-equations).
 :::
@@ -136,7 +136,7 @@ $$
 We began testing our model by running it for 60 years with the current numbers for the United States (see Figure 1).
 
 :::figure
-![Figure 1.](/projects_files/labor_dynamics/results_lur_1.png)
+![Figure 1.](/media/projects/labor-dynamics/results-lur-1.png)
 
 **Figure 1:** Initial conditions: $L(0) = 157,000,000$, $U(0) = 6,500,000$, $R(0) = 48,590,000$.
 :::
@@ -144,7 +144,7 @@ We began testing our model by running it for 60 years with the current numbers f
 To test the robustness of our model, we ran it with different initial conditions that do not represent the current situation in the United States. We first decreased the number in the labor force, increased the number of unemployed, and decreased the number of retired. We made these changes rather conservative by only slightly perturbing the real numbers. We then ran the model for 60 years (see Figure 2). Parallel to Figure 1, we can see that the model still reaches an equilibrium despite the initial conditions being skewed from their true values.
 
 :::figure
-![Figure 2.](/projects_files/labor_dynamics/results_lur_2.png)
+![Figure 2.](/media/projects/labor-dynamics/results-lur-2.png)
 
 **Figure 2:** Initial conditions: $L(0) = 100,000,000$, $U(0) = 50,000,000$, $R(0) = 10,000,000$.
 :::
@@ -152,7 +152,7 @@ To test the robustness of our model, we ran it with different initial conditions
 We ran our model, once again, against a different set of initial conditions. This time, we significantly decreased the number of people in the occupied labor force, significantly increased the number of unemployed (ensuring that the number of unemployed was much greater than the number of people in the labor force), and moderately decreased the number of retired. We then ran the model for 60 years (see Figure 3). As you can see, the model still reaches an equilibrium, despite the initial conditions being heavily skewed from their true values.
 
 :::figure
-![Figure 3.](/projects_files/labor_dynamics/results_lur_3.png)
+![Figure 3.](/media/projects/labor-dynamics/results-lur-3.png)
 
 **Figure 3:** Initial conditions: $L(0) = 18,000,000$, $U(0) = 200,000,000$, $R(0) = 10,000,000$.
 :::
@@ -160,7 +160,7 @@ We ran our model, once again, against a different set of initial conditions. Thi
 We ran a final test, this time having the number of retired people set as greater than the number of people in the labor force and unemployed combined. We then ran the model for 60 years (see Figure 4).
 
 :::figure
-![Figure 4.](/projects_files/labor_dynamics/results_lur_4.png)
+![Figure 4.](/media/projects/labor-dynamics/results-lur-4.png)
 
 **Figure 4:** Initial conditions: $L(0) = 17,500,000$, $U(0) = 20,400,000$, $R(0) = 195,000,000$.
 :::
@@ -168,7 +168,7 @@ We ran a final test, this time having the number of retired people set as greate
 Unlike the previous graphs, we can see that the model does not reach an equilibrium in 60 years. While the number of people in the labor force rises and the number of retired people falls, this change does not appear to be significant enough to reach an equilibrium. However, when ran again for $T = 100$ years, we can see that the model gets closer to an equilibrium, but still does not reach one (see Figure 5).
 
 :::figure
-![Figure 5.](/projects_files/labor_dynamics/results_lur_5.png)
+![Figure 5.](/media/projects/labor-dynamics/results-lur-5.png)
 
 **Figure 5:** Initial conditions: $L(0) = 17,500,000$, $U(0) = 20,400,000$, $R(0) = 195,000,000$.
 :::
@@ -180,7 +180,7 @@ For our white- and blue-collar model, we experimented with different hyperparame
 In our first run of the model, we used parameters $\rho = 7$, $a = 5$, $\mu = 1$, $\varepsilon = .2$, $k = 3$, $\beta = 1$, $C = 1.5$. As we see, the model oscilates slightly in the beginning, and then settles into a stable equilibrium (see Figure 6). The initial conditions come from data on the US Labor market and percentage of workers in white-collar or blue-collar jobs [[11]](#citation-11).
 
 :::figure
-![Figure 6.](/projects_files/labor_dynamics/blue_vs_white2.png)
+![Figure 6.](/media/projects/labor-dynamics/blue-vs-white2.png)
 
 **Figure 6:** Parameters $\rho = 7$, $a = 5$, $\mu = 1$, $\varepsilon = .2$, $k = 3$, $\beta = 1$, $C = 1.5$. Zooming in between years $10-50$, we can see the oscillations more clearly.
 :::
@@ -188,7 +188,7 @@ In our first run of the model, we used parameters $\rho = 7$, $a = 5$, $\mu = 1$
 Consider now a new set of initial conditions, namely $\rho = 7$, $a = 5$, $\mu=2$ $\varepsilon = .2$, $k = 3$, $\beta = 1$, $C = 1.5$, and the same set with $\mu=1$. Despite only the slight change of $\mu$ by $1$, our model predicts completely different results (see Figure 7).
 
 :::figure
-![Figure 7.](/projects_files/labor_dynamics/bad_paramenters.png)
+![Figure 7.](/media/projects/labor-dynamics/bad-paramenters.png)
 
 **Figure 7:** The left graph corresponds to $\mu = 2$, while the right graph corresponds to $\mu = 1$, others parameters are kept the same.
 :::

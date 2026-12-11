@@ -7,6 +7,7 @@ import remarkDirective from "remark-directive";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import { visit } from "unist-util-visit";
+import { useTheme } from "@/components/theme-provider";
 import { Card } from "@/components/ui/card";
 import {
 	Table,
@@ -16,11 +17,18 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
-import { useTheme } from "@/hooks/ThemeContext";
-import { oneDark, oneLight, SyntaxHighlighter } from "@/lib/syntaxHighlighting";
-import { CodeTabs } from "./code-tabs";
-import { Compare, type CompareKind, type CompareTone } from "./compare";
-import { CopyButton } from "./copy-button";
+import {
+	oneDark,
+	oneLight,
+	SyntaxHighlighter,
+} from "@/lib/syntax-highlighting";
+import { CodeTabs } from "@/registry/code-tabs";
+import {
+	Compare,
+	type CompareKind,
+	type CompareTone,
+} from "@/registry/compare";
+import { CopyButton } from "@/registry/copy-button";
 
 function CopyCodeBlock({
 	language,

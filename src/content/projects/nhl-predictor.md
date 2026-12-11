@@ -17,7 +17,7 @@ This project was a joint effort by me and my friends [Jason Vasquez](https://www
 The goal of this project is simple: predict the outcomes of NHL games from any given state during the game. To solve this problem we use three primary methods: Bayesian Network to train a DAG, XGBoost on game states, and an MCMC game simulator. We use each of these methods to generate win probabilities for each time step throughout various NHL games, thus emulating a live win probability. Finally, we analyze the accuracy of these three methods and considered ethical implications of our results.
 
 <figure class="flex flex-col items-center my-8">
-    <img src="/projects_files/nhl_predictor/good_xgb_example(2).png" alt="XGBoost win probability graph." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/projects/nhl-predictor/good-xgb-example-2.png" alt="XGBoost win probability graph." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
 </figure>
 
 #### Why this Project
@@ -61,7 +61,7 @@ The computational complexity of Bayesian Network inference is high, with exact i
 The conditional dependencies of the chosen network are shown in the DAG below:
 
 <figure class="flex flex-col items-center my-8">
-    <img src="/projects_files/nhl_predictor/dag.png" alt="The Bayesian Network used to predict NHL games." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/projects/nhl-predictor/dag.png" alt="The Bayesian Network used to predict NHL games." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
     <figcaption class="mt-4 text-center italic opacity-60">The Bayesian Network used to predict NHL games.</figcaption>
 </figure>
 
@@ -100,7 +100,7 @@ To simulate a game, we performed a Monte Carlo algorithm (see below) that acts a
 To predict a team's winning probability, we would simulate 50 hockey games with the initial starting states $(s_0, s_1, s_2)$ set to the most recent events in the hockey game. By looking at each games final event counts we compute the winner. We then compute the probability as $P(\text{home winning}) = \{\text{number home simulation wins}\}/50$ and $P(\text{away winning}) = 1-P(\text{home winning})$.
 
 <figure class="flex flex-col items-center my-8">
-    <img src="/projects_files/nhl_predictor/algo.png" alt="The Monte Carlo algorithm used to simulate NHL games." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/projects/nhl-predictor/algo.png" alt="The Monte Carlo algorithm used to simulate NHL games." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
     <figcaption class="mt-4 text-center italic opacity-60">The Monte Carlo algorithm used to simulate NHL games.</figcaption>
 </figure>
 
@@ -111,7 +111,7 @@ To predict a team's winning probability, we would simulate 50 hockey games with 
 Overall, the Bayesian network performed well and was able to produce realistic win probabilities. Because it defined a joint distribution using a DAG and then used that distribution to fit the data, it was able to correctly predict accuracies using the few features provided. However, the Bayesian network struggled to capture the intricate dependencies of factors other than goals that could affect the win probabilities, so the predicted probabilities are little more than an over all probability calculation of goals and time reamining given historical data. We see this in the probability graph in the figure below, where the changes in probability correspond to the goals scored in the game.
 
 <figure class="flex flex-col items-center my-8">
-    <img src="/projects_files/nhl_predictor/good_bayesian_example.png" alt="The Bayesian Network's predicted win probabilities." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/projects/nhl-predictor/good-bayesian-example.png" alt="The Bayesian Network's predicted win probabilities." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
     <figcaption class="mt-4 text-center italic opacity-60">The Bayesian Network's predicted win probabilities.</figcaption>
 </figure>
 
@@ -122,7 +122,7 @@ Win probability graph using the Bayesian Network. As seen above, the win probabi
 For XGBoost, we leveraged the `.predict_proba()` method to predict win probabilities after the model was fit on the data. Using this method, we generated probabilistic predictions at various stages of a game, allowing us to plot the evolving probability of each team winning throughout the match (see the figure below). This approach allowed for more insights into momentum shifts (when one team has an advantage due to them having more players on the ice due to a penalty by the opposing team), and key moments (such as goals and penalties, and critical plays influencing game outcomes) than the Bayesian network, resulting in more variance in the win probability graph.
 
 <figure class="flex flex-col items-center my-8">
-    <img src="/projects_files/nhl_predictor/good_xgb_example.png" alt="The XGBoost model's predicted win probabilities." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/projects/nhl-predictor/good-xgb-example.png" alt="The XGBoost model's predicted win probabilities." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
     <figcaption class="mt-4 text-center italic opacity-60">The XGBoost model's predicted win probabilities.</figcaption>
 </figure>
 
@@ -133,7 +133,7 @@ We can see a high variance of win probability during this game. It is interestin
 To evaluate our simulation's effectiveness at accurately modeling actual hockey games, we combined a dataset with the final event counts for 1500 actual hockey games and for 1500 simulated games. We then performed two experiments. First, We trained a KMeans, Logistic Regression, RandomForest and XGBoost model on this dataset with default parameters, to see if they could classify games as simulated or real. With a 70-30 train-test split, the accuracies on the test set were $47.9\%$, $48.5\%$, $67.5\%$ and $69.3\%$ respectively. Second, we fit and transformed this dataset using PCA, t-SNE and UMAP dimensionality reductions using various perplexity and neighbor hyperparameters to see if these algorithms clustered the synthetic games and actual games in different clusters. As shown in the figure below, the simulated games and actual games are all clustered together. From these two experiments, we conclude that our simulator effectively models live NHL games.
 
 <figure class="flex flex-col items-center my-8">
-    <img src="/projects_files/nhl_predictor/pca_tsne_umap_sim_act.webp" alt="PCA, t-SNE, and UMAP clustering of simulated and real NHL games." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+    <img src="/media/projects/nhl-predictor/pca-tsne-umap-sim-act.webp" alt="PCA, t-SNE, and UMAP clustering of simulated and real NHL games." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
     <figcaption class="mt-4 text-center italic opacity-60">A PCA, t-SNA, and UMAP clustering of simulated and real NHL games.</figcaption>
 </figure>
 

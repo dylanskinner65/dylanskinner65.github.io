@@ -159,4 +159,4 @@ Now, these numbers by themselves are more or less meaningless. However, if we be
 
 ### Conclusion
 
-And there you have it! AIC and BIC are powerful ideas that can help us build useful models for our data. I hope that you can now see how useful and important these ideas are and how they can help you with your next machine learning project. To see the code use in this article, you can find it on my [Github](https://github.com/dylanskinner65/dylanskinner65.github.io/blob/ec4b663f532eaafd71172c3334de2b97610bb0d2/blog/blog_files/aic_bic/aic_bic.ipynb).
+And there you have it! AIC and BIC are powerful ideas that can help us build useful models for our data. I hope that you can now see how useful and important these ideas are and how they can help you with your next machine learning project. To see the code use in this article, you can find it on my [Github](https://github.com/dylanskinner65/dylanskinner65.github.io/blob/main/public/media/blog/aic-bic/aic-bic.ipynb).
