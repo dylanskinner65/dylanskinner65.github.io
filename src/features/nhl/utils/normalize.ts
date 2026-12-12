@@ -68,6 +68,9 @@ interface Feed {
 	rosterSpots?: {
 		playerId: number;
 		teamId: number;
+		sweaterNumber?: number;
+		positionCode?: string;
+		headshot?: string;
 		firstName?: { default: string };
 		lastName?: { default: string };
 	}[];
@@ -129,12 +132,22 @@ export function normalizeDetail(
 	const names: Record<number, string> = {};
 	const surnames: Record<number, string> = {};
 	const teams = new Map<number, number>();
-	for (const spot of feed.rosterSpots ?? []) {
+	const roster = (feed.rosterSpots ?? []).map((spot) => {
 		names[spot.playerId] =
 			`${spot.firstName?.default ?? ""} ${spot.lastName?.default ?? ""}`.trim();
 		if (spot.lastName?.default) surnames[spot.playerId] = spot.lastName.default;
 		teams.set(spot.playerId, spot.teamId);
-	}
+		return {
+			id: spot.playerId,
+			teamId: spot.teamId,
+			name: names[spot.playerId] || `Player #${spot.playerId}`,
+			number: spot.sweaterNumber ?? null,
+			position: spot.positionCode ?? "",
+			headshot: spot.headshot?.startsWith("https://assets.nhle.com/mugs/")
+				? spot.headshot
+				: null,
+		};
+	});
 	const plays = feed.plays ?? [];
 	const { pregame, closing, snapshots } = indexPredictions(rows, plays);
 	let prediction = pregame;
@@ -246,6 +259,19 @@ export function normalizeDetail(
 			shootingTeamId,
 			blockingTeamId,
 			blockerId,
+			goalieId: d.goalieInNetId ?? null,
+			hitterId: d.hittingPlayerId ?? null,
+			winnerId: d.winningPlayerId ?? null,
+			loserId: d.losingPlayerId ?? null,
+			playerId: d.playerId ?? null,
+			penalty:
+				event_type === "PENALTY"
+					? {
+							playerId: d.committedByPlayerId ?? null,
+							minutes: d.duration ?? null,
+							reason: d.descKey?.replaceAll("-", " ") ?? null,
+						}
+					: null,
 			scorerId,
 			scorerLastName: scorerId ? (surnames[scorerId] ?? null) : null,
 			situationCode: play.situationCode ?? null,
@@ -283,5 +309,5 @@ export function normalizeDetail(
 						: "event_count",
 		};
 	});
-	return { game_id: game.game_id, pregame, closing, trajectory };
+	return { game_id: game.game_id, roster, pregame, closing, trajectory };
 }
