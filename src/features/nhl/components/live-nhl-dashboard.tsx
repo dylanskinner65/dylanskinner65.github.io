@@ -502,7 +502,7 @@ export function LiveNhlDashboard() {
 				<Card
 					size="flush"
 					className={
-						compactTimeline
+						hasPlays
 							? "@container -mx-2 px-2 sm:mx-0 sm:px-4 lg:px-6 xl:px-8"
 							: "@container px-2 min-[376px]:px-3 sm:px-4 lg:px-6 xl:px-8"
 					}

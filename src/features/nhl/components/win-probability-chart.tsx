@@ -72,8 +72,12 @@ function TeamChance({
 				{forecast[side] ? "Win probability " : forecast.label}
 			</span>
 			<strong
-				className="text-3xl font-bold leading-none tracking-tight tabular-nums"
-				style={{ color: `var(--${side})` }}
+				className={
+					forecast[side]
+						? "text-3xl font-bold leading-none tracking-tight tabular-nums"
+						: "text-lg font-medium text-muted-foreground"
+				}
+				style={forecast[side] ? { color: `var(--${side})` } : undefined}
 			>
 				{forecast[side] ?? "—"}
 			</strong>
@@ -127,7 +131,7 @@ function Axes({
 					{mirrored && tick % 50 === 0 && (
 						<span
 							className={cn(
-								"absolute left-full ml-2 w-8 -translate-y-1/2 text-right font-mono text-foreground/80 @lg:hidden",
+								"absolute left-full ml-2 w-8 -translate-y-1/2 text-right text-foreground/80 tabular-nums @lg:hidden",
 								tick === 50 && "font-semibold text-foreground",
 							)}
 						>

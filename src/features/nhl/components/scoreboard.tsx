@@ -62,10 +62,10 @@ function TeamLine({
 				</p>
 			</div>
 			{score != null && (
-				<span className="flex-1 font-mono text-3xl font-semibold leading-none tabular-nums @lg:hidden">
+				<h2 className="flex-1 font-mono text-3xl font-semibold leading-none tabular-nums @lg:hidden">
 					<span className="sr-only">{team.name} </span>
 					{score}
-				</span>
+				</h2>
 			)}
 		</div>
 	);
