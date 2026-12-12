@@ -1,10 +1,35 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Game, GameDetail, GameOdds } from "@/features/nhl/types";
+import type {
+	Game,
+	GameDetail,
+	GameOdds,
+	Prediction,
+} from "@/features/nhl/types";
+import { nearbyDays } from "@/features/nhl/utils/dates";
 import { isNhlDate, nhlDate, nhlDayBounds } from "@/features/nhl/utils/links";
 import { normalizeDetail, normalizeGame } from "@/features/nhl/utils/normalize";
+import { isFinal } from "@/features/nhl/utils/plays";
 import { selectOdds } from "@/features/nhl/utils/predictions";
 
+type GameRow = Parameters<typeof normalizeGame>[0];
+
+interface Snapshot {
+	history_revision: string;
+	prediction_revision: string;
+	odds_revision: string;
+	play_by_play: GameRow["play_by_play"];
+	predictions: Prediction[];
+	odds: GameOdds[];
+}
+
+interface Patch extends Partial<Snapshot> {
+	game: Omit<GameRow, "play_by_play">;
+	clock: Game["clock"];
+	predictions_mode?: "replace" | "append";
+}
+
 export interface LinkedGame {
+	snapshot?: Snapshot;
 	game: Game;
 	/** NHL (US Eastern) calendar date the game belongs to. */
 	date: string;
@@ -37,6 +62,55 @@ async function allRows<T>(
 		if (count == null ? data.length < size : rows.length >= count) break;
 	}
 	return rows;
+}
+
+const missingUntil = new WeakMap<SupabaseClient, Map<string, number>>();
+
+// A missing function during rollout is safe to bypass. Surface permission,
+// network and database errors instead of silently switching data sources.
+async function rpc<T>(
+	db: SupabaseClient,
+	name: string,
+	args: Record<string, string | null>,
+	signal: AbortSignal,
+) {
+	signal.throwIfAborted();
+	const missing = missingUntil.get(db) ?? new Map<string, number>();
+	if ((missing.get(name) ?? 0) > Date.now()) return undefined;
+	const { data, error } = await db.rpc(name, args).abortSignal(signal);
+	signal.throwIfAborted();
+	if (error?.code === "PGRST202") {
+		missing.set(name, Date.now() + 60_000);
+		missingUntil.set(db, missing);
+		return undefined;
+	}
+	if (error) throw error;
+	return data as T;
+}
+
+function dayArgs(day: string) {
+	const { start, end } = nhlDayBounds(day);
+	return { p_start: start, p_end: end };
+}
+
+export function sameGap(days: string[], source: string, target: string) {
+	const { previous, next } = nearbyDays(days, source);
+	return (!previous || previous < target) && (!next || target < next);
+}
+
+export async function loadNearbyDates(
+	db: SupabaseClient,
+	day: string,
+	signal: AbortSignal,
+) {
+	const rows = await rpc<{ game_date: string }[]>(
+		db,
+		"nhl_nearby_dates",
+		dayArgs(day),
+		signal,
+	);
+	if (rows === undefined) return loadGameDates(db, signal);
+	return rows.map((row) => nhlDate(row.game_date)).sort();
 }
 
 /** Actual game days only. Needed for finding games on either side of an empty day. */
@@ -74,6 +148,24 @@ export async function loadSlate(
 	dateStr: string,
 	signal: AbortSignal,
 ): Promise<Game[]> {
+	const dbGames = await rpc<SlateRow[]>(
+		supabase,
+		"nhl_schedule",
+		dayArgs(dateStr),
+		signal,
+	);
+	return normalizeSlate(
+		dbGames === undefined
+			? await legacySlate(supabase, dateStr, signal)
+			: dbGames,
+	);
+}
+
+async function legacySlate(
+	supabase: SupabaseClient,
+	dateStr: string,
+	signal: AbortSignal,
+) {
 	const bounds = nhlDayBounds(dateStr);
 	const { data: dbGames, error } = await supabase
 		.from("games")
@@ -92,7 +184,11 @@ export async function loadSlate(
 		.overrideTypes<SlateRow[], { merge: false }>();
 	if (error) throw error;
 
-	return (dbGames ?? []).map(
+	return dbGames ?? [];
+}
+
+function normalizeSlate(rows: SlateRow[]) {
+	return rows.map(
 		(row) =>
 			normalizeGame({
 				...row,
@@ -109,6 +205,130 @@ export async function loadSlate(
 
 /** One game with its win-probability trajectory and odds; null when the id is unknown. */
 export async function loadGame(
+	supabase: SupabaseClient,
+	gameId: number,
+	signal: AbortSignal,
+	previous?: LinkedGame | null,
+): Promise<LinkedGame | null> {
+	// Only a result committed by React Query can supply a base. A cancelled
+	// request never advances the revisions of the next poll.
+	const base =
+		previous?.game.game_id === gameId && !isFinal(previous.game)
+			? previous.snapshot
+			: undefined;
+	const read = (cached?: Snapshot) =>
+		rpc<Patch | null>(
+			supabase,
+			"nhl_game_snapshot",
+			{
+				p_game_id: String(gameId),
+				p_history_revision: cached?.history_revision ?? null,
+				p_prediction_revision: cached?.prediction_revision ?? null,
+				p_odds_revision: cached?.odds_revision ?? null,
+			},
+			signal,
+		);
+	const patch = await read(base);
+	if (patch === null) return null;
+	if (patch !== undefined) {
+		const complete =
+			patch.play_by_play !== undefined &&
+			patch.odds !== undefined &&
+			patch.predictions_mode === "replace";
+		const merged = mergeSnapshot(gameId, patch, complete ? undefined : base);
+		if (merged && (complete || !isFinal(merged.game))) return merged;
+		// At final or after a broken delta, reconcile every resource together.
+		if (!base) throw new Error("Incomplete NHL snapshot");
+		const full = await read();
+		if (full === null) return null;
+		if (full !== undefined) {
+			const result = mergeSnapshot(gameId, full);
+			if (!result) throw new Error("Incomplete NHL snapshot");
+			return result;
+		}
+	}
+	return legacyGame(supabase, gameId, signal);
+}
+
+function mergeSnapshot(
+	gameId: number,
+	patch: Patch,
+	base?: Snapshot,
+): LinkedGame | undefined {
+	const {
+		game: row,
+		clock,
+		history_revision,
+		prediction_revision,
+		odds_revision,
+		predictions_mode: mode,
+	} = patch;
+	if (
+		String(row?.id) !== String(gameId) ||
+		typeof row?.status !== "string" ||
+		typeof row.game_date !== "string" ||
+		clock === undefined ||
+		typeof history_revision !== "string" ||
+		typeof prediction_revision !== "string" ||
+		typeof odds_revision !== "string"
+	)
+		return;
+	const play_by_play =
+		patch.play_by_play === undefined &&
+		history_revision === base?.history_revision
+			? base.play_by_play
+			: patch.play_by_play;
+	const odds =
+		patch.odds === undefined && odds_revision === base?.odds_revision
+			? base.odds
+			: patch.odds;
+	const wrongGame = (item: object) =>
+		!item ||
+		typeof item !== "object" ||
+		("game_id" in item && String(item.game_id) !== String(gameId));
+	if (
+		play_by_play === undefined ||
+		!Array.isArray(odds) ||
+		odds.some(wrongGame)
+	)
+		return;
+	let predictions: Prediction[];
+	if (patch.predictions === undefined) {
+		if (mode !== undefined || prediction_revision !== base?.prediction_revision)
+			return;
+		predictions = base.predictions;
+	} else {
+		if (
+			!Array.isArray(patch.predictions) ||
+			patch.predictions.some(
+				(row) => wrongGame(row) || typeof row.id !== "string",
+			)
+		)
+			return;
+		if (mode === "replace") predictions = patch.predictions;
+		else if (mode === "append" && base) {
+			// indexPredictions ranks by source, event, predicted_at and id, including
+			// late inserts. Deduplicate replayed rows before applying those rules.
+			const rows = new Map(base.predictions.map((row) => [row.id, row]));
+			for (const prediction of patch.predictions)
+				rows.set(prediction.id, prediction);
+			predictions = Array.from(rows.values());
+		} else return;
+	}
+	const snapshot = {
+		history_revision,
+		prediction_revision,
+		odds_revision,
+		play_by_play,
+		predictions,
+		odds,
+	};
+	const result = linkedGame({ ...row, play_by_play }, predictions, odds);
+	result.game.clock = clock;
+	return { ...result, snapshot };
+}
+
+async function legacyGame(
 	supabase: SupabaseClient,
 	gameId: number,
 	signal: AbortSignal,
@@ -145,6 +365,14 @@ export async function loadGame(
 			.eq("game_id", String(gameId))
 			.abortSignal(signal),
 	]);
+	return linkedGame(gameRow, predictions, lines ?? []);
+}
+
+function linkedGame(
+	gameRow: GameRow,
+	predictions: Prediction[],
+	lines: GameOdds[],
+): LinkedGame {
 	const { game, feed } = normalizeGame(gameRow);
 	const date =
 		feed.gameDate && isNhlDate(feed.gameDate)
@@ -154,6 +382,6 @@ export async function loadGame(
 		game,
 		date,
 		detail: normalizeDetail(game, feed, predictions),
-		odds: selectOdds(lines ?? []),
+		odds: selectOdds(lines),
 	};
 }
