@@ -2,6 +2,7 @@ import { Empty } from "@/components/ui/empty";
 import type { Game } from "@/features/nhl/types";
 import { parseLocalDateString } from "@/features/nhl/utils/dates";
 import { nhlDate, shiftNhlDate } from "@/features/nhl/utils/links";
+import { periodLabel } from "@/features/nhl/utils/plays";
 
 interface GameCarouselProps {
 	games: Game[];
@@ -85,13 +86,7 @@ export function GameCarousel({
 										return (
 											<span className="flex items-center gap-1 text-destructive font-semibold">
 												<span className="h-1.5 w-1.5 bg-destructive rounded-full" />
-												LIVE (
-												{game.period <= 3
-													? `P${game.period}`
-													: game.period === 4
-														? "OT"
-														: `${game.period - 3}OT`}
-												)
+												LIVE ({periodLabel(game)})
 											</span>
 										);
 									}
@@ -99,9 +94,7 @@ export function GameCarousel({
 										return (
 											<span className="text-muted-foreground font-semibold">
 												FINAL
-												{game.period > 3
-													? ` / ${game.period === 4 ? "OT" : `${game.period - 3}OT`}`
-													: ""}
+												{game.period > 3 && ` / ${periodLabel(game)}`}
 											</span>
 										);
 									}

@@ -1,0 +1,204 @@
+{
+  "id": 2026020485,
+  "venue": {
+    "default": "Rogers Arena"
+  },
+  "clock": {
+    "timeRemaining": "00:00",
+    "secondsRemaining": 0,
+    "running": false,
+    "inIntermission": false
+  },
+  "homeTeam": {
+    "id": 23,
+    "abbrev": "VAN",
+    "score": 2,
+    "darkLogo": "https://assets.nhle.com/logos/nhl/svg/VAN_dark.svg"
+  },
+  "awayTeam": {
+    "id": 15,
+    "abbrev": "WSH",
+    "score": 4,
+    "darkLogo": "https://assets.nhle.com/logos/nhl/svg/WSH_secondary_dark.svg"
+  },
+  "rosterSpots": [
+    {
+      "playerId": 8477949,
+      "teamId": 15,
+      "firstName": {
+        "default": "Alex"
+      },
+      "lastName": {
+        "default": "Tuch"
+      }
+    },
+    {
+      "playerId": 8478440,
+      "teamId": 15,
+      "firstName": {
+        "default": "Dylan"
+      },
+      "lastName": {
+        "default": "Strome"
+      }
+    },
+    {
+      "playerId": 8480796,
+      "teamId": 15,
+      "firstName": {
+        "default": "Martin"
+      },
+      "lastName": {
+        "default": "Fehérváry"
+      }
+    },
+    {
+      "playerId": 8482447,
+      "teamId": 23,
+      "firstName": {
+        "default": "Leevi"
+      },
+      "lastName": {
+        "default": "Meriläinen"
+      }
+    },
+    {
+      "playerId": 8483395,
+      "teamId": 23,
+      "firstName": {
+        "default": "Arshdeep"
+      },
+      "lastName": {
+        "default": "Bains"
+      }
+    },
+    {
+      "playerId": 8484186,
+      "teamId": 15,
+      "firstName": {
+        "default": "Ryan"
+      },
+      "lastName": {
+        "default": "Leonard"
+      }
+    },
+    {
+      "playerId": 8484873,
+      "teamId": 15,
+      "firstName": {
+        "default": "Cole"
+      },
+      "lastName": {
+        "default": "Hutson"
+      }
+    }
+  ],
+  "plays": [
+    {
+      "eventId": 95,
+      "periodDescriptor": {
+        "number": 1,
+        "periodType": "REG",
+        "maxRegulationPeriods": 3
+      },
+      "timeInPeriod": "03:23",
+      "timeRemaining": "16:37",
+      "situationCode": "1551",
+      "homeTeamDefendingSide": "right",
+      "typeCode": 506,
+      "typeDescKey": "shot-on-goal",
+      "sortOrder": 55,
+      "details": {
+        "xCoord": 73,
+        "yCoord": 0,
+        "zoneCode": "O",
+        "shotType": "tip-in",
+        "shootingPlayerId": 8478440,
+        "goalieInNetId": 8482447,
+        "eventOwnerTeamId": 15,
+        "awaySOG": 2,
+        "homeSOG": 0
+      }
+    },
+    {
+      "eventId": 104,
+      "periodDescriptor": {
+        "number": 1,
+        "periodType": "REG",
+        "maxRegulationPeriods": 3
+      },
+      "timeInPeriod": "04:01",
+      "timeRemaining": "15:59",
+      "situationCode": "1551",
+      "homeTeamDefendingSide": "right",
+      "typeCode": 508,
+      "typeDescKey": "blocked-shot",
+      "sortOrder": 66,
+      "details": {
+        "xCoord": 48,
+        "yCoord": 32,
+        "zoneCode": "D",
+        "blockingPlayerId": 8483395,
+        "shootingPlayerId": 8480796,
+        "eventOwnerTeamId": 15,
+        "reason": "blocked"
+      }
+    },
+    {
+      "eventId": 114,
+      "periodDescriptor": {
+        "number": 1,
+        "periodType": "REG",
+        "maxRegulationPeriods": 3
+      },
+      "timeInPeriod": "04:09",
+      "timeRemaining": "15:51",
+      "situationCode": "1551",
+      "homeTeamDefendingSide": "right",
+      "typeCode": 507,
+      "typeDescKey": "missed-shot",
+      "sortOrder": 70,
+      "details": {
+        "xCoord": 61,
+        "yCoord": 12,
+        "zoneCode": "O",
+        "reason": "short",
+        "shotType": "wrist",
+        "shootingPlayerId": 8477949,
+        "goalieInNetId": 8482447,
+        "eventOwnerTeamId": 15
+      }
+    },
+    {
+      "eventId": 448,
+      "periodDescriptor": {
+        "number": 2,
+        "periodType": "REG",
+        "maxRegulationPeriods": 3
+      },
+      "timeInPeriod": "03:57",
+      "timeRemaining": "16:03",
+      "situationCode": "1541",
+      "homeTeamDefendingSide": "left",
+      "typeCode": 505,
+      "typeDescKey": "goal",
+      "sortOrder": 357,
+      "details": {
+        "xCoord": -43,
+        "yCoord": -23,
+        "zoneCode": "O",
+        "shotType": "wrist",
+        "scoringPlayerId": 8484186,
+        "scoringPlayerTotal": 12,
+        "assist1PlayerId": 8484873,
+        "assist1PlayerTotal": 17,
+        "assist2PlayerId": 8477949,
+        "assist2PlayerTotal": 8,
+        "eventOwnerTeamId": 15,
+        "goalieInNetId": 8482447,
+        "awayScore": 1,
+        "homeScore": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,255 @@
+import type {
+	Game,
+	GameDetail,
+	NhlEventType,
+	PlayEvent,
+	Prediction,
+} from "@/features/nhl/types";
+import {
+	formatPlayDescription,
+	parseTimeInPeriod,
+} from "@/features/nhl/utils/plays";
+import { indexPredictions } from "@/features/nhl/utils/predictions";
+import { getTeamAbbreviation } from "@/features/nhl/utils/teams";
+
+interface Period {
+	number: number;
+	periodType: string;
+}
+interface FeedTeam {
+	id?: number;
+	abbrev?: string;
+	logo?: string;
+	darkLogo?: string;
+	score?: number;
+}
+export interface FeedPlay {
+	eventId: number;
+	typeDescKey: string;
+	periodDescriptor?: Period;
+	timeInPeriod?: string;
+	timeRemaining?: string;
+	homeTeamDefendingSide?: "left" | "right";
+	details?: {
+		eventOwnerTeamId?: number;
+		shootingPlayerId?: number;
+		scoringPlayerId?: number;
+		xCoord?: number;
+		yCoord?: number;
+		shotType?: string;
+		homeScore?: number;
+		awayScore?: number;
+		assist1PlayerId?: number;
+		assist2PlayerId?: number;
+		hittingPlayerId?: number;
+		hitteePlayerId?: number;
+		goalieInNetId?: number;
+		blockingPlayerId?: number;
+		committedByPlayerId?: number;
+		drawnByPlayerId?: number;
+		descKey?: string;
+		duration?: number;
+		winningPlayerId?: number;
+		losingPlayerId?: number;
+		reason?: string;
+		playerId?: number;
+	};
+}
+interface Feed {
+	venue?: { default: string };
+	clock?: Game["clock"];
+	gameDate?: string;
+	periodDescriptor?: Period;
+	homeTeam?: FeedTeam;
+	awayTeam?: FeedTeam;
+	rosterSpots?: {
+		playerId: number;
+		teamId: number;
+		firstName?: { default: string };
+		lastName?: { default: string };
+	}[];
+	plays?: FeedPlay[];
+}
+interface GameRow {
+	id: string;
+	game_date: string;
+	status: string;
+	home_team: string;
+	away_team: string;
+	home_score: number | null;
+	away_score: number | null;
+	play_by_play: Feed | string | null;
+}
+
+function parseFeed(raw: GameRow["play_by_play"]): Feed {
+	if (typeof raw !== "string") return raw ?? {};
+	try {
+		return JSON.parse(raw) ?? {};
+	} catch {
+		return {};
+	}
+}
+
+export function normalizeGame(row: GameRow) {
+	const feed = parseFeed(row.play_by_play);
+	const period = feed.periodDescriptor ?? feed.plays?.at(-1)?.periodDescriptor;
+	function team(name: string, score: number | null, data?: FeedTeam) {
+		const abbrev = data?.abbrev || getTeamAbbreviation(name);
+		return {
+			name,
+			abbrev,
+			darkLogo: data?.darkLogo ?? null,
+			id: data?.id ?? 0,
+			score: score ?? data?.score ?? 0,
+			logo:
+				data?.logo ||
+				`https://assets.nhle.com/logos/nhl/svg/${abbrev}_dark.svg`,
+		};
+	}
+	const game: Game = {
+		game_id: Number(row.id),
+		venue: feed.venue?.default ?? null,
+		clock: feed.clock ?? null,
+		start_time: row.game_date,
+		status: row.status,
+		period: period?.number ?? 1,
+		period_type: period?.periodType ?? "REG",
+		home: team(row.home_team, row.home_score, feed.homeTeam),
+		away: team(row.away_team, row.away_score, feed.awayTeam),
+	};
+	return { game, feed };
+}
+
+export function normalizeDetail(
+	game: Game,
+	feed: Feed,
+	rows: Prediction[],
+): GameDetail {
+	const names: Record<number, string> = {};
+	const teams = new Map<number, number>();
+	for (const spot of feed.rosterSpots ?? []) {
+		names[spot.playerId] =
+			`${spot.firstName?.default ?? ""} ${spot.lastName?.default ?? ""}`.trim();
+		teams.set(spot.playerId, spot.teamId);
+	}
+	const plays = feed.plays ?? [];
+	const { pregame, closing, snapshots } = indexPredictions(rows, plays);
+	let prediction = pregame;
+	let previousIndex = -1;
+	let home = 0,
+		away = 0;
+	const side = (id: number | null) =>
+		!id
+			? null
+			: id === game.home.id
+				? "home"
+				: id === game.away.id
+					? "away"
+					: null;
+	const trajectory = plays.map((play, i): PlayEvent => {
+		const d = play.details ?? {};
+		const eventOwnerTeamId = d.eventOwnerTeamId ?? null;
+		const owner = side(eventOwnerTeamId);
+		const period = play.periodDescriptor?.number ?? 1;
+		const period_type =
+			play.periodDescriptor?.periodType ?? (period > 3 ? "OT" : "REG");
+		const shootout = period_type === "SO";
+		const seconds = parseTimeInPeriod(play.timeInPeriod ?? "");
+		// Only playoff games have multiple timed overtime periods. Shootout attempts have no game clock.
+		const elapsed = shootout ? 3900 : (period - 1) * 1200 + seconds;
+		const event_type = (
+			play.typeDescKey || "unknown"
+		).toUpperCase() as NhlEventType;
+		if (event_type === "GOAL" && !shootout) {
+			home = d.homeScore ?? home + Number(owner === "home");
+			away = d.awayScore ?? away + Number(owner === "away");
+		}
+		if (
+			shootout &&
+			(event_type === "GAME-END" ||
+				(i === plays.length - 1 && /^(off|final)$/i.test(game.status)))
+		) {
+			home = game.home.score;
+			away = game.away.score;
+		}
+		const scorerId = d.scoringPlayerId ?? null;
+		const shooterId = d.shootingPlayerId ?? scorerId;
+		const shot = [
+			"GOAL",
+			"SHOT-ON-GOAL",
+			"MISSED-SHOT",
+			"BLOCKED-SHOT",
+		].includes(event_type);
+		const blockerId = d.blockingPlayerId ?? null;
+		const blockingTeamId = blockerId ? (teams.get(blockerId) ?? null) : null;
+		const shooterTeam = shooterId ? teams.get(shooterId) : undefined;
+		// In older feeds a block can belong to the blocker. Resolve the
+		// shooter from the roster first. A same-team block is also possible.
+		let shootingTeamId = shooterTeam ?? null;
+		if (shot && !shootingTeamId && owner) {
+			shootingTeamId = eventOwnerTeamId;
+			if (
+				event_type === "BLOCKED-SHOT" &&
+				blockingTeamId === eventOwnerTeamId &&
+				d.reason !== "teammate-blocked"
+			) {
+				shootingTeamId = game[owner === "home" ? "away" : "home"].id || null;
+			}
+		}
+		const snapshot = snapshots.get(i);
+		const snapshotSpan = snapshot ? i - previousIndex : null;
+		if (snapshot) {
+			prediction = snapshot;
+			previousIndex = i;
+		}
+		return {
+			eventId: play.eventId,
+			event_type,
+			period,
+			period_type,
+			timeInPeriod: play.timeInPeriod ?? null,
+			timeRemaining: play.timeRemaining ?? null,
+			seconds_elapsed: elapsed,
+			seconds_remaining: Math.max(0, 3600 - elapsed),
+			eventOwnerTeamId,
+			owner,
+			shootingTeamId,
+			blockingTeamId,
+			blockerId,
+			scorerId,
+			shooterId,
+			shooterName: shooterId ? names[shooterId] || null : null,
+			assists: [d.assist1PlayerId, d.assist2PlayerId].flatMap((id) =>
+				id ? [{ id, name: names[id] || null }] : [],
+			),
+			scorerName: scorerId ? names[scorerId] || null : null,
+			xCoord: d.xCoord ?? null,
+			yCoord: d.yCoord ?? null,
+			shotType: d.shotType ?? null,
+			homeTeamDefendingSide: play.homeTeamDefendingSide ?? null,
+			description: formatPlayDescription(
+				play,
+				names,
+				owner ? game[owner].abbrev : "",
+			),
+			home_score: home,
+			away_score: away,
+			prediction,
+			home_win_prob: prediction?.home_win_probability ?? null,
+			probabilityState: snapshot
+				? "snapshot"
+				: prediction
+					? "carried"
+					: "missing",
+			snapshotSpan,
+			alignment: !prediction
+				? null
+				: prediction.prediction_stage === "pregame"
+					? "pregame"
+					: prediction.event_id != null
+						? "event_id"
+						: "event_count",
+		};
+	});
+	return { game_id: game.game_id, pregame, closing, trajectory };
+}

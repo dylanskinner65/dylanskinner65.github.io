@@ -5,12 +5,13 @@ import type {
 	GameDetail,
 	PlayEvent,
 } from "@/features/nhl/types";
+import type { FeedPlay } from "@/features/nhl/utils/normalize";
 
 /**
  * Format decimal moneyline odds to American format (+150, -110)
  */
 export const formatAmericanOdds = (decimal: number | undefined): string => {
-	if (!decimal) return "";
+	if (!decimal || !Number.isFinite(decimal) || decimal <= 1) return "";
 	if (decimal >= 2.0) {
 		const val = Math.round((decimal - 1) * 100);
 		return `+${val}`;
@@ -23,7 +24,7 @@ export const formatAmericanOdds = (decimal: number | undefined): string => {
  * Parse a standard NHL time string ("MM:SS") into elapsed seconds in the period
  */
 export const parseTimeInPeriod = (timeStr: string): number => {
-	if (!timeStr?.includes(":")) return 0;
+	if (!/^\d{1,2}:[0-5]\d$/.test(timeStr)) return 0;
 	const parts = timeStr.split(":");
 	return Number.parseInt(parts[0], 10) * 60 + Number.parseInt(parts[1], 10);
 };
@@ -32,17 +33,12 @@ export const parseTimeInPeriod = (timeStr: string): number => {
  * Custom play formatter to build granular, human-readable descriptors
  */
 export const formatPlayDescription = (
-	play: any,
+	play: FeedPlay,
 	playerMap: Record<number, string>,
-	homeTeamId: number,
-	homeAbbrev: string,
-	awayAbbrev: string,
+	teamAbbrev: string,
 ): string => {
 	const type = play.typeDescKey || "";
 	const details = play.details || {};
-	const teamId = details.eventOwnerTeamId;
-	const teamAbbrev =
-		teamId === homeTeamId ? homeAbbrev : teamId ? awayAbbrev : "";
 	const teamPrefix = teamAbbrev ? `[${teamAbbrev}] ` : "";
 
 	const getPlayerName = (id: number | undefined): string => {
@@ -123,9 +119,17 @@ export const formatPlayDescription = (
 			return `${teamPrefix}Giveaway: ${player}`;
 		}
 		case "period-start":
-			return `Period ${play.periodDescriptor?.number || 1} Start`;
-		case "period-end":
-			return `Period ${play.periodDescriptor?.number || 1} End`;
+		case "period-end": {
+			const period = play.periodDescriptor?.number ?? 1;
+			const label =
+				period <= 3
+					? `Period ${period}`
+					: periodLabel({
+							period,
+							period_type: play.periodDescriptor?.periodType ?? "OT",
+						});
+			return `${label} ${type === "period-start" ? "Start" : "End"}`;
+		}
 		case "game-end":
 			return "Game End";
 		default:
@@ -176,23 +180,21 @@ export const getAggregatedStats = (
 
 	for (let i = 0; i <= limitIdx; i++) {
 		const event = gameDetail.trajectory[i];
-		const desc = event.description || "";
-
-		// Match bracket team prefix like "[BUF]" or "[NSH]"
-		const match = desc.match(/^\[([A-Z0-9]+)\]/);
-		if (!match) continue;
-
-		const teamAbbrev = match[1];
-		const isHome = teamAbbrev === selectedGame.home.abbrev;
-		const target = isHome ? stats.home : stats.away;
+		if (!event?.owner || event.period_type === "SO") continue;
+		const target = stats[event.owner];
 
 		const type = event.event_type;
 		if (type === "GOAL") {
 			target.goals++;
+			target.shots++;
 		} else if (type === "SHOT-ON-GOAL") {
 			target.shots++;
 		} else if (type === "BLOCKED-SHOT") {
-			target.blocked++;
+			const blocker = event.blockingTeamId;
+			if (!blocker || !event.shootingTeamId || blocker === event.shootingTeamId)
+				continue;
+			if (blocker === selectedGame.home.id) stats.home.blocked++;
+			if (blocker === selectedGame.away.id) stats.away.blocked++;
 		} else if (type === "TAKEAWAY") {
 			target.takeaways++;
 		} else if (type === "GIVEAWAY") {
@@ -211,88 +213,64 @@ export const getAggregatedStats = (
 	return stats;
 };
 
-/**
- * Dynamic live game status display text resolving period end intermissions
- */
-export const getGameStatusText = (
-	gameDetail: GameDetail | null,
-	selectedGame: Game | undefined,
-	activeIndex: number | null,
-	isGameLive: boolean,
-): string => {
-	if (!gameDetail || !selectedGame) return "VS";
+export function periodLabel({
+	period,
+	period_type,
+}: Pick<Game, "period" | "period_type">) {
+	return period_type === "SO"
+		? "SO"
+		: period <= 3
+			? `P${period}`
+			: period === 4
+				? "OT"
+				: `${period - 3}OT`;
+}
+export function playClock(play: PlayEvent) {
+	return play.period_type === "SO" || !play.timeInPeriod
+		? periodLabel(play)
+		: `${periodLabel(play)} · ${play.timeInPeriod}`;
+}
+export function probabilityLabel(play: PlayEvent) {
+	if (!play.prediction) return "Unavailable";
+	const label =
+		play.alignment === "pregame"
+			? "Pregame"
+			: play.probabilityState === "carried"
+				? "Carried forward"
+				: play.alignment === "event_id"
+					? "Snapshot"
+					: "Approximate";
+	return play.snapshotSpan && play.snapshotSpan > 1
+		? `${label} · ${play.snapshotSpan} plays`
+		: label;
+}
 
-	const activeIdx =
-		activeIndex !== null ? activeIndex : gameDetail.trajectory.length - 1;
-	const event = gameDetail.trajectory[activeIdx];
-	if (!event) return "VS";
-
-	const isTied = event.home_score === event.away_score;
-	const type = (event.event_type || "").toLowerCase();
-	const selectedGameStatus = (selectedGame.status || "").toLowerCase();
-
-	// Period end or intermission handling
+export function getGameStatusText(
+	detail: GameDetail | null,
+	game: Game | undefined,
+	index: number | null,
+	live: boolean,
+) {
+	if (!game || !detail) return "VS";
+	const event = detail.trajectory[index ?? detail.trajectory.length - 1];
+	const latest = index == null || index === detail.trajectory.length - 1;
 	if (
-		type === "period-end" ||
-		type === "period_end" ||
-		type === "period-end-intermission"
+		event?.event_type === "GAME-END" ||
+		(latest && /^(final|off)$/i.test(game.status))
 	) {
-		if (selectedGameStatus === "live" || selectedGameStatus === "crit") {
-			if (event.period === 1) return "1st Intermission";
-			if (event.period === 2) return "2nd Intermission";
-			if (event.period === 3) return "End of Regulation";
-			return `End of Period ${event.period}`;
-		}
-
-		if (isTied) {
-			if (event.period === 3) return "END OF REGULATION";
-			if (event.period > 3) {
-				const otNum = event.period - 3;
-				return otNum === 1 ? "END OF OT" : `END OF ${otNum}OT`;
-			}
-		} else {
-			if (event.period >= 3) {
-				return event.period === 3
-					? "FINAL"
-					: event.period === 4
-						? "FINAL / OT"
-						: `FINAL / ${event.period - 3}OT`;
-			}
-		}
+		const end = game.period >= 4 ? game : (event ?? game);
+		return end.period <= 3 ? "FINAL" : `FINAL / ${periodLabel(end)}`;
 	}
-
-	if (type === "game-end" || type === "game_end") {
-		if (event.period > 3) {
-			return event.period === 4
-				? "FINAL / OT"
-				: `FINAL / ${event.period - 3}OT`;
-		}
-		return "FINAL";
+	if (!event && !live) return "VS";
+	const label = periodLabel(event ?? game);
+	if (event?.event_type === "PERIOD-END") {
+		if (event.period === 3) return "End of Regulation";
+		if (event.period <= 2 && latest && live)
+			return event.period === 1 ? "1st Intermission" : "2nd Intermission";
+		return `End of ${label}`;
 	}
-
-	// If it's a live game state, display LIVE or period details
-	if (isGameLive) {
-		const periodStr =
-			event.period <= 3
-				? `Period ${event.period}`
-				: event.period === 4
-					? "OT"
-					: `${event.period - 3}OT`;
-		return `LIVE / ${periodStr}`;
-	}
-
-	// Fallback to FINAL for completed games
-	if (selectedGameStatus === "final" || selectedGameStatus === "off") {
-		if (event.period > 3) {
-			return event.period === 4
-				? "FINAL / OT"
-				: `FINAL / ${event.period - 3}OT`;
-		}
-		return "FINAL";
-	}
-
-	return "VS";
-};
+	return latest && live ? `LIVE / ${label}` : label;
+}
 
 /**
  * Map coordinates for win probability SVG trajectory chart
@@ -304,7 +282,8 @@ export const getCoordinates = (traj: PlayEvent[]): CoordinatePoint[] => {
 	const svgHeight = 250;
 	const maxTime = 3600; // 60 minutes
 
-	return traj.map((pt, i) => {
+	return traj.flatMap((pt, i) => {
+		if (pt.home_win_prob === null) return [];
 		// Map X based on elapsed time (up to 3600s or maximum elapsed in OT)
 		const seconds = pt.seconds_elapsed;
 		const tMax = Math.max(maxTime, traj[traj.length - 1].seconds_elapsed);
@@ -313,6 +292,6 @@ export const getCoordinates = (traj: PlayEvent[]): CoordinatePoint[] => {
 		// Map Y based on win probability (0 is at top, so subtract from height)
 		const y = svgHeight - (pt.home_win_prob * (svgHeight - 40) + 20);
 
-		return { x, y, pt, idx: i };
+		return [{ x, y, pt, idx: i, probability: pt.home_win_prob }];
 	});
 };

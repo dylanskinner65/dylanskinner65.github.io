@@ -24,6 +24,7 @@ import {
 	NHL_SITE_URL,
 	parseMoment,
 } from "@/features/nhl/utils/links";
+import { playClock } from "@/features/nhl/utils/plays";
 import { useDocumentMeta } from "@/hooks/use-document-meta";
 
 export function LiveNhlDashboard() {
@@ -168,7 +169,7 @@ export function LiveNhlDashboard() {
 				selectedGame.home.abbrev,
 				event?.eventId,
 			);
-		const text = `${selectedGame.away.abbrev} ${event?.away_score ?? selectedGame.away.score}, ${selectedGame.home.abbrev} ${event?.home_score ?? selectedGame.home.score} (${event ? `Period ${event.period}` : selectedGame.status}), live win probability on dylanskinner.dev`;
+		const text = `${selectedGame.away.abbrev} ${event?.away_score ?? selectedGame.away.score}, ${selectedGame.home.abbrev} ${event?.home_score ?? selectedGame.home.score} (${event ? playClock(event) : selectedGame.status}), live win probability on dylanskinner.dev`;
 		try {
 			if (navigator.share)
 				await navigator.share({ title: gameTitle, text, url });
