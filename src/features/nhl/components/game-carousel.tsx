@@ -1,6 +1,6 @@
-import { TeamLogo } from "@/features/nhl/components/team-logo";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import type { Game } from "@/features/nhl/types";
-import { parseLocalDateString } from "@/features/nhl/utils/dates";
 import { isLiveStatus } from "@/features/nhl/utils/links";
 import {
 	isFinal,
@@ -11,68 +11,78 @@ import {
 
 interface GameCarouselProps {
 	games: Game[];
-	selectedDate: string;
 	selectedGameId: number | null;
-	isScheduleLoading: boolean;
 	onSelectGame: (gameId: number) => void;
 }
 
 function gameLabel(game: Game) {
-	if (isLiveStatus(game.status)) return `Live · ${periodLabel(game)}`;
-	if (isFinal(game))
-		return game.period > 3 ? `Final / ${periodLabel(game)}` : "Final";
-	return isPregame(game) ? startTime(game) : game.status;
+	const away = game.away.abbrev;
+	const home = game.home.abbrev;
+	if (isPregame(game)) return `${away} at ${home} · ${startTime(game)}`;
+	const status = isLiveStatus(game.status)
+		? `Live ${periodLabel(game)}`
+		: isFinal(game)
+			? game.period > 3
+				? `Final / ${periodLabel(game)}`
+				: "Final"
+			: game.status;
+	return `${away} ${game.away.score}–${game.home.score} ${home} · ${status}`;
 }
 
 export function GameCarousel({
 	games,
-	selectedDate,
 	selectedGameId,
-	isScheduleLoading,
 	onSelectGame,
 }: GameCarouselProps) {
-	if (!games.length) {
-		const date = parseLocalDateString(selectedDate).toLocaleDateString([], {
-			weekday: "long",
-			month: "short",
-			day: "numeric",
-		});
-		return (
-			<p role="status" className="mb-4 py-3 text-sm text-muted-foreground">
-				{isScheduleLoading
-					? "Loading schedule…"
-					: `No games scheduled for ${date}.`}
-			</p>
-		);
-	}
+	if (!games.length) return null;
+	const index = games.findIndex((game) => game.game_id === selectedGameId);
+	const previous = games[index - 1];
+	const next = games[index + 1];
 	return (
-		<div className="mb-4 flex snap-x gap-2 overflow-x-auto py-2">
-			{games.map((game) => (
-				<button
-					type="button"
-					key={game.game_id}
-					title={startTime(game)}
-					onClick={() => onSelectGame(game.game_id)}
-					aria-pressed={selectedGameId === game.game_id}
-					className="shrink-0 snap-center rounded-md px-3 py-2 text-sm hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-pressed:bg-accent aria-pressed:text-accent-foreground"
-				>
-					<span className="flex items-center justify-center gap-2 font-medium">
-						<TeamLogo team={game.away} className="size-5" />
-						{game.away.abbrev}
-						<span className="font-mono">
-							{isPregame(game) ? "@" : `${game.away.score}–${game.home.score}`}
-						</span>
-						{game.home.abbrev}
-						<TeamLogo team={game.home} className="size-5" />
-					</span>
-					<span className="text-xs">
-						{isLiveStatus(game.status) && (
-							<span className="mr-1 inline-block size-1.5 rounded-full bg-success" />
-						)}
+		<div className="flex min-w-0 items-center sm:gap-1">
+			<Button
+				variant="ghost"
+				size="icon-lg"
+				aria-disabled={!previous}
+				className="aria-disabled:opacity-50 aria-disabled:pointer-events-none"
+				aria-label="Previous game"
+				onClick={() => {
+					if (previous) onSelectGame(previous.game_id);
+				}}
+			>
+				<ChevronLeft />
+			</Button>
+			<select
+				aria-label="Choose a game"
+				className="h-10 min-w-0 flex-1 rounded-md border border-input bg-accent px-1 text-xs min-[376px]:text-sm font-medium text-accent-foreground focus-visible:outline-2 focus-visible:outline-ring sm:px-2 dark:scheme-dark"
+				value={index < 0 ? "" : (selectedGameId ?? "")}
+				onChange={({ currentTarget }) =>
+					onSelectGame(Number(currentTarget.value))
+				}
+			>
+				{index < 0 && (
+					<option disabled value="">
+						Choose a game
+					</option>
+				)}
+				{games.map((game) => (
+					<option key={game.game_id} value={game.game_id}>
 						{gameLabel(game)}
-					</span>
-				</button>
-			))}
+					</option>
+				))}
+			</select>
+			<Button
+				variant="ghost"
+				size="icon-lg"
+				aria-disabled={!next}
+				className="aria-disabled:opacity-50 aria-disabled:pointer-events-none"
+				aria-label="Next game"
+				onClick={() => {
+					if (next) onSelectGame(next.game_id);
+				}}
+			>
+				<ChevronRight />
+			</Button>
 		</div>
 	);
 }
