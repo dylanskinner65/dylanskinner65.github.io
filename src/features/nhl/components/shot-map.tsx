@@ -1,5 +1,5 @@
 import { SlidersHorizontal } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { HockeyRink } from "@/features/nhl/components/hockey-rink";
 import type { Game, PlayEvent } from "@/features/nhl/types";
@@ -90,6 +90,7 @@ function GameShots({
 	allowFullGame = true,
 }: ShotMapProps) {
 	// Follow selected attempts until the reader chooses an explicit filter.
+	const listHint = useId();
 	const [outcomeFilter, setMode] = useState<string | null>(null);
 	const activeType =
 		activeIndex === null ? null : trajectory[activeIndex]?.event_type;
@@ -136,7 +137,7 @@ function GameShots({
 
 	function selectAttempt(index: number | null) {
 		// Keep the list stable when stepping from a miss or block to a save.
-		if (mode === "All attempts") setMode(mode);
+		if (index !== null && mode === "All attempts") setMode(mode);
 		onSelectPlay(index);
 	}
 
@@ -146,6 +147,11 @@ function GameShots({
 		shot.index === through ? 2 : Number(shot.outcome === "Goal");
 	points.sort((a, b) => layer(a) - layer(b));
 	const missing = matches.length - points.length;
+	const mapCount = missing
+		? `${points.length} mapped · ${missing} unmapped`
+		: !matches.length && options.length
+			? "Matches later in game"
+			: `${points.length} mapped`;
 	const label = `${scope}. ${points.length} mapped ${points.length === 1 ? "attempt" : "attempts"}. ${game.away.abbrev} attacks left, ${game.home.abbrev} attacks right.`;
 	return (
 		<section
@@ -237,9 +243,7 @@ function GameShots({
 			<figure className="col-span-full mx-auto w-full max-w-[760px]">
 				<div className="mb-2 flex items-center justify-between gap-2 text-xs tabular-nums text-muted-foreground">
 					<span>{scope}</span>
-					<span>
-						{missing ? `${missing} unmapped` : `${points.length} mapped`}
-					</span>
+					<span className="text-right">{mapCount}</span>
 				</div>
 				<HockeyRink label={label}>
 					{points.map(
@@ -319,10 +323,13 @@ function GameShots({
 				</p>
 			)}
 			<div className="flex min-h-11 items-center justify-between gap-2 @3xl:col-start-2 @3xl:row-start-1">
+				<span id={listHint} className="sr-only">
+					{listLabel}
+				</span>
 				{options.length ? (
 					<select
 						aria-label="Inspect attempt"
-						aria-description={listLabel}
+						aria-describedby={listHint}
 						className={`${control} w-0 flex-1 truncate @3xl:w-48`}
 						value={pinned?.index ?? ""}
 						onChange={(event) => selectAttempt(Number(event.target.value))}
@@ -348,10 +355,13 @@ function GameShots({
 						type="button"
 						variant="link"
 						className="min-h-11 px-1"
-						aria-description="Return to the full game with the current filters"
 						onClick={() => selectAttempt(null)}
 					>
 						All shots
+						<span className="sr-only">
+							{" "}
+							for the full game with the current filters
+						</span>
 					</Button>
 				)}
 			</div>

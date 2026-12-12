@@ -89,11 +89,12 @@ test("the tying goal includes both goals and keeps later attempts inspectable", 
 test("full game, first play, non-shot and shot pins use inclusive play order", () => {
 	const full = render(null);
 	assert.equal(full.marks.length, 4);
-	assert.match(full.figure, /1 unmapped/);
+	assert.match(full.figure, /4 mapped · 1 unmapped/);
 	assert.match(full.caption, /NJD 1BOS 4/);
 	assert.doesNotMatch(full.html, /All shots/);
 	const opening = render(0);
 	assert.deepEqual(opening.marks, []);
+	assert.match(opening.figure, /Matches later in game/);
 	assert.match(opening.html, /Full game · 5 attempts/);
 	assert.match(opening.caption, /NJD 0BOS 0/);
 	assert.equal(render(4).marks.length, 2);
@@ -101,6 +102,7 @@ test("full game, first play, non-shot and shot pins use inclusive play order", (
 	assert.match(render(2).marks.at(-1), /Missed$/);
 	const empty = render(0, null, true, [faceoff]);
 	assert.match(empty.html, /No attempts yet/);
+	assert.doesNotMatch(empty.figure, /Matches later in game/);
 	assert.match(empty.html, /All shots/);
 });
 
