@@ -272,9 +272,9 @@ function ReplaySteps({
 				<Button
 					variant="outline"
 					size="icon-lg"
-					className="size-11"
+					className="size-11 aria-disabled:pointer-events-none aria-disabled:opacity-50"
 					aria-label={`Previous ${unit.toLowerCase()}`}
-					disabled={previous == null}
+					aria-disabled={previous == null}
 					onClick={() => previous != null && onSelectPlay(previous)}
 				>
 					<ChevronLeft />
@@ -282,9 +282,9 @@ function ReplaySteps({
 				<Button
 					variant="outline"
 					size="icon-lg"
-					className="size-11"
+					className="size-11 aria-disabled:pointer-events-none aria-disabled:opacity-50"
 					aria-label={`Next ${unit.toLowerCase()}`}
-					disabled={next == null}
+					aria-disabled={next == null}
 					onClick={() => next != null && onSelectPlay(next)}
 				>
 					<ChevronRight />

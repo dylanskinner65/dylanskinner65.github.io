@@ -445,6 +445,12 @@ test("Replay opens on the first goal, honors other plays and fails closed for mi
 	assert.equal(nextGoal(trajectory, 0), 3);
 	assert.equal(nextGoal(trajectory.slice(0, 3), 0), 2);
 	assert.equal(nextGoal(trajectory, 3), 3);
+	for (const name of ["New York Rangers", "New York Islanders"]) {
+		assert.equal(
+			replayTitle({ ...game, away: { ...game.away, name } }, goal),
+			`Leonard opens the scoring for ${name}`,
+		);
+	}
 	assert.equal(
 		replayTitle(game, goal),
 		"Leonard opens the scoring for Washington",

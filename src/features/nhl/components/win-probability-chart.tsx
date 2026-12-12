@@ -563,7 +563,9 @@ export function WinProbabilityChart({
 					Use arrow keys to move by play, Home to jump to the start
 					{hideFuture
 						? ", or End to return to the selected play."
-						: ", End to jump to the last play, and Escape to clear."}
+						: view === "replay"
+							? ", or End to jump to the last play."
+							: ", End to jump to the last play, and Escape to clear."}
 				</span>
 			</p>
 		</section>

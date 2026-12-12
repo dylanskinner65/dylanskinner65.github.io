@@ -69,7 +69,7 @@ export function GameCarousel({
 				)}
 				{games.map((game) => (
 					<option key={game.game_id} value={game.game_id}>
-						{hideFuture && selectedGameId === game.game_id
+						{hideFuture
 							? `${game.away.abbrev} at ${game.home.abbrev} · Score hidden`
 							: gameLabel(game)}
 					</option>

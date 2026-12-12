@@ -41,10 +41,13 @@ export function replayTitle(game: Game, play: PlayEvent) {
 	if (!name) return side ? `Goal for ${game[side].name}` : "Goal";
 	if (!side) return `${name} scores`;
 	if (play.period_type === "SO") return `${name} scores in the shootout`;
-	const team = game[side].name.replace(
-		/ (Red Wings|Maple Leafs|Golden Knights|Blue Jackets|Hockey Club|\S+)$/,
-		"",
-	);
+	const nameOfTeam = game[side].name;
+	const team = nameOfTeam.startsWith("New York ")
+		? nameOfTeam
+		: nameOfTeam.replace(
+				/ (Red Wings|Maple Leafs|Golden Knights|Blue Jackets|Hockey Club|\S+)$/,
+				"",
+			);
 	const score = side === "away" ? play.away_score : play.home_score;
 	const margin = score - (side === "away" ? play.home_score : play.away_score);
 	if (play.period_type === "OT" && margin > 0)

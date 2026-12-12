@@ -174,7 +174,7 @@ export function LiveNhlDashboard() {
 	};
 	const clearMoment = useEffectEvent((event: KeyboardEvent) => {
 		if (event.key !== "Escape" || event.defaultPrevented) return;
-		if (clickedIndex !== null) setClickedIndex(null);
+		if (clickedIndex !== null && view !== "replay") setClickedIndex(null);
 		else setHovered(null);
 	});
 	useEffect(() => {
