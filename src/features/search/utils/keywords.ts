@@ -14,6 +14,17 @@ function words(text: string) {
 	);
 }
 
+const commonWords = new Set([
+	"the",
+	"and",
+	"for",
+	"are",
+	"from",
+	"this",
+	"that",
+	"with",
+]);
+
 export function buildKeywordIndex(documents: SearchDocument[]) {
 	// Only short, editorial fields tolerate typos. Fuzzy matching every
 	// paragraph made even "knot" match almost the entire site.
@@ -34,14 +45,35 @@ export function buildKeywordIndex(documents: SearchDocument[]) {
 	);
 	return (query: string) => {
 		const term = query.trim();
-		if (!term) return [];
-		const matches = new Set(metadata.search(term).map((hit) => hit.item));
 		const phrase = words(term);
+		if (!phrase || commonWords.has(phrase)) return [];
+		const needle = ` ${phrase} `;
+		// Acronyms such as AI and RL must not match "braids" or "kernel".
+		const matches = new Set(
+			metadata
+				.search(term)
+				.map((hit) => hit.item)
+				.filter(
+					(doc) =>
+						phrase.length > 3 ||
+						[
+							doc.title,
+							doc.description,
+							doc.category,
+							...(doc.stack ?? []),
+						].some((value) => value && ` ${words(value)} `.includes(needle)),
+				),
+		);
 		if (phrase.length >= 3) {
-			const needle = ` ${phrase} `;
-			bodies.forEach((body, i) => {
-				if (body.includes(needle)) matches.add(documents[i]);
-			});
+			// A passing mention in a different project should rank below a
+			// page that discusses the topic repeatedly.
+			const mentions = bodies.map((body, i) => ({
+				doc: documents[i],
+				count: body.split(needle).length - 1,
+			}));
+			for (const { doc, count } of mentions.sort((a, b) => b.count - a.count)) {
+				if (count) matches.add(doc);
+			}
 		}
 		return [...matches].map((doc) => ({
 			...doc,

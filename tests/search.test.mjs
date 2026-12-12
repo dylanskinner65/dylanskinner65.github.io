@@ -46,3 +46,51 @@ test("typos can match titles and tools but not prose, markup or URLs", () => {
 	])
 		assert.deepEqual(urls(query), [], query);
 });
+
+test("repeated mentions outrank passing references in the body", () => {
+	const projects = buildKeywordIndex([
+		{
+			kind: "projects",
+			slug: "nhl",
+			title: "Hockey",
+			content: "Unlike baseball, ...",
+		},
+		{
+			kind: "projects",
+			slug: "mlb",
+			title: "MLB",
+			content: "Baseball analytics. The nature of baseball.",
+		},
+	]);
+	assert.equal(projects("baseball")[0].slug, "mlb");
+});
+
+test("short technical queries match whole metadata terms", () => {
+	const docs = buildKeywordIndex([
+		{
+			kind: "blog",
+			slug: "braids",
+			title: "Braids",
+			content: "the other title",
+		},
+		{
+			kind: "blog",
+			slug: "kernel",
+			title: "Kernel density",
+			description: "world",
+			content: "the article",
+		},
+		{
+			kind: "projects",
+			slug: "agent",
+			title: "AI and RL",
+			content: "the example",
+		},
+	]);
+	for (const term of ["ai", "RL"])
+		assert.deepEqual(
+			docs(term).map((doc) => doc.slug),
+			["agent"],
+		);
+	assert.deepEqual(docs("the"), []);
+});

@@ -16,13 +16,13 @@ async function loadMeaningIndex() {
 	};
 }
 
-export function useSiteSearch(query: string) {
+export function useSiteSearch(query: string, enabled = Boolean(query.trim())) {
 	const term = query.trim();
-	const keywords = useKeywordIndex(Boolean(term));
+	const keywords = useKeywordIndex(enabled);
 	const meaning = useQuery({
 		queryKey: ["meaning-index"],
 		queryFn: loadMeaningIndex,
-		enabled: Boolean(term),
+		enabled,
 		staleTime: Infinity,
 		retry: false,
 	});
@@ -48,8 +48,10 @@ export function useSiteSearch(query: string) {
 			? "Searching…"
 			: failed
 				? "Search is unavailable. Reload the page to try again."
-				: count
-					? `${count} ${count === 1 ? "result" : "results"}`
-					: "No results found.";
+				: !count && (keywords.isError || meaning.isError)
+					? `${keywords.isError ? "Keyword" : "Meaning"} search is unavailable. No other matches found.`
+					: count
+						? `${count} ${count === 1 ? "result" : "results"}`
+						: "No results found.";
 	return { groups, count, busy, status };
 }

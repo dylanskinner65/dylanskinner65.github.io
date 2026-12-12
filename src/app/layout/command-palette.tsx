@@ -12,7 +12,7 @@ import {
 	Sparkles,
 	Sun,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSiteSearch } from "@/app/use-site-search";
 import { useTheme } from "@/components/theme-provider";
@@ -65,7 +65,7 @@ export function CommandPalette() {
 	const [query, setQuery] = useState("");
 	const navigate = useNavigate();
 	const { setTheme, resolvedTheme } = useTheme();
-	const { groups, count, busy, status } = useSiteSearch(query);
+	const { groups, count, busy, status } = useSiteSearch(query, open);
 	const trigger = useRef<HTMLElement | null>(null);
 	const [selected, setSelected] = useState("");
 	const close = useCallback(() => {
@@ -106,11 +106,37 @@ export function CommandPalette() {
 		};
 	}, [close, open, resolvedTheme, setTheme]);
 
-	// cmdk selects a command while the lazy indexes are still loading.
-	const firstHit = groups[0]?.hits[0].href;
+	// Reserve space for both groups when the page has many matches.
+	const visible = useMemo(
+		() =>
+			groups.map(({ label, hits }, index) => {
+				const reserved = Math.min(3, groups[1]?.hits.length ?? 0);
+				const limit = index
+					? Math.max(3, 8 - groups[0].hits.length)
+					: 8 - reserved;
+				return { label, hits: hits.slice(0, limit) };
+			}),
+		[groups],
+	);
+
+	// Don't override keyboard navigation as the second index finishes loading.
+	const previousQuery = useRef("");
 	useEffect(() => {
-		if (firstHit) setSelected(RESULT + firstHit);
-	}, [firstHit]);
+		const changed = query !== previousQuery.current;
+		previousQuery.current = query;
+		const firstHit = visible[0]?.hits[0].href;
+		if (!firstHit) return;
+		setSelected((current) => {
+			if (
+				!changed &&
+				visible.some((group) =>
+					group.hits.some((hit) => RESULT + hit.href === current),
+				)
+			)
+				return current;
+			return RESULT + firstHit;
+		});
+	}, [visible, query]);
 
 	const run = (command: () => void) => {
 		close();
@@ -156,24 +182,22 @@ export function CommandPalette() {
 						value={query}
 						onValueChange={setQuery}
 					/>
+					<div
+						role="status"
+						className={
+							count || !status
+								? "sr-only"
+								: "flex items-center gap-2 px-4 py-3 text-sm text-muted-foreground"
+						}
+					>
+						{busy && <Spinner className="size-3" />}
+						{status}
+					</div>
 					<CommandList className="max-h-[min(420px,60vh)]">
-						<div
-							role="status"
-							className={
-								count || !status
-									? "sr-only"
-									: "flex items-center gap-2 px-4 py-3 text-sm text-muted-foreground"
-							}
-						>
-							{busy && <Spinner className="size-3" />}
-							{status}
-						</div>
-						{groups.map(({ label, hits }, index) => {
-							const limit = 8 - (index ? groups[0].hits.length : 0);
-							if (limit <= 0) return null;
+						{visible.map(({ label, hits }) => {
 							return (
 								<CommandGroup heading={label} key={label}>
-									{hits.slice(0, limit).map((hit) => (
+									{hits.map((hit) => (
 										<CommandItem
 											key={hit.href}
 											value={RESULT + hit.href}
