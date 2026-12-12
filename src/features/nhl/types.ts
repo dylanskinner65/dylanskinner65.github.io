@@ -33,6 +33,7 @@ export type NhlEventType =
 	| "GIVEAWAY"
 	| "FACEOFF"
 	| "PENALTY"
+	| "DELAYED-PENALTY"
 	| "HIT"
 	| "MISSED-SHOT"
 	| "PERIOD-START"
@@ -59,6 +60,16 @@ export interface PlayEvent {
 	shootingTeamId: number | null;
 	blockingTeamId: number | null;
 	blockerId: number | null;
+	goalieId: number | null;
+	hitterId: number | null;
+	winnerId: number | null;
+	loserId: number | null;
+	playerId: number | null;
+	penalty: {
+		playerId: number | null;
+		minutes: number | null;
+		reason: string | null;
+	} | null;
 	shooterId: number | null;
 	shooterName: string | null;
 	scorerId: number | null;
@@ -90,8 +101,18 @@ export interface PlayEvent {
 	home_win_prob: number | null;
 }
 
+export interface RosterPlayer {
+	id: number;
+	teamId: number;
+	name: string;
+	number: number | null;
+	position: string;
+	headshot: string | null;
+}
+
 export interface GameDetail {
 	game_id: number;
+	roster: RosterPlayer[];
 	pregame: Prediction | null;
 	closing: Prediction | null;
 	trajectory: PlayEvent[];
