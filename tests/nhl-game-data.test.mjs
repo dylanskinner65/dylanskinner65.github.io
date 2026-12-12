@@ -375,3 +375,42 @@ test("clocks count down and untimed shootout plays remain individually navigable
 	assert.equal(scoreboardState(live, playoff, 0, true).live, false);
 	assert.equal(getGameStatusText(playoff, live, 0, true), "OT");
 });
+
+test("a hidden overtime winner does not change the visible timeline or become a forecast", () => {
+	const otGoal = {
+		eventId: 50,
+		typeDescKey: "goal",
+		periodDescriptor: { number: 4, periodType: "OT" },
+		timeRemaining: "02:51",
+		details: { eventOwnerTeamId: game.away.id, awayScore: 3, homeScore: 2 },
+	};
+	const first = feed.plays[0];
+	const data = detail([row(1, 0.48), row(2, 0)], [first, otGoal]);
+	const visible = timeline(data, 0);
+	assert.equal(visible.periods.length, 3);
+	assert.equal(visible.points.length, 1);
+	assert.equal(visible.goals.length, 0);
+	const { points, goals } = timeline(data);
+	assert.equal(goals[0].winningGoal, true);
+	assert.equal(goals[0].y, 0);
+	assert.equal(
+		forecastPath(points, null).path,
+		`M${points[0].x} 48 H${points[1].x}`,
+	);
+	const homeWinner = detail(
+		[],
+		[
+			first,
+			{
+				...otGoal,
+				details: { eventOwnerTeamId: game.home.id, awayScore: 2, homeScore: 3 },
+			},
+		],
+	);
+	assert.equal(timeline(homeWinner).goals[0].y, 100);
+	const so = detail(
+		[],
+		[first, { ...otGoal, periodDescriptor: { number: 5, periodType: "SO" } }],
+	);
+	assert.deepEqual(timeline(so, 0).periods, visible.periods);
+});

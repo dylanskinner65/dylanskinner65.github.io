@@ -101,6 +101,14 @@ export function LiveNhlDashboard() {
 			: null;
 	const activeIndex = hoveredIndex ?? clickedIndex;
 	const hideFuture = clickedIndex !== null && hiddenGame === selectedGameId;
+	// A feed correction can remove the pinned event during a replay.
+	if (
+		hiddenGame !== null &&
+		gameDetail &&
+		momentId !== null &&
+		clickedIndex === null
+	)
+		setHiddenGame(null);
 
 	const setHoveredIndex = (index: number | null) => {
 		const play = index === null ? null : plays[index];

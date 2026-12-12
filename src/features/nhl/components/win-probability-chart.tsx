@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { type PointerEvent, useId, useMemo, useRef } from "react";
+import { type PointerEvent, useId, useMemo, useRef, useState } from "react";
 import type { Game, GameDetail, PlayEvent } from "@/features/nhl/types";
 import {
 	playClock,
@@ -153,18 +153,26 @@ function StepLine({
 function GoalButtons({
 	goals,
 	position,
+	revealThrough,
 	onSelectPlay,
 }: {
-	goals: ReturnType<typeof timeline>["goals"];
+	goals: { index: number }[];
 	position: number;
+	revealThrough: number | null;
 	onSelectPlay: (index: number) => void;
 }) {
-	if (!goals.length) return null;
+	if (!goals.length && revealThrough === null) return null;
 	const previous = goals
 		.slice()
 		.reverse()
 		.find((goal) => goal.index < position);
-	const next = goals.find((goal) => goal.index > position);
+	// In hidden mode the control is always present. If there are no more
+	// goals, clicking advances to the last play instead of giving away the result.
+	const next =
+		goals.find((goal) => goal.index > position) ??
+		(revealThrough !== null && position < revealThrough
+			? { index: revealThrough }
+			: undefined);
 	return (
 		<div className="col-span-full flex justify-between gap-1 @lg:col-auto">
 			{[previous, next].map((goal, i) => (
@@ -198,11 +206,17 @@ export function WinProbabilityChart({
 	onHoverPlay,
 	onSelectPlay,
 }: WinProbabilityChartProps) {
-	const { points, periods, goals } = useMemo(() => timeline(detail), [detail]);
+	const through = hideFuture ? clickedIndex : null;
+	const { points, periods, goals } = useMemo(
+		() => timeline(detail, through),
+		[detail, through],
+	);
+	const [focused, setFocused] = useState(false);
+	const last = detail.trajectory.length - 1;
 	const plot = useRef<HTMLDivElement>(null);
 	const drag = useRef<{ id: number; x: number; y: number } | null>(null);
 	const helpId = useId();
-	const last = points.length - 1;
+
 	const index = activeIndex ?? last;
 	const current = points[index];
 	const visible = hideFuture ? points.slice(0, index + 1) : points;
@@ -283,6 +297,8 @@ export function WinProbabilityChart({
 				aria-label={`${away} win probability by play`}
 				aria-valuemin={1}
 				aria-valuemax={points.length}
+				onFocus={() => setFocused(true)}
+				onBlur={() => setFocused(false)}
 				aria-valuenow={index + 1}
 				aria-valuetext={readout}
 				aria-describedby={helpId}
@@ -295,11 +311,12 @@ export function WinProbabilityChart({
 						drag.current = null;
 						return;
 					}
+					const pinned = clickedIndex ?? last;
 					const keys: Record<string, number> = {
-						ArrowLeft: index - 1,
-						ArrowDown: index - 1,
-						ArrowRight: index + 1,
-						ArrowUp: index + 1,
+						ArrowLeft: pinned - 1,
+						ArrowDown: pinned - 1,
+						ArrowRight: pinned + 1,
+						ArrowUp: pinned + 1,
 						Home: 0,
 						End: last,
 					};
@@ -324,12 +341,7 @@ export function WinProbabilityChart({
 						(!drag.current && event.pointerType !== "mouse")
 					)
 						return;
-					const target = pick(event);
-					onHoverPlay(
-						hideFuture && !drag.current && target > (clickedIndex ?? last)
-							? null
-							: target,
-					);
+					onHoverPlay(pick(event));
 				}}
 				onPointerUp={(event) => {
 					const start = drag.current;
@@ -377,7 +389,10 @@ export function WinProbabilityChart({
 						hideFuture && goal.index > index ? null : (
 							<span
 								key={goal.play.eventId}
-								className="absolute size-3 -translate-1/2 rounded-full border-2 border-card"
+								className={cn(
+									"absolute size-3 -translate-1/2 border-2 border-card",
+									goal.winningGoal ? "rotate-45" : "rounded-full",
+								)}
 								style={{
 									left: `${goal.x}%`,
 									top: markerTop(goal.y),
@@ -480,13 +495,22 @@ export function WinProbabilityChart({
 					</p>
 				</div>
 				<GoalButtons
-					goals={goals}
+					goals={
+						hideFuture
+							? detail.trajectory.flatMap((play, index) =>
+									play.event_type === "GOAL" ? [{ index }] : [],
+								)
+							: goals
+					}
+					revealThrough={hideFuture ? last : null}
 					position={clickedIndex ?? points.length}
 					onSelectPlay={onSelectPlay}
 				/>
 			</div>
 			<div role="status" className="sr-only">
-				{activeIndex !== null && clickedIndex === activeIndex ? readout : ""}
+				{!focused && activeIndex !== null && clickedIndex === activeIndex
+					? readout
+					: ""}
 			</div>
 			<p
 				id={helpId}
@@ -494,6 +518,8 @@ export function WinProbabilityChart({
 			>
 				{away} win chance. {goals.length > 0 && "Dots mark goals. "}
 				{offScale && "Goals below the chart have no estimate. "}
+				{goals.some((goal) => goal.winningGoal) &&
+					"The diamond marks the winning goal. "}
 				{periods.some((p) => p.label === "SO") &&
 					"Shootout attempts appear in order. "}
 				{approximate &&
