@@ -21,6 +21,7 @@ export function Talks() {
 			<RowList
 				entries={talks.map((talk) => ({
 					key: talk.slug,
+					id: talk.slug,
 					to: `/talks/${talk.slug}`,
 					title: talk.title,
 					description: talk.description,

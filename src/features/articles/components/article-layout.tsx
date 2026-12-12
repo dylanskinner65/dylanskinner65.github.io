@@ -16,6 +16,7 @@ interface BlogPostLayoutProps {
 	quoteAuthor?: string;
 	children: ReactNode;
 	backLink?: string;
+	returnRow: string;
 	backLabel?: string;
 }
 
@@ -28,6 +29,7 @@ export function BlogPostLayout({
 	quoteAuthor,
 	children,
 	backLink = "/blog",
+	returnRow,
 	backLabel = "Back to Blog",
 }: BlogPostLayoutProps) {
 	return (
@@ -67,7 +69,7 @@ export function BlogPostLayout({
 			<footer className="space-y-6">
 				<Separator />
 				<Button asChild variant="ghost" className="-ml-3">
-					<Link to={backLink}>
+					<Link to={backLink} state={{ returnRow }}>
 						<ArrowLeft />
 						{backLabel}
 					</Link>

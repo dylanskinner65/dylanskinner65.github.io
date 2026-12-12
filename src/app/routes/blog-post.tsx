@@ -1,7 +1,8 @@
 import { Navigate, useParams } from "react-router-dom";
 import { MarkdownPage } from "@/features/articles/components/markdown-page";
 import { useContentBody } from "@/hooks/use-content-body";
-import { getPostBySlug } from "@/lib/content";
+import { blogPages, getPostBySlug } from "@/lib/content";
+import { pageSearch } from "@/lib/pagination";
 
 export function BlogPost() {
 	const { slug } = useParams();
@@ -15,6 +16,7 @@ export function BlogPost() {
 	return (
 		<MarkdownPage
 			item={post}
+			backLink={`/blog${pageSearch(blogPages.pageOf(post.slug))}`}
 			content={content}
 			contentError={error}
 			onRetryContent={retry}

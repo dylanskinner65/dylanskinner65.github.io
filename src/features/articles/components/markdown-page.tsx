@@ -75,6 +75,7 @@ export function MarkdownPage({
 				quote={item.quote}
 				quoteAuthor={item.quoteAuthor}
 				backLink={backLink}
+				returnRow={item.slug}
 				backLabel={backLabel}
 			>
 				{beforeArticle}

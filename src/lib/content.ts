@@ -1,4 +1,5 @@
 import { blogIndex, projectIndex, talkIndex } from "virtual:content-index";
+import { paginate } from "@/lib/pagination";
 
 // Frontmatter metadata comes from the build-time index (virtual:content-index,
 // see vite.config.ts) so lists render synchronously. The markdown bodies stay
@@ -67,6 +68,9 @@ async function loadBody(
 	bodyCache.set(entry.path, body);
 	return body;
 }
+
+export const blogPages = paginate(getAllPosts(), 10);
+export const projectPages = paginate(getAllProjects(), 6);
 
 // Blog Functions
 export function getAllPosts(): ContentMetadata[] {

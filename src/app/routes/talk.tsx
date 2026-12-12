@@ -15,6 +15,8 @@ export function Talk() {
 	return (
 		<MarkdownPage
 			item={talk}
+			backLink="/talks"
+			backLabel="Back to Talks"
 			content={content}
 			contentError={error}
 			onRetryContent={retry}
