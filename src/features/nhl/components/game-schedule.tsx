@@ -102,9 +102,12 @@ function MatchupCard({
 						live && "font-semibold text-foreground",
 					)}
 				>
-					<span>
+					<span className="flex items-center gap-1">
 						{live && (
-							<span className="mr-1 inline-block size-1.5 rounded-full bg-success align-middle" />
+							<span
+								aria-hidden="true"
+								className="size-1.5 shrink-0 rounded-full bg-success"
+							/>
 						)}
 						{status}
 					</span>

@@ -140,9 +140,12 @@ export function Scoreboard({
 								)}
 							>
 								{(state.live || state.remaining) && (
-									<span className="block font-medium text-foreground">
+									<span className="flex items-center justify-center gap-1 font-medium text-foreground">
 										{state.live && (
-											<span className="mr-1 inline-block size-1.5 rounded-full bg-success" />
+											<span
+												aria-hidden="true"
+												className="size-1.5 shrink-0 rounded-full bg-success"
+											/>
 										)}
 										{state.live
 											? state.remaining
