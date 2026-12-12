@@ -51,7 +51,6 @@ import { puckDrop } from "@/features/nhl/utils/matchup";
 import {
 	nhlLinks,
 	nhlRoute,
-	rememberedMoment,
 	rememberMoment,
 } from "@/features/nhl/utils/navigation";
 import {
@@ -59,8 +58,7 @@ import {
 	scoreboardState,
 	startTime,
 } from "@/features/nhl/utils/plays";
-import { momentIndex, nextGoal } from "@/features/nhl/utils/replay";
-import { nextMatchingShot } from "@/features/nhl/utils/shots";
+import { momentIndex } from "@/features/nhl/utils/replay";
 import { matchupColors } from "@/features/nhl/utils/teams";
 import { eventIndex } from "@/features/nhl/utils/timeline";
 import { useDocumentMeta } from "@/hooks/use-document-meta";
@@ -74,7 +72,7 @@ export function LiveNhlDashboard() {
 	const route = nhlRoute(useParams(), location, openedOn);
 	// A desktop preview is not a game the reader opened on their phone.
 	if (!split && !route.linked) route.selectedGameId = null;
-	const { view, hideFuture } = route;
+	const { view } = route;
 
 	const { resolvedTheme } = useTheme();
 	const [isPolling, setIsPolling] = useState(true);
@@ -128,7 +126,7 @@ export function LiveNhlDashboard() {
 
 	// Chart and play-log selection. The clicked play lives in the URL (?t=e<eventId>).
 	const plays = scheduleOnly ? [] : (gameDetail?.trajectory ?? []);
-	const clickedIndex = momentIndex(plays, route.eventId, view, hideFuture);
+	const clickedIndex = momentIndex(plays, route.eventId, view);
 	const currentEvent =
 		clickedIndex === null ? undefined : plays[clickedIndex]?.eventId;
 	// A partial feed or a stale cache awaiting a refetch must not erase a
@@ -138,14 +136,11 @@ export function LiveNhlDashboard() {
 		(gameSettled || currentEvent === (route.eventId ?? undefined));
 	useEffect(() => {
 		if (resolved && selectedGameId !== null)
-			rememberMoment(selectedGameId, hideFuture, currentEvent);
-	}, [resolved, selectedGameId, hideFuture, currentEvent]);
-	const visiblePlays = hideFuture
-		? plays.slice(0, (clickedIndex ?? -1) + 1)
-		: plays;
+			rememberMoment(selectedGameId, currentEvent);
+	}, [resolved, selectedGameId, currentEvent]);
 	const hoveredIndex =
 		hovered?.gameId === selectedGameId
-			? eventIndex(visiblePlays, hovered.eventId)
+			? eventIndex(plays, hovered.eventId)
 			: null;
 	const activeIndex = hoveredIndex ?? clickedIndex;
 	const setHoveredIndex = (index: number | null) => {
@@ -156,26 +151,14 @@ export function LiveNhlDashboard() {
 			setHovered({ gameId: selectedGameId, eventId: play.eventId });
 		}
 	};
-	const setSelection = (
-		index: number | null,
-		nextView: GameView,
-		hidden = hideFuture,
-	) => {
+	const setSelection = (index: number | null, nextView: GameView) => {
 		if (!selectedGame) return;
 		setHovered(null);
-		const selected =
-			hidden === hideFuture
-				? (index ?? momentIndex(plays, null, nextView, hidden))
-				: momentIndex(
-						plays,
-						rememberedMoment(selectedGame.game_id, hidden) ?? null,
-						nextView,
-						hidden,
-					);
+		const selected = index ?? momentIndex(plays, null, nextView);
 		const event = selected === null ? undefined : plays[selected];
 		if (event && expandedPeriods[event.period] === false)
 			setExpandedPeriods((prev) => ({ ...prev, [event.period]: true }));
-		navigate(links.gameTarget(selectedGame, nextView, event?.eventId, hidden), {
+		navigate(links.gameTarget(selectedGame, nextView, event?.eventId), {
 			replace: true,
 			preventScrollReset: true,
 			state: { ...links.state, mobileSchedule: false },
@@ -183,7 +166,6 @@ export function LiveNhlDashboard() {
 	};
 
 	const setClickedIndex = (index: number | null) => {
-		if (index === null && hideFuture) return setHovered(null);
 		setSelection(
 			index,
 			index === null && view === "replay" ? "timeline" : view,
@@ -216,8 +198,7 @@ export function LiveNhlDashboard() {
 			scheduleRef.current?.contains(event.target)
 		)
 			return;
-		if (clickedIndex !== null && view !== "replay" && !hideFuture)
-			setClickedIndex(null);
+		if (clickedIndex !== null && view !== "replay") setClickedIndex(null);
 		else if (!split && !waitingForLink) {
 			const { to, ...options } = openSchedule;
 			navigate(to, options);
@@ -261,7 +242,7 @@ export function LiveNhlDashboard() {
 	} else if (firstId !== undefined) {
 		redirect = (
 			<Navigate
-				to={location}
+				to={{ ...location, search: links.search }}
 				state={{ ...links.state, initialGameId: firstId }}
 				replace
 			/>
@@ -275,13 +256,20 @@ export function LiveNhlDashboard() {
 			selectedGame,
 			view,
 			resolved ? currentEvent : (route.eventId ?? undefined),
-			hideFuture,
 		);
 		if (
 			target.pathname !== location.pathname ||
 			target.search !== location.search
 		)
 			redirect = <Navigate to={target} state={links.state} replace />;
+	} else if (links.search !== location.search) {
+		redirect = (
+			<Navigate
+				to={{ ...location, search: links.search }}
+				state={location.state}
+				replace
+			/>
+		);
 	}
 	const gameTitle =
 		!scheduleOnly && selectedGame
@@ -299,7 +287,7 @@ export function LiveNhlDashboard() {
 	};
 	const shareGame = async (moment: boolean) => {
 		if (!selectedGame || !gameDetail) return;
-		const index = moment || hideFuture ? clickedIndex : null;
+		const index = moment ? clickedIndex : null;
 		const event = index === null ? undefined : gameDetail.trajectory[index];
 		const state = scoreboardState(selectedGame, gameDetail, index, isGameLive);
 		const url =
@@ -310,7 +298,6 @@ export function LiveNhlDashboard() {
 				selectedGame.home.abbrev,
 				event?.eventId,
 				view,
-				hideFuture,
 			);
 		const text =
 			!moment && view === "replay"
@@ -338,11 +325,10 @@ export function LiveNhlDashboard() {
 	const unverified =
 		gameDetail &&
 		((gameDetail.pregame && !gameDetail.pregame.prediction_source) ||
-			visiblePlays.some(
+			plays.some(
 				({ prediction }) => prediction && !prediction.prediction_source,
 			));
 
-	const unavailable = hideFuture && !hasPlays && !upcoming;
 	const refreshedAt = new Date(lastUpdated);
 	const caption = gameDate && selectedGame && (
 		<div
@@ -369,8 +355,7 @@ export function LiveNhlDashboard() {
 		<div
 			className={cn(
 				"flex min-h-11 flex-wrap items-center gap-x-2 text-xs text-muted-foreground",
-				split &&
-					"order-last w-full @[56rem]/dashboard:order-none @[56rem]/dashboard:w-80",
+				split && "w-full @[50rem]/dashboard:w-80",
 			)}
 		>
 			{lastUpdated > 0 && !isGameLoading && (
@@ -432,7 +417,7 @@ export function LiveNhlDashboard() {
 			}
 		>
 			{redirect}
-			<header className="-mt-6 mb-1 flex flex-wrap items-center justify-between gap-1 sm:mt-0 sm:mb-4">
+			<header className="-mt-6 mb-1 flex flex-wrap items-center justify-between gap-1 sm:mt-0 sm:mb-4 sm:gap-x-6">
 				<h1 className="font-serif text-3xl italic tracking-tight sm:text-4xl">
 					Live NHL
 				</h1>
@@ -465,24 +450,7 @@ export function LiveNhlDashboard() {
 					</fieldset>
 				)}
 				{split && updates}
-				{showSchedule ? (
-					<button
-						type="button"
-						role="switch"
-						aria-checked={hideFuture}
-						onClick={() => {
-							setHovered(null);
-							const { to, ...options } = links.scoreLink();
-							navigate(to, options);
-						}}
-						className="group flex min-h-11 items-center gap-2 rounded-md text-sm text-muted-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
-					>
-						Hide scores
-						<span className="w-8 rounded-full bg-muted-foreground p-1 group-aria-checked:bg-primary">
-							<span className="block size-3 rounded-full bg-card group-aria-checked:translate-x-3" />
-						</span>
-					</button>
-				) : (
+				{!showSchedule && (
 					<Link
 						{...openSchedule}
 						ref={gamesRef}
@@ -556,7 +524,6 @@ export function LiveNhlDashboard() {
 							data={data}
 							links={links}
 							split={split}
-							hideFuture={hideFuture}
 							scheduleRef={scheduleRef}
 							onSelectDate={handleDateChange}
 							onOpen={(game) => {
@@ -590,21 +557,7 @@ export function LiveNhlDashboard() {
 							</div>
 						)}
 
-						{gameDetail && selectedGame && unavailable && (
-							<>
-								{caption}
-								<div className="mt-2 flex flex-wrap items-center gap-2 border-y py-4 text-sm">
-									Play-by-play unavailable. The score is hidden.
-									<Button
-										variant="link"
-										onClick={() => setSelection(null, view, false)}
-									>
-										Show game
-									</Button>
-								</div>
-							</>
-						)}
-						{gameDetail && selectedGame && !unavailable && (
+						{gameDetail && selectedGame && (
 							<Card
 								size="flush"
 								className="@container -mx-2 px-2 sm:mx-0 sm:px-4 @[36rem]/detail:px-6"
@@ -621,40 +574,19 @@ export function LiveNhlDashboard() {
 									<Replay
 										key={`replay-${selectedGame.game_id}`}
 										game={selectedGame}
-										plays={visiblePlays}
+										plays={plays}
 										index={clickedIndex}
 										activeIndex={activeIndex ?? clickedIndex}
-										hideFuture={hideFuture}
 										onSelectPlay={setClickedIndex}
-										reveal={
-											hideFuture && clickedIndex < plays.length - 1
-												? {
-														goal: nextGoal(plays, clickedIndex),
-														play: clickedIndex + 1,
-													}
-												: null
-										}
 									/>
 								)}
 								{view === "shots" && hasPlays && (
 									<ShotMap
 										game={selectedGame}
-										trajectory={visiblePlays}
+										trajectory={plays}
 										activeIndex={clickedIndex}
 										previewIndex={hoveredIndex}
 										onSelectPlay={setClickedIndex}
-										allowFullGame={!hideFuture}
-										findNextAttempt={
-											hideFuture && clickedIndex !== null
-												? (accept) =>
-														nextMatchingShot(
-															selectedGame,
-															plays,
-															clickedIndex,
-															accept,
-														)
-												: undefined
-										}
 									/>
 								)}
 								{upcoming ? (
@@ -674,10 +606,6 @@ export function LiveNhlDashboard() {
 										key={selectedGame.game_id}
 										clickedIndex={clickedIndex}
 										isGameLive={isGameLive}
-										hideFuture={hideFuture}
-										onToggleFuture={() =>
-											setSelection(clickedIndex, view, !hideFuture)
-										}
 										onHoverPlay={setHoveredIndex}
 										onSelectPlay={setClickedIndex}
 									/>
@@ -686,7 +614,7 @@ export function LiveNhlDashboard() {
 									<p className="border-t py-3 text-xs leading-relaxed text-muted-foreground">
 										{upcoming
 											? "The source of the pregame estimate is unverified."
-											: isGameLive || hideFuture
+											: isGameLive
 												? "Some predictions have an unverified source."
 												: "Some predictions have an unverified source and may have been reconstructed after the game."}
 									</p>
@@ -695,18 +623,16 @@ export function LiveNhlDashboard() {
 						)}
 
 						<div className="flex flex-wrap items-center gap-x-1 gap-y-2 py-2">
-							{gameDetail && selectedGame && !unavailable && (
+							{gameDetail && selectedGame && (
 								<>
-									{!hideFuture && (
-										<Button
-											size="sm"
-											variant="muted"
-											onClick={() => shareGame(false)}
-										>
-											<Share2 />
-											Share
-										</Button>
-									)}
+									<Button
+										size="sm"
+										variant="muted"
+										onClick={() => shareGame(false)}
+									>
+										<Share2 />
+										Share
+									</Button>
 									{clickedIndex !== null && (
 										<>
 											<Button
@@ -717,16 +643,14 @@ export function LiveNhlDashboard() {
 											>
 												Share this moment
 											</Button>
-											{!hideFuture && (
-												<Button
-													size="sm"
-													className="min-h-11"
-													variant="link"
-													onClick={() => setClickedIndex(null)}
-												>
-													{isGameLive ? "Return to live" : "Clear selection"}
-												</Button>
-											)}
+											<Button
+												size="sm"
+												className="min-h-11"
+												variant="link"
+												onClick={() => setClickedIndex(null)}
+											>
+												{isGameLive ? "Return to live" : "Clear selection"}
+											</Button>
 										</>
 									)}
 									<span role="status" className="text-xs">
@@ -737,7 +661,7 @@ export function LiveNhlDashboard() {
 							{selectedGame && refreshButton}
 						</div>
 						{!split && updates}
-						{gameDetail && selectedGame && !upcoming && !unavailable && (
+						{gameDetail && selectedGame && !upcoming && (
 							<>
 								{(gameOdds || gameDetail.pregame) && (
 									<details className="group border-t">
@@ -759,8 +683,7 @@ export function LiveNhlDashboard() {
 									<div className="mt-5 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:gap-5 @[44rem]/detail:gap-8">
 										<PlayFeed
 											replay={view === "replay"}
-											hideFuture={hideFuture}
-											trajectory={visiblePlays}
+											trajectory={plays}
 											key={selectedGame.game_id}
 											selectedGame={selectedGame}
 											activeIndex={activeIndex}

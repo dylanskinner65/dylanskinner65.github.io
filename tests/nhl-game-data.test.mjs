@@ -34,8 +34,9 @@ const {
 	playChange,
 	eventIndex,
 } = await import("../src/features/nhl/utils/timeline.ts");
-const { biggestSwings, momentIndex, nextGoal, replayTitle, situation } =
-	await import("../src/features/nhl/utils/replay.ts");
+const { biggestSwings, momentIndex, replayTitle, situation } = await import(
+	"../src/features/nhl/utils/replay.ts"
+);
 hook.deregister();
 
 const { game, feed } = normalizeGame({
@@ -495,7 +496,7 @@ test("clocks count down and untimed shootout plays remain individually navigable
 	assert.equal(getGameStatusText(playoff, live, 0, true), "OT");
 });
 
-test("a hidden overtime winner does not change the visible timeline or become a forecast", () => {
+test("the timeline includes extra periods and marks an overtime winner without forecasting it", () => {
 	const otGoal = {
 		eventId: 50,
 		typeDescKey: "goal",
@@ -505,11 +506,8 @@ test("a hidden overtime winner does not change the visible timeline or become a 
 	};
 	const first = feed.plays[0];
 	const data = detail([row(1, 0.48), row(2, 0)], [first, otGoal]);
-	const visible = timeline(data, 0);
-	assert.equal(visible.periods.length, 3);
-	assert.equal(visible.points.length, 1);
-	assert.equal(visible.goals.length, 0);
-	const { points, goals } = timeline(data);
+	const { periods, points, goals } = timeline(data);
+	assert.equal(periods.at(-1).label, "OT");
 	assert.equal(goals[0].winningGoal, true);
 	assert.equal(goals[0].y, 0);
 	assert.equal(
@@ -531,27 +529,26 @@ test("a hidden overtime winner does not change the visible timeline or become a 
 		[],
 		[first, { ...otGoal, periodDescriptor: { number: 5, periodType: "SO" } }],
 	);
-	assert.deepEqual(timeline(so, 0).periods, visible.periods);
+	assert.equal(timeline(so).periods.at(-1).label, "SO");
 });
 
-test("Replay opens on the first goal, honors other plays and fails closed for missing hidden moments", () => {
+test("all views honor explicit moments and only Replay defaults to the first goal", () => {
 	const { trajectory } = detail();
 	const goal = trajectory[3];
-	assert.equal(momentIndex(trajectory, null, "replay", false), 3);
-	assert.equal(momentIndex(trajectory.slice(0, 3), null, "replay", false), 0);
-	assert.equal(momentIndex([], 448, "replay", true), null);
+	assert.equal(momentIndex(trajectory.slice(0, 3), null, "replay"), 0);
+	assert.equal(momentIndex([], 448, "replay"), null);
 	for (const view of ["timeline", "shots", "replay"]) {
-		assert.equal(momentIndex(trajectory, trajectory[1].eventId, view, true), 1);
-		assert.equal(momentIndex(trajectory, 9999, view, true), 0);
-		assert.equal(momentIndex(trajectory, null, view, true), 0);
+		assert.equal(momentIndex(trajectory, trajectory[1].eventId, view), 1);
 		assert.equal(
-			momentIndex(trajectory.slice(2), goal.eventId, view, false),
-			1,
+			momentIndex(trajectory, 9999, view),
+			view === "replay" ? 3 : null,
 		);
+		assert.equal(
+			momentIndex(trajectory, null, view),
+			view === "replay" ? 3 : null,
+		);
+		assert.equal(momentIndex(trajectory.slice(2), goal.eventId, view), 1);
 	}
-	assert.equal(nextGoal(trajectory, 0), 3);
-	assert.equal(nextGoal(trajectory.slice(0, 3), 0), 2);
-	assert.equal(nextGoal(trajectory, 3), 3);
 	for (const name of ["New York Rangers", "New York Islanders"]) {
 		assert.equal(
 			replayTitle({ ...game, away: { ...game.away, name } }, goal),

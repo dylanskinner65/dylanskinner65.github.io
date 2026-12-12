@@ -75,35 +75,13 @@ export function shotForPlay(
 	return { index, play, side, outcome, point, distance };
 }
 
-export function shotsThrough(
-	game: Game,
-	trajectory: PlayEvent[],
-	activeIndex: number | null,
-) {
+export function gameShots(game: Game, trajectory: PlayEvent[]) {
 	const shots: Shot[] = [];
-	for (
-		let index = 0;
-		index < trajectory.length && (activeIndex === null || index <= activeIndex);
-		index++
-	) {
-		const shot = shotForPlay(game, trajectory[index], index);
+	for (const [index, play] of trajectory.entries()) {
+		const shot = shotForPlay(game, play, index);
 		if (shot) shots.push(shot);
 	}
 	return shots;
-}
-
-// Only run on an explicit step forward. The rendered map and picker never
-// need the rest of the feed, or even whether another matching shot exists.
-export function nextMatchingShot(
-	game: Game,
-	plays: PlayEvent[],
-	from: number,
-	accept: (shot: Shot) => boolean,
-) {
-	for (let i = from + 1; i < plays.length; i++) {
-		const shot = shotForPlay(game, plays[i], i);
-		if (shot && accept(shot)) return i;
-	}
 }
 
 /** Points are in paint order. Prefer the top mark for an exact tie. */

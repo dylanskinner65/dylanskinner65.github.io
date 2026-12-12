@@ -3,17 +3,13 @@ import type { GameView } from "@/features/nhl/utils/links";
 import { playText } from "@/features/nhl/utils/play-feed";
 import { eventIndex, playChange } from "@/features/nhl/utils/timeline";
 
-// A shared, hidden moment can disappear in a feed revision. Start over
-// safely before rendering any part of the game, including the score.
 export function momentIndex(
 	plays: PlayEvent[],
 	id: number | null,
 	view: GameView,
-	hideFuture: boolean,
 ) {
 	const pinned = eventIndex(plays, id);
 	if (pinned !== null || !plays.length) return pinned;
-	if (hideFuture) return 0;
 	if (view !== "replay") return null;
 	return Math.max(
 		0,
@@ -82,13 +78,4 @@ export function situation(play: PlayEvent) {
 		: skaters > opponents
 			? "Power play"
 			: "Short-handed";
-}
-
-// "Next goal" always advances to the end if none remains. Never advertise
-// the absence of another goal while later plays are hidden.
-export function nextGoal(plays: PlayEvent[], index: number) {
-	const next = plays.findIndex(
-		(play, i) => i > index && play.event_type === "GOAL",
-	);
-	return next < 0 ? plays.length - 1 : next;
 }

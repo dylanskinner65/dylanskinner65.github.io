@@ -69,7 +69,6 @@ export type GameView = "timeline" | "replay" | "shots";
 export function gameSearch(
 	view: GameView,
 	eventId: number | undefined,
-	hideFuture: boolean,
 	current?: URLSearchParams,
 ) {
 	const params = new URLSearchParams(current);
@@ -77,8 +76,7 @@ export function gameSearch(
 	else params.set("t", `e${eventId}`);
 	if (view === "timeline") params.delete("view");
 	else params.set("view", view);
-	if (hideFuture) params.set("hide", "1");
-	else params.delete("hide");
+	params.delete("hide");
 	const query = params.toString();
 	return query ? `?${query}` : "";
 }
@@ -89,9 +87,8 @@ export function gamePath(
 	home: string,
 	eventId?: number,
 	view: GameView = "timeline",
-	hideFuture = false,
 ): string {
-	return `/live-nhl/game/${encodeURIComponent(id)}/${gameSlug(away, home)}${gameSearch(view, eventId, hideFuture)}`;
+	return `/live-nhl/game/${encodeURIComponent(id)}/${gameSlug(away, home)}${gameSearch(view, eventId)}`;
 }
 
 export function parseMoment(value: string | null): number | null {
