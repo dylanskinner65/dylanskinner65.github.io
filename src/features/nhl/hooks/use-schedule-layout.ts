@@ -10,7 +10,11 @@ export function useScheduleLayout() {
 	useLayoutEffect(() => {
 		const node = root.current;
 		if (!node) return;
-		const measure = () => setSplit(node.clientWidth >= 660);
+		// Leave room for a classic scrollbar when entering the split layout.
+		const measure = () => {
+			const width = node.clientWidth;
+			setSplit((wide) => width >= (wide ? 660 : 680));
+		};
 		measure();
 		const observer = new ResizeObserver(measure);
 		observer.observe(node);
@@ -36,6 +40,7 @@ export function useScheduleFocus(
 	const origins = useRef(new Map<string, Position>());
 	const last = useRef<Position>(null);
 	const wasSchedule = useRef(showSchedule);
+	const wasSplit = useRef(split);
 	const locate = useRef(false);
 
 	function rememberOpening(game: Game) {
@@ -47,7 +52,9 @@ export function useScheduleFocus(
 	}
 
 	useLayoutEffect(() => {
-		if (!showSchedule && wasSchedule.current) {
+		const resized = wasSplit.current !== split;
+		wasSplit.current = split;
+		if (!resized && !showSchedule && wasSchedule.current) {
 			window.scrollTo(0, 0);
 			gamesRef.current?.focus({ preventScroll: true });
 		}

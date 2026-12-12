@@ -216,6 +216,10 @@ test("visible and accessible matchup labels mask every result, period and clock"
 		assert.equal(open.scores, !["scheduled", "postponed"].includes(status));
 		if (open.scores)
 			assert.match(open.label, /\(WSH\) 4 at Vancouver Canucks \(VAN\) 2/);
+		if (status === "postponed") {
+			assert.deepEqual(matchup(item, true), open);
+			continue;
+		}
 		assert.deepEqual(matchup(item, true), {
 			scores: false,
 			live: false,

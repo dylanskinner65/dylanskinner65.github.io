@@ -270,3 +270,17 @@ test("a missing game can step through dates on a narrow screen", async (t) => {
 	assert.equal(route().mobileSchedule, true);
 	assert.equal(route().selectedGameId, null);
 });
+
+test("reloading a different day's mobile schedule keeps a direct return to the pinned game", async (t) => {
+	const { route, links, follow } = fixture(t, {
+		pathname: "/live-nhl/game/11/wsh-van",
+		search: "?t=e448&hide=1&view=shots",
+		state: { mobileSchedule: true, scheduleDate: "2026-12-11" },
+	});
+	await follow(links({ selectedGame: undefined }).resumeLink);
+	assert.equal(route().mobileSchedule, false);
+	assert.equal(route().eventId, 448);
+	assert.equal(route().hideFuture, true);
+	assert.equal(route().view, "shots");
+	assert.equal(route().scheduleDate, "2026-12-11");
+});

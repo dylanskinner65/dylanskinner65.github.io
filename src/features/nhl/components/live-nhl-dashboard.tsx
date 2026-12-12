@@ -69,11 +69,13 @@ export function LiveNhlDashboard() {
 	const location = useLocation();
 	const navigate = useNavigate();
 	const [openedOn] = useState(() => nhlDate());
+	const { root, split } = useScheduleLayout();
 	const route = nhlRoute(useParams(), location, openedOn);
+	// A desktop preview is not a game the reader opened on their phone.
+	if (!split && !route.linked) route.selectedGameId = null;
 	const { view, hideFuture } = route;
 
 	const { resolvedTheme } = useTheme();
-	const { root, split } = useScheduleLayout();
 	const [isPolling, setIsPolling] = useState(true);
 	// Periods are open unless the reader collapsed them.
 	const [expandedPeriods, setExpandedPeriods] = useState<
@@ -189,8 +191,8 @@ export function LiveNhlDashboard() {
 	const clearMoment = useEffectEvent((event: KeyboardEvent) => {
 		if (event.key !== "Escape" || event.defaultPrevented) return;
 		if (scheduleOnly) {
-			if (data.returnGame) {
-				const { to, ...options } = links.gameLink(data.returnGame);
+			if (links.resumeLink) {
+				const { to, ...options } = links.resumeLink;
 				navigate(to, options);
 			}
 			return;

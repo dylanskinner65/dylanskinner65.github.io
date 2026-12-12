@@ -183,5 +183,21 @@ export function nhlLinks(
 		};
 	}
 
-	return { state, gameTarget, gameLink, scheduleLink, scoreLink, daySearch };
+	// A reloaded schedule may no longer have the previous game in its cache.
+	const resumeLink =
+		route.linked && selectedGameId !== null && !notFound && !waitingForLink
+			? {
+					to: { pathname, search, hash },
+					state: { ...state, mobileSchedule: false },
+				}
+			: null;
+	return {
+		state,
+		gameTarget,
+		gameLink,
+		scheduleLink,
+		daySearch,
+		scoreLink,
+		resumeLink,
+	};
 }

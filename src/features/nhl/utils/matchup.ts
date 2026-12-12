@@ -18,7 +18,8 @@ export function matchup(game: Game, hidden: boolean) {
 	const live = !hidden && isLiveStatus(game.status);
 	const scores = live || (!hidden && isFinal(game));
 	const status =
-		hidden || isPregame(game)
+		(hidden && !/^(postponed|cancelled|canceled|ppd)$/i.test(game.status)) ||
+		isPregame(game)
 			? puckDrop(game)
 			: live
 				? `Live · ${periodLabel(game)}`

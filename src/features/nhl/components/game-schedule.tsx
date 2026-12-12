@@ -2,6 +2,7 @@ import { ArrowLeft, Check } from "lucide-react";
 import {
 	type KeyboardEvent,
 	type RefObject,
+	useCallback,
 	useLayoutEffect,
 	useRef,
 } from "react";
@@ -47,7 +48,9 @@ function moveFocus(event: KeyboardEvent<HTMLAnchorElement>, split: boolean) {
 	)
 		return;
 	event.preventDefault();
-	cards[targets[event.key]]?.focus();
+	const target = cards[targets[event.key]];
+	target?.focus({ preventScroll: true });
+	target?.scrollIntoView({ block: "nearest" });
 }
 
 function MatchupCard({
@@ -175,6 +178,27 @@ export function GameSchedule({
 	} = data;
 	const list = useRef<HTMLDivElement>(null);
 	const focusDay = useRef<string>(null);
+	// While the page header is visible the first matchup sits farther down
+	// than it does once the sidebar sticks. Keep the last row reachable in
+	// both positions without scrolling the game out of view.
+	const attachList = useCallback(
+		(node: HTMLDivElement | null) => {
+			list.current = node;
+			if (!split || !node) return;
+			const fitList = () => {
+				node.style.maxHeight = `max(8rem, calc(100dvh - ${Math.ceil(node.getBoundingClientRect().top)}px - 1rem))`;
+			};
+			fitList();
+			window.addEventListener("resize", fitList);
+			window.addEventListener("scroll", fitList, { passive: true });
+			return () => {
+				window.removeEventListener("resize", fitList);
+				window.removeEventListener("scroll", fitList);
+				node.style.removeProperty("max-height");
+			};
+		},
+		[split],
+	);
 	useLayoutEffect(() => {
 		if (focusDay.current !== selectedDate) return;
 		focusDay.current = null;
@@ -236,12 +260,10 @@ export function GameSchedule({
 			)}
 			<div
 				key={selectedDate}
-				ref={list}
+				ref={games.length ? attachList : undefined}
 				className={cn(
 					"grid gap-2",
-					split
-						? "max-h-[max(8rem,calc(100dvh-13rem))] overflow-y-auto overscroll-contain [scrollbar-width:thin]"
-						: "grid-cols-2",
+					split ? "overflow-y-auto [scrollbar-width:thin]" : "grid-cols-2",
 				)}
 			>
 				{games.map((game) => (
@@ -256,13 +278,16 @@ export function GameSchedule({
 					/>
 				))}
 			</div>
-			{!split && returnGame && (
+			{!split && links.resumeLink && (
 				<Link
-					{...links.gameLink(returnGame)}
+					{...links.resumeLink}
 					className="mt-2 flex min-h-11 items-center justify-center gap-2 rounded-md text-sm font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
 				>
 					<ArrowLeft className="size-4" aria-hidden="true" />
-					Return to {returnGame.away.abbrev} at {returnGame.home.abbrev}
+					Return to{" "}
+					{returnGame
+						? `${returnGame.away.abbrev} at ${returnGame.home.abbrev}`
+						: "game"}
 					{gameDate &&
 						gameDate !== selectedDate &&
 						` · ${scheduleLabel(gameDate, false)}`}
