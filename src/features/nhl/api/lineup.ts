@@ -77,7 +77,7 @@ function parsePlays(html: string) {
 			description: field(6).slice(0, 300),
 		});
 	}
-	return plays;
+	return Object.keys(plays).length ? plays : undefined;
 }
 
 function parseShifts(html: string) {
@@ -128,7 +128,7 @@ function parseShifts(html: string) {
 			total += end - start;
 		}
 	}
-	return { byNumber, through };
+	return Object.keys(byNumber).length ? { byNumber, through } : undefined;
 }
 
 async function report<T>(
@@ -137,8 +137,17 @@ async function report<T>(
 	limit: number,
 	parse: (html: string) => T,
 ) {
+	// A stalled shift report must not keep the other two reports from
+	// reaching the dashboard. Propagate caller cancellation separately.
+	const controller = new AbortController();
+	const cancel = () => controller.abort();
+	const timeout = setTimeout(cancel, 10_000);
+	signal.addEventListener("abort", cancel, { once: true });
 	try {
-		const response = await fetch(url, { signal, credentials: "omit" });
+		const response = await fetch(url, {
+			signal: controller.signal,
+			credentials: "omit",
+		});
 		if (!response.ok || !response.body) return;
 		const reader = response.body.getReader();
 		const decoder = new TextDecoder();
@@ -160,6 +169,9 @@ async function report<T>(
 	} catch {
 		// Live reports are published separately. Keep any that were available.
 		signal.throwIfAborted();
+	} finally {
+		clearTimeout(timeout);
+		signal.removeEventListener("abort", cancel);
 	}
 }
 

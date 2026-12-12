@@ -166,8 +166,9 @@ async function load(t, overrides = {}) {
 	const requests = t.mock.method(
 		globalThis,
 		"fetch",
-		async (url, { signal }) => {
-			assert.equal(signal, controller.signal);
+		async (url, { signal, credentials }) => {
+			assert.equal(signal.aborted, false);
+			assert.equal(credentials, "omit");
 			const code = url.match(
 				/^https:\/\/www\.nhl\.com\/scores\/htmlreports\/20262027\/(PL|TH|TV)020514\.HTM$/,
 			)?.[1];
@@ -299,6 +300,43 @@ test("report size limits apply while reading, markup stays inert and aborts prop
 	await assert.rejects(loadIceReports(game.game_id, AbortSignal.abort()), {
 		name: "AbortError",
 	});
+});
+
+test("a stalled report times out independently and an error page provides no shifts", async (t) => {
+	t.mock.timers.enable({ apis: ["setTimeout"] });
+	t.mock.method(globalThis, "fetch", async (url, { signal }) => {
+		if (url.includes("/TV"))
+			return new Promise((_, reject) => {
+				signal.addEventListener("abort", () => reject(signal.reason));
+			});
+		return new Response(url.includes("/PL") ? files.PL : "<html>Error</html>");
+	});
+	const pending = loadIceReports(game.game_id, new AbortController().signal);
+	t.mock.timers.tick(10_000);
+	const reports = await pending;
+	assert.equal(reports.away, undefined);
+	assert.equal(reports.home, undefined);
+	assert.equal(lineup(game, detail, reports, goalIndex).mode, "play");
+});
+
+test("changing games cancels all three in-flight requests", async (t) => {
+	const controller = new AbortController();
+	let aborted = 0;
+	t.mock.method(
+		globalThis,
+		"fetch",
+		async (_, { signal }) =>
+			new Promise((_, reject) => {
+				signal.addEventListener("abort", () => {
+					aborted++;
+					reject(signal.reason);
+				});
+			}),
+	);
+	const pending = loadIceReports(game.game_id, controller.signal);
+	controller.abort();
+	await assert.rejects(pending, { name: "AbortError" });
+	assert.equal(aborted, 3);
 });
 
 test("a whistle uses the outgoing shift, with no win yet for the next faceoff", async (t) => {
