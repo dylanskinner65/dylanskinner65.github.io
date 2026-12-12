@@ -1,32 +1,31 @@
-import { nhlDate, shiftNhlDate } from "@/features/nhl/utils/links";
+import type { Game } from "@/features/nhl/types";
+import { isLiveStatus } from "@/features/nhl/utils/links";
+import { isPregame } from "@/features/nhl/utils/plays";
 
-export const parseLocalDateString = (dateStr: string) => {
-	const parts = dateStr.split("-");
-	const year = parseInt(parts[0], 10);
-	const month = parseInt(parts[1], 10) - 1;
-	const day = parseInt(parts[2], 10);
-	return new Date(year, month, day);
-};
+export function dateLabel(day: string) {
+	// The calendar key already represents an Eastern day, irrespective of the reader's zone.
+	return new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", {
+		timeZone: "UTC",
+		month: "short",
+		day: "numeric",
+		year: "numeric",
+	});
+}
 
-export const getDayInfo = (dateStr: string) => {
-	const d = parseLocalDateString(dateStr);
-	const today = nhlDate();
-	const yesterday = shiftNhlDate(today, -1);
-	const tomorrow = shiftNhlDate(today, 1);
-
-	let dayName = d.toLocaleDateString([], { weekday: "short" });
-	if (dateStr === today) {
-		dayName = "Today";
-	} else if (dateStr === yesterday) {
-		dayName = "Yesterday";
-	} else if (dateStr === tomorrow) {
-		dayName = "Tomorrow";
-	}
-
+export function nearbyDays(days: string[], day: string) {
 	return {
-		dateStr,
-		dayName,
-		dayNum: d.getDate(),
-		monthName: d.toLocaleDateString([], { month: "short" }),
+		previous: days.filter((key) => key < day).at(-1),
+		next: days.find((key) => key > day),
 	};
-};
+}
+
+export const LIVE_INTERVAL = 15_000;
+
+/** Wake at puck drop even when a tab has been open for hours. */
+export function pollInterval(game: Game, now = Date.now()): number | false {
+	if (isLiveStatus(game.status)) return LIVE_INTERVAL;
+	if (!isPregame(game)) return false;
+	const untilStart = Date.parse(game.start_time) - now;
+	if (!Number.isFinite(untilStart)) return LIVE_INTERVAL;
+	return Math.max(LIVE_INTERVAL, Math.min(5 * 60_000, untilStart));
+}

@@ -1,37 +1,102 @@
-import { getDayInfo } from "@/features/nhl/utils/dates";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { dateLabel, nearbyDays } from "@/features/nhl/utils/dates";
+import { isNhlDate, nhlDate, shiftNhlDate } from "@/features/nhl/utils/links";
 
 interface DateStripProps {
-	availableDates: string[];
 	selectedDate: string;
 	onSelectDate: (dateStr: string) => void;
 }
 
-export function DateStrip({
-	availableDates,
-	selectedDate,
-	onSelectDate,
-}: DateStripProps) {
+export function DateStrip({ selectedDate, onSelectDate }: DateStripProps) {
+	const today = nhlDate();
+	// Native date fields emit a change for each digit, including partial years.
+	// Apply calendar picks directly, and commit typed dates on Enter or blur.
+	const [draft, setDraft] = useState<string | null>(null);
+	function commit(value: string) {
+		setDraft(null);
+		if (value !== selectedDate && isNhlDate(value)) onSelectDate(value);
+	}
 	return (
-		<div className="flex snap-x gap-1 overflow-x-auto border-y py-2">
-			{Array.from(new Set([...availableDates, selectedDate]))
-				.sort()
-				.map((dateStr) => {
-					const d = getDayInfo(dateStr);
-					return (
-						<button
-							type="button"
-							key={dateStr}
-							aria-pressed={selectedDate === dateStr}
-							onClick={() => onSelectDate(dateStr)}
-							className="min-h-10 shrink-0 snap-center rounded-md px-3 text-sm text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-pressed:bg-accent aria-pressed:text-accent-foreground"
-						>
-							{d.dayName}{" "}
-							<time dateTime={dateStr}>
-								{d.monthName} {d.dayNum}
-							</time>
-						</button>
-					);
-				})}
+		<div className="flex min-w-0 items-center justify-between sm:justify-center sm:gap-1">
+			<Button
+				variant="ghost"
+				size="icon-lg"
+				aria-label="Previous day"
+				onClick={() => onSelectDate(shiftNhlDate(selectedDate, -1))}
+			>
+				<ChevronLeft />
+			</Button>
+			<input
+				type="date"
+				aria-label="Game date (Eastern time)"
+				value={draft ?? selectedDate}
+				className="h-10 min-w-0 rounded-md border border-input bg-card px-2 font-mono text-sm focus-visible:outline-2 focus-visible:outline-ring dark:scheme-dark"
+				onKeyDown={({ key, currentTarget }) => {
+					if (/^\d$/.test(key) || key === "Backspace" || key === "Delete")
+						setDraft(currentTarget.value);
+					if (key === "Enter") commit(currentTarget.value);
+					if (key === "Escape") setDraft(null);
+				}}
+				onChange={({ currentTarget }) => {
+					if (draft === null) commit(currentTarget.value);
+					else setDraft(currentTarget.value);
+				}}
+				onBlur={({ currentTarget }) => {
+					if (draft !== null) commit(currentTarget.value);
+				}}
+			/>
+			<Button
+				variant="ghost"
+				size="icon-lg"
+				aria-label="Next day"
+				onClick={() => onSelectDate(shiftNhlDate(selectedDate, 1))}
+			>
+				<ChevronRight />
+			</Button>
+			<Button
+				variant="link"
+				size="sm"
+				disabled={selectedDate === today}
+				onClick={() => onSelectDate(today)}
+			>
+				Today
+			</Button>
+		</div>
+	);
+}
+
+export function EmptyDay({
+	selectedDate,
+	availableDates,
+}: {
+	selectedDate: string;
+	availableDates: string[];
+}) {
+	const { previous, next } = nearbyDays(availableDates, selectedDate);
+	return (
+		<div className="mb-4 text-sm">
+			<p role="status">No games scheduled for {dateLabel(selectedDate)}.</p>
+			<div className="flex flex-wrap gap-x-6">
+				{previous && (
+					<Link
+						className="inline-flex min-h-10 items-center text-primary underline underline-offset-4"
+						to={`/live-nhl/${previous}`}
+					>
+						Previous games · {dateLabel(previous)}
+					</Link>
+				)}
+				{next && (
+					<Link
+						className="inline-flex min-h-10 items-center text-primary underline underline-offset-4"
+						to={`/live-nhl/${next}`}
+					>
+						Next games · {dateLabel(next)}
+					</Link>
+				)}
+			</div>
 		</div>
 	);
 }

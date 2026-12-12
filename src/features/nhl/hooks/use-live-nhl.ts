@@ -1,133 +1,161 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { useQuery } from "@tanstack/react-query";
-import {
-	type LinkedGame,
-	loadGame,
-	loadGameDates,
-	loadSlate,
-} from "@/features/nhl/api/games";
+import { queryOptions, useQuery } from "@tanstack/react-query";
+import { useSyncExternalStore } from "react";
+import { loadGame, loadGameDates, loadSlate } from "@/features/nhl/api/games";
 import type { Game } from "@/features/nhl/types";
+import { LIVE_INTERVAL, pollInterval } from "@/features/nhl/utils/dates";
 import {
 	isLiveStatus,
 	isNhlDate,
 	nhlDate,
 	parseGameId,
-	shiftNhlDate,
 } from "@/features/nhl/utils/links";
 import { getSupabase } from "@/lib/supabase";
 
-const NOT_CONFIGURED =
-	"Live NHL data is unavailable: Supabase credentials are not configured for this deployment.";
-const POLL_MS = 15_000;
-
-const errorText = (err: unknown) =>
-	err instanceof Error ? err.message : String(err);
+function subscribeNetwork(listener: () => void) {
+	window.addEventListener("online", listener);
+	window.addEventListener("offline", listener);
+	return () => {
+		window.removeEventListener("online", listener);
+		window.removeEventListener("offline", listener);
+	};
+}
 
 interface UseLiveNhlOptions {
-	/** The `:date` route param, if any. */
 	date: string | undefined;
-	/** The `:gameId` route param, if any. */
 	routeGameId: string | undefined;
-	/** Whether the reader turned on real-time polling for live games. */
 	isPolling: boolean;
+	showGames: boolean | null;
 }
 
 export function useLiveNhl({
 	date,
 	routeGameId,
 	isPolling,
+	showGames,
 }: UseLiveNhlOptions) {
-	// Null when the Supabase env vars are missing; the live-nhl route shows an error
-	// state instead of this component in that case, and every query is disabled.
 	const supabase = getSupabase();
+	const offline = useSyncExternalStore(
+		subscribeNetwork,
+		() => !navigator.onLine,
+	);
+	const enabled = supabase !== null && !offline;
 	const today = nhlDate();
+	const automatic = isPolling && !offline;
+	const gameOptions = (id: number | null) =>
+		queryOptions({
+			queryKey: ["nhl", "game", id],
+			queryFn: ({ signal }) =>
+				loadGame(supabase as SupabaseClient, id as number, signal),
+			enabled: enabled && id !== null,
+			retry: false,
+			staleTime: isPolling ? LIVE_INTERVAL : Infinity,
+			refetchInterval: ({ state }) =>
+				automatic && state.data ? pollInterval(state.data.game) : false,
+			refetchOnWindowFocus: ({ state }) =>
+				Boolean(automatic && state.data && pollInterval(state.data.game)),
+		});
 
-	// Data. The URL decides what is selected; TanStack Query loads, caches and
-	// polls it, and drops responses for selections the reader has moved past.
-	const gameQueryOptions = (id: number | null) => ({
-		queryKey: ["nhl", "game", id],
-		queryFn: () => loadGame(supabase as SupabaseClient, id as number),
-		enabled: supabase !== null && id !== null,
-		refetchInterval: (query: { state: { data?: LinkedGame | null } }) =>
-			isPolling && isLiveStatus(query.state.data?.game.status ?? "")
-				? POLL_MS
-				: false,
-	});
-
+	// A permalink gets its date from the game. Never show today's schedule while
+	// waiting for it. A date route instead gets its first game from the slate.
 	const linkedId = parseGameId(routeGameId);
-	const linkedQuery = useQuery(gameQueryOptions(linkedId));
+	const linkedQuery = useQuery(gameOptions(linkedId));
 	const linked = linkedQuery.data ?? null;
 	const notFound =
-		Boolean(routeGameId) &&
-		(linkedId === null || (linkedQuery.isSuccess && linked === null));
+		Boolean(routeGameId) && (linkedId === null || linkedQuery.data === null);
+	const knownDate = linked?.date ?? (date && isNhlDate(date) ? date : null);
+	const waitingForLink = Boolean(routeGameId && !knownDate && !notFound);
+	const selectedDate = knownDate ?? today;
+	const expanded = showGames ?? (notFound || Boolean(date));
+	const needSlate = !routeGameId || (expanded && !waitingForLink);
 
-	// A game link shows its own NHL date; wait for it rather than loading today first.
-	const slateDate = routeGameId
-		? (linked?.date ?? (notFound || linkedQuery.isError ? today : null))
-		: date && isNhlDate(date)
-			? date
-			: today;
-	const selectedDate = slateDate ?? today;
-
-	const datesQuery = useQuery({
-		queryKey: ["nhl", "dates"],
-		queryFn: () => loadGameDates(supabase as SupabaseClient),
-		enabled: supabase !== null,
-		staleTime: 5 * 60_000,
-	});
-	const availableDates = datesQuery.data ?? [shiftNhlDate(today, -1), today];
+	// The selected game's own query supplies its score. Only poll the remaining
+	// games when the reader can see them, and never fetch their play-by-play.
+	function slateInterval(games: Game[] = []) {
+		if (!expanded) return false;
+		const selectedId = routeGameId ? linkedId : games[0]?.game_id;
+		let delay = Infinity;
+		for (const game of games) {
+			if (game.game_id === selectedId) continue;
+			const interval = pollInterval(game);
+			if (interval) delay = Math.min(delay, interval);
+		}
+		return Number.isFinite(delay) ? delay : false;
+	}
 
 	const slateQuery = useQuery({
-		queryKey: ["nhl", "slate", slateDate],
-		queryFn: () => loadSlate(supabase as SupabaseClient, slateDate as string),
-		enabled: supabase !== null && slateDate !== null,
-		refetchInterval: (query: { state: { data?: Game[] } }) =>
-			isPolling && query.state.data?.some((game) => isLiveStatus(game.status))
-				? POLL_MS
-				: false,
+		queryKey: ["nhl", "slate", selectedDate],
+		queryFn: ({ signal }) =>
+			loadSlate(supabase as SupabaseClient, selectedDate, signal),
+		enabled: enabled && needSlate,
+		retry: false,
+		staleTime: isPolling ? LIVE_INTERVAL : Infinity,
+		refetchInterval: ({ state }) => automatic && slateInterval(state.data),
+		refetchOnWindowFocus: ({ state }) =>
+			Boolean(automatic && slateInterval(state.data)),
 	});
-	const games = slateQuery.data ?? [];
+	const slate = needSlate ? slateQuery.data : undefined;
+	const empty = !linked && slate?.length === 0;
+	const datesQuery = useQuery({
+		queryKey: ["nhl", "dates"],
+		queryFn: ({ signal }) => loadGameDates(supabase as SupabaseClient, signal),
+		enabled: enabled && empty,
+		retry: false,
+		staleTime: 5 * 60_000,
+	});
 
-	const selectedGameId = routeGameId ? linkedId : (games[0]?.game_id ?? null);
-	// Same cache entry as linkedQuery on game links; loads the first game on day pages.
-	const gameQuery = useQuery(gameQueryOptions(selectedGameId));
-	const gameDetail = gameQuery.data?.detail ?? null;
-	const gameOdds = gameQuery.data?.odds ?? null;
-	const selectedGame =
-		gameQuery.data?.game ?? games.find((g) => g.game_id === selectedGameId);
-	const isGameLive = isLiveStatus(selectedGame?.status ?? "");
-
-	const isOnline = !slateQuery.isError && !gameQuery.isError;
-	const isScheduleLoading = slateDate === null || slateQuery.isLoading;
-	const isRefreshing = slateQuery.isFetching || gameQuery.isFetching;
-	const errorMsg = !supabase
-		? NOT_CONFIGURED
-		: slateQuery.isError
-			? `Error communicating with Supabase database: ${errorText(slateQuery.error)}`
-			: gameQuery.isError
-				? `Failed to load trajectory from Supabase: ${errorText(gameQuery.error)}`
-				: slateQuery.isSuccess && games.length === 0 && !routeGameId
-					? "No active or scheduled NHL games found in this date's schedule."
+	const firstId = routeGameId ? null : (slate?.[0]?.game_id ?? null);
+	const firstQuery = useQuery(gameOptions(firstId));
+	const gameQuery = routeGameId ? linkedQuery : firstQuery;
+	const selectedGameId = linkedId ?? firstId;
+	const selectedGame = gameQuery.data?.game;
+	const games = (slate ?? []).map((game) =>
+		game.game_id === selectedGame?.game_id ? selectedGame : game,
+	);
+	const canPoll = Boolean(
+		(selectedGame && pollInterval(selectedGame)) || slateInterval(slate),
+	);
+	const isRefreshing =
+		gameQuery.isFetching ||
+		(needSlate && slateQuery.isFetching) ||
+		(empty && datesQuery.isFetching);
+	const gameError =
+		gameQuery.isError || (firstId !== null && firstQuery.data === null);
+	const scheduleError = needSlate && slateQuery.isError;
+	const errorMsg = offline
+		? "You’re offline."
+		: gameError
+			? "Couldn’t update this game."
+			: scheduleError
+				? "Couldn’t update the schedule."
+				: empty && datesQuery.isError
+					? "Couldn’t find nearby game days."
 					: null;
 
-	const refresh = () => {
-		if (slateDate !== null) slateQuery.refetch();
+	function refresh() {
+		if (needSlate) slateQuery.refetch();
 		if (selectedGameId !== null) gameQuery.refetch();
-	};
+		if (empty) datesQuery.refetch();
+	}
 
 	return {
 		linked,
 		notFound,
+		waitingForLink,
 		selectedDate,
-		availableDates,
+		availableDates: datesQuery.data ?? [],
+		empty,
+		showSchedule: expanded || (showGames === null && empty),
 		games,
 		selectedGameId,
-		gameDetail,
-		gameOdds,
+		gameDetail: gameQuery.data?.detail,
+		gameOdds: gameQuery.data?.odds ?? null,
 		selectedGame,
-		isGameLive,
-		isOnline,
-		isScheduleLoading,
+		isGameLive: isLiveStatus(selectedGame?.status ?? ""),
+		offline,
+		canPoll,
+		lastUpdated: gameQuery.dataUpdatedAt,
+		isScheduleLoading: needSlate && slateQuery.isLoading,
 		isRefreshing,
 		isGameLoading: gameQuery.isLoading,
 		errorMsg,

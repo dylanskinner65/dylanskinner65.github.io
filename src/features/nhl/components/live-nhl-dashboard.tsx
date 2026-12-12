@@ -24,7 +24,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { DateStrip } from "@/features/nhl/components/date-strip";
+import { DateStrip, EmptyDay } from "@/features/nhl/components/date-strip";
 import { GameCarousel } from "@/features/nhl/components/game-carousel";
 import { PlayFeed } from "@/features/nhl/components/play-feed";
 import {
@@ -34,6 +34,7 @@ import {
 import { TeamStats } from "@/features/nhl/components/team-stats";
 import { WinProbabilityChart } from "@/features/nhl/components/win-probability-chart";
 import { useLiveNhl } from "@/features/nhl/hooks/use-live-nhl";
+import { dateLabel } from "@/features/nhl/utils/dates";
 import {
 	gamePath,
 	isNhlDate,
@@ -57,7 +58,7 @@ export function LiveNhlDashboard() {
 
 	const { resolvedTheme } = useTheme();
 	const [showGames, setShowGames] = useState<boolean | null>(null);
-	const [isPolling, setIsPolling] = useState(false);
+	const [isPolling, setIsPolling] = useState(true);
 	// Periods are open unless the reader collapsed them.
 	const [expandedPeriods, setExpandedPeriods] = useState<
 		Record<number, boolean>
@@ -75,6 +76,7 @@ export function LiveNhlDashboard() {
 	const {
 		linked,
 		notFound,
+		waitingForLink,
 		selectedDate,
 		availableDates,
 		games,
@@ -83,13 +85,22 @@ export function LiveNhlDashboard() {
 		gameOdds,
 		selectedGame,
 		isGameLive,
-		isOnline,
+		offline,
+		canPoll,
+		lastUpdated,
+		showSchedule,
+		empty,
 		isScheduleLoading,
 		isRefreshing,
 		isGameLoading,
 		errorMsg,
 		refresh,
-	} = useLiveNhl({ date, routeGameId, isPolling });
+	} = useLiveNhl({
+		date: date ?? location.state?.scheduleDate,
+		routeGameId,
+		isPolling,
+		showGames,
+	});
 
 	// Chart and play-log selection. The clicked play lives in the URL (?t=e<eventId>).
 	const momentId = parseMoment(searchParams.get("t"));
@@ -167,7 +178,7 @@ export function LiveNhlDashboard() {
 			),
 		);
 
-	const handleDateTabChange = (dateStr: string) => {
+	const handleDateChange = (dateStr: string) => {
 		setHovered(null);
 		setHiddenGame(null);
 		setShowGames(true);
@@ -178,8 +189,11 @@ export function LiveNhlDashboard() {
 		if (game) {
 			setHovered(null);
 			setHiddenGame(null);
-			setShowGames(null);
-			navigate(gamePath(gameId, game.away.abbrev, game.home.abbrev));
+			setShowGames(true);
+			// Keep the current selector mounted while the next game's details load.
+			navigate(gamePath(gameId, game.away.abbrev, game.home.abbrev), {
+				state: { scheduleDate: selectedDate },
+			});
 		}
 	};
 
@@ -242,10 +256,6 @@ export function LiveNhlDashboard() {
 	};
 
 	const colors = selectedGame && matchupColors(selectedGame, resolvedTheme);
-	const showSchedule =
-		showGames ??
-		(notFound ||
-			(!isScheduleLoading && !games.length && !selectedGame && isOnline));
 	const hasPlays = Boolean(gameDetail?.trajectory.length);
 	const upcoming = selectedGame && isPregame(selectedGame) && !hasPlays;
 	const unverified =
@@ -254,10 +264,8 @@ export function LiveNhlDashboard() {
 			gameDetail.trajectory.some(
 				({ prediction }) => prediction && !prediction.prediction_source,
 			));
-	const dateLabel = new Date(`${selectedDate}T12:00:00Z`).toLocaleDateString(
-		"en-US",
-		{ timeZone: "UTC", month: "short", day: "numeric", year: "numeric" },
-	);
+
+	const refreshedAt = new Date(lastUpdated);
 	return (
 		<div
 			style={
@@ -269,21 +277,63 @@ export function LiveNhlDashboard() {
 				<h1 className="font-serif text-3xl italic tracking-tight sm:text-4xl">
 					Live NHL
 				</h1>
+				{(selectedGame || canPoll) && (
+					<div className="order-last flex w-full flex-wrap items-center justify-between gap-x-2 sm:order-none sm:w-auto sm:flex-col lg:mr-auto lg:ml-4 lg:flex-row">
+						{selectedGame && (
+							<span className="text-xs text-muted-foreground">
+								Updated{" "}
+								<time
+									className="font-mono"
+									dateTime={refreshedAt.toISOString()}
+								>
+									{refreshedAt.toLocaleTimeString("en-US", {
+										timeZone: "America/New_York",
+										timeZoneName: "short",
+										hour: "numeric",
+										minute: "2-digit",
+										second: "2-digit",
+									})}
+								</time>
+							</span>
+						)}
+						{canPoll && (
+							<Button
+								size="sm"
+								variant="muted"
+								onClick={() => {
+									if (!isPolling && !offline) refresh();
+									setIsPolling(!isPolling);
+								}}
+							>
+								{isPolling ? "Pause" : "Resume"}
+								<span className="sr-only min-[376px]:not-sr-only">
+									{" "}
+									updates
+								</span>
+							</Button>
+						)}
+					</div>
+				)}
 				<div className="text-right">
 					<button
 						type="button"
-						aria-expanded={showSchedule}
+						aria-expanded={showSchedule && !waitingForLink}
+						disabled={waitingForLink}
 						aria-controls="nhl-schedule"
 						onClick={() => setShowGames(!showSchedule)}
 						className="ml-auto flex min-h-10 items-center justify-end gap-1.5 rounded-md text-xs text-muted-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
 					>
 						<CalendarDays className="size-4" aria-hidden="true" />
 						<span className="sr-only sm:not-sr-only">Games</span>
-						{routeGameId && !linked && isGameLoading ? (
-							"Loading…"
+						{waitingForLink ? (
+							isGameLoading ? (
+								"Loading…"
+							) : (
+								"Date unavailable"
+							)
 						) : (
 							<time className="font-mono" dateTime={selectedDate}>
-								{dateLabel}
+								{dateLabel(selectedDate)}
 							</time>
 						)}
 						<ChevronDown
@@ -299,11 +349,23 @@ export function LiveNhlDashboard() {
 				</div>
 			</header>
 
-			{errorMsg && !isOnline && (
-				<Alert variant="destructive" className="mb-4">
+			{errorMsg && (
+				<Alert className="mb-4">
 					<AlertTriangle />
 					<AlertDescription>
-						Couldn’t update NHL data. Try refreshing.
+						<p>
+							{errorMsg} {selectedGame && "Showing the last available score."}
+						</p>
+						{!offline && (
+							<Button
+								size="sm"
+								variant="outline"
+								onClick={refresh}
+								disabled={isRefreshing}
+							>
+								{isRefreshing ? "Retrying…" : "Retry"}
+							</Button>
+						)}
 					</AlertDescription>
 				</Alert>
 			)}
@@ -311,31 +373,38 @@ export function LiveNhlDashboard() {
 				<Alert className="mb-4">
 					<AlertTriangle />
 					<AlertDescription>
-						Game not found. Choose another game below.
+						Game not found. Choose another game from the schedule.
 					</AlertDescription>
 				</Alert>
 			)}
 
-			<nav id="nhl-schedule" aria-label="NHL schedule" hidden={!showSchedule}>
-				{showSchedule && (
-					<>
-						<DateStrip
-							availableDates={availableDates}
-							selectedDate={selectedDate}
-							onSelectDate={handleDateTabChange}
-						/>
-						<GameCarousel
-							games={games}
-							selectedDate={selectedDate}
-							selectedGameId={selectedGameId}
-							isScheduleLoading={isScheduleLoading}
-							onSelectGame={handleSelectGame}
-						/>
-					</>
-				)}
+			<nav
+				id="nhl-schedule"
+				aria-label="NHL schedule"
+				hidden={!showSchedule || waitingForLink}
+			>
+				<div className="mb-4 grid grid-cols-1 items-center gap-2 border-y py-2 lg:flex lg:justify-between">
+					<DateStrip
+						selectedDate={selectedDate}
+						onSelectDate={handleDateChange}
+					/>
+					{isScheduleLoading && selectedGame && (
+						<span role="status" className="text-sm text-muted-foreground">
+							Loading schedule…
+						</span>
+					)}
+					<GameCarousel
+						games={games}
+						selectedGameId={selectedGameId}
+						onSelectGame={handleSelectGame}
+					/>
+				</div>
 			</nav>
+			{empty && (
+				<EmptyDay selectedDate={selectedDate} availableDates={availableDates} />
+			)}
 
-			{(isGameLoading || (isOnline && isScheduleLoading && !selectedGame)) && (
+			{(isGameLoading || (isScheduleLoading && !selectedGame)) && (
 				<div role="status">
 					<span className="sr-only">Loading game…</span>
 					<Skeleton className="h-36 w-full" />
@@ -393,16 +462,6 @@ export function LiveNhlDashboard() {
 			<div className="flex flex-wrap items-center gap-x-1 gap-y-2 py-2">
 				{gameDetail && selectedGame && (
 					<>
-						{isGameLive && (
-							<Button
-								size="sm"
-								variant={isPolling ? "secondary" : "muted"}
-								aria-pressed={isPolling}
-								onClick={() => setIsPolling(!isPolling)}
-							>
-								Auto-refresh {isPolling ? "on" : "off"}
-							</Button>
-						)}
 						<Button size="sm" variant="muted" onClick={() => shareGame(false)}>
 							<Share2 />
 							Share
@@ -432,22 +491,22 @@ export function LiveNhlDashboard() {
 						</span>
 					</>
 				)}
-				<Button
-					className="ml-auto"
-					size="sm"
-					variant="muted"
-					onClick={refresh}
-					disabled={isRefreshing && isOnline}
-					aria-label="Refresh"
-					title="Refresh"
-				>
-					<RefreshCw
-						className={
-							isRefreshing && isOnline ? "motion-safe:animate-spin" : ""
-						}
-					/>
-					<span className="hidden sm:inline">Refresh</span>
-				</Button>
+				{!errorMsg && !isGameLoading && (selectedGame || empty) && (
+					<Button
+						className="ml-auto"
+						size="sm"
+						variant="muted"
+						onClick={refresh}
+						disabled={isRefreshing}
+						aria-label="Refresh"
+						title="Refresh"
+					>
+						<RefreshCw
+							className={isRefreshing ? "motion-safe:animate-spin" : ""}
+						/>
+						<span className="hidden sm:inline">Refresh</span>
+					</Button>
+				)}
 			</div>
 
 			{gameDetail && selectedGame && !upcoming && (
