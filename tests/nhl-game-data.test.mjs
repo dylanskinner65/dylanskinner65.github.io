@@ -330,19 +330,29 @@ test("time selection keeps missing goals, equal clock events, and IDs across fee
 	assert.equal(getAggregatedStats(revised, game, 1).away.goals, 1);
 });
 
-test("deltas require consecutive event matches and a real baseline", () => {
+test("chart changes require two adjacent live observations, never a pregame baseline", () => {
 	const pregame = row(0, 0.5, { prediction_stage: "pregame" });
-	const one = row(1, 0.75, { event_id: feed.plays[0].eventId });
-	const two = row(2, 0.25, { event_id: feed.plays[1].eventId });
-	const data = detail([pregame, one, two]);
-	assert.deepEqual(playChange(data, 0), { from: 50, to: 25, delta: -25 });
-	assert.deepEqual(playChange(data, 1), { from: 25, to: 75, delta: 50 });
-	assert.equal(playChange(data, 2), null);
-	assert.equal(probabilityLabel(data.trajectory[2]), "Carried forward");
-	assert.equal(playChange(detail([one]), 0), null);
-	assert.equal(playChange(detail([pregame, two]), 1), null);
-	assert.equal(playChange(detail([row(1, 0.52), two]), 1), null);
-	assert.equal(playChange(detail([one, row(2, 0.51)]), 1), null);
+	const one = row(1, 0.75, {
+		event_id: feed.plays[0].eventId,
+		prediction_source: "live",
+	});
+	const two = row(2, 0.25, {
+		event_id: feed.plays[1].eventId,
+		prediction_source: "live",
+	});
+	const [first, second, third] = detail([pregame, one, two]).trajectory;
+	assert.equal(playChange(first), null);
+	assert.deepEqual(playChange(second, first), { from: 25, to: 75, delta: 50 });
+	assert.equal(playChange(third, second), null);
+	assert.equal(probabilityLabel(third), "Carried forward");
+	for (const prior of [
+		pregame,
+		row(1, 0.52),
+		{ ...one, prediction_source: null },
+	]) {
+		const [previous, current] = detail([prior, two]).trajectory;
+		assert.equal(playChange(current, previous), null);
+	}
 });
 
 test("clocks count down and untimed shootout plays remain individually navigable", () => {
