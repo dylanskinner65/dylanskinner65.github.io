@@ -5,7 +5,13 @@ import {
 	RefreshCw,
 	Share2,
 } from "lucide-react";
-import { type CSSProperties, useRef, useState } from "react";
+import {
+	type CSSProperties,
+	useEffect,
+	useEffectEvent,
+	useRef,
+	useState,
+} from "react";
 import {
 	Navigate,
 	useLocation,
@@ -40,6 +46,7 @@ import {
 	startTime,
 } from "@/features/nhl/utils/plays";
 import { matchupColors } from "@/features/nhl/utils/teams";
+import { eventIndex } from "@/features/nhl/utils/timeline";
 import { useDocumentMeta } from "@/hooks/use-document-meta";
 
 export function LiveNhlDashboard() {
@@ -57,9 +64,9 @@ export function LiveNhlDashboard() {
 	>({});
 	const [hovered, setHovered] = useState<{
 		gameId: number;
-		index: number;
-		fromFeed: boolean;
+		eventId: number;
 	} | null>(null);
+	const [hiddenGame, setHiddenGame] = useState<number | null>(null);
 	const [shareFeedback, setShareFeedback] = useState("");
 	const shareTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -86,44 +93,68 @@ export function LiveNhlDashboard() {
 
 	// Chart and play-log selection. The clicked play lives in the URL (?t=e<eventId>).
 	const momentId = parseMoment(searchParams.get("t"));
-	const momentIndex =
-		gameDetail && momentId !== null
-			? gameDetail.trajectory.findIndex((play) => play.eventId === momentId)
-			: -1;
-	const clickedIndex = momentIndex >= 0 ? momentIndex : null;
+	const plays = gameDetail?.trajectory ?? [];
+	const clickedIndex = eventIndex(plays, momentId);
 	const hoveredIndex =
-		hovered && hovered.gameId === selectedGameId ? hovered.index : null;
-	const activeIndex = hoveredIndex !== null ? hoveredIndex : clickedIndex;
+		hovered?.gameId === selectedGameId
+			? eventIndex(plays, hovered.eventId)
+			: null;
+	const activeIndex = hoveredIndex ?? clickedIndex;
+	const hideFuture = clickedIndex !== null && hiddenGame === selectedGameId;
+	// A feed correction can remove the pinned event during a replay.
+	if (
+		hiddenGame !== null &&
+		gameDetail &&
+		momentId !== null &&
+		clickedIndex === null
+	)
+		setHiddenGame(null);
 
-	// Open the period holding a play the reader points at, if they had collapsed it.
-	const revealPlay = (index: number) => {
-		const period = gameDetail?.trajectory[index]?.period;
-		if (period !== undefined && expandedPeriods[period] === false) {
-			setExpandedPeriods((prev) => ({ ...prev, [period]: true }));
-		}
-	};
-	const setHoveredIndex = (index: number | null, fromFeed = false) => {
-		if (index === null || selectedGameId === null) {
+	const setHoveredIndex = (index: number | null) => {
+		const play = index === null ? null : plays[index];
+		if (!play || selectedGameId === null) {
 			setHovered(null);
-			return;
+		} else if (hoveredIndex !== index) {
+			setHovered({ gameId: selectedGameId, eventId: play.eventId });
 		}
-		setHovered({ gameId: selectedGameId, index, fromFeed });
-		revealPlay(index);
 	};
 	const setClickedIndex = (index: number | null) => {
 		if (!selectedGame) return;
-		const event = index === null ? undefined : gameDetail?.trajectory[index];
-		if (index !== null) revealPlay(index);
+		setHovered(null);
+		const params = new URLSearchParams(searchParams);
+		if (index === null) {
+			params.delete("t");
+			setHiddenGame(null);
+		} else {
+			const event = plays[index];
+			params.set("t", `e${event.eventId}`);
+			if (expandedPeriods[event.period] === false)
+				setExpandedPeriods((prev) => ({ ...prev, [event.period]: true }));
+		}
 		navigate(
-			gamePath(
-				selectedGame.game_id,
-				selectedGame.away.abbrev,
-				selectedGame.home.abbrev,
-				event?.eventId,
-			),
-			{ replace: true },
+			{
+				pathname: gamePath(
+					selectedGame.game_id,
+					selectedGame.away.abbrev,
+					selectedGame.home.abbrev,
+				),
+				search: params.toString(),
+				hash: location.hash,
+			},
+			{ replace: true, preventScrollReset: true },
 		);
 	};
+
+	const clearMoment = useEffectEvent((event: KeyboardEvent) => {
+		if (event.key !== "Escape" || event.defaultPrevented) return;
+		if (clickedIndex !== null) setClickedIndex(null);
+		else setHovered(null);
+	});
+	useEffect(() => {
+		document.addEventListener("keydown", clearMoment);
+		return () => document.removeEventListener("keydown", clearMoment);
+	}, []);
+
 	const togglePeriod = (period: number) =>
 		setExpandedPeriods((prev) => ({
 			...prev,
@@ -137,12 +168,16 @@ export function LiveNhlDashboard() {
 		);
 
 	const handleDateTabChange = (dateStr: string) => {
+		setHovered(null);
+		setHiddenGame(null);
 		setShowGames(true);
 		navigate(`/live-nhl/${dateStr}`);
 	};
 	const handleSelectGame = (gameId: number) => {
 		const game = games.find((item) => item.game_id === gameId);
 		if (game) {
+			setHovered(null);
+			setHiddenGame(null);
 			setShowGames(null);
 			navigate(gamePath(gameId, game.away.abbrev, game.home.abbrev));
 		}
@@ -155,7 +190,7 @@ export function LiveNhlDashboard() {
 		canonicalUrl = "/live-nhl";
 	} else if (routeGameId && linked && gameDetail) {
 		const params = new URLSearchParams(searchParams);
-		if (params.has("t") && momentIndex < 0) params.delete("t");
+		if (params.has("t") && clickedIndex === null) params.delete("t");
 		const query = params.toString();
 		canonicalUrl =
 			gamePath(routeGameId, linked.game.away.abbrev, linked.game.home.abbrev) +
@@ -192,7 +227,7 @@ export function LiveNhlDashboard() {
 			);
 		const text = state.upcoming
 			? `${selectedGame.away.abbrev} at ${selectedGame.home.abbrev}, ${startTime(selectedGame)}`
-			: `${selectedGame.away.abbrev} ${state.away}, ${selectedGame.home.abbrev} ${state.home} (${state.clock}), win probability on dylanskinner.dev`;
+			: `${selectedGame.away.abbrev} ${state.away}, ${selectedGame.home.abbrev} ${state.home} (${state.clock}${state.remaining ? " left" : ""}), win probability on dylanskinner.dev`;
 		try {
 			if (navigator.share)
 				await navigator.share({ title: gameTitle, text, url });
@@ -229,7 +264,7 @@ export function LiveNhlDashboard() {
 				{ "--away": colors?.away, "--home": colors?.home } as CSSProperties
 			}
 		>
-			{redirect && <Navigate to={redirect} replace />}
+			{redirect && <Navigate to={redirect + location.hash} replace />}
 			<header className="mb-4 flex flex-wrap items-center justify-between gap-1">
 				<h1 className="font-serif text-3xl italic tracking-tight sm:text-4xl">
 					Live NHL
@@ -331,7 +366,14 @@ export function LiveNhlDashboard() {
 							gameDetail={gameDetail}
 							selectedGame={selectedGame}
 							activeIndex={activeIndex}
-							readoutIndex={hovered?.fromFeed ? clickedIndex : activeIndex}
+							key={selectedGame.game_id}
+							clickedIndex={clickedIndex}
+							isGameLive={isGameLive}
+							hideFuture={hideFuture}
+							onToggleFuture={() => {
+								if (clickedIndex === null) setClickedIndex(0);
+								setHiddenGame(hideFuture ? null : selectedGameId);
+							}}
 							onHoverPlay={setHoveredIndex}
 							onSelectPlay={setClickedIndex}
 						/>
@@ -369,6 +411,7 @@ export function LiveNhlDashboard() {
 							<>
 								<Button
 									size="sm"
+									className="min-h-11"
 									variant="muted"
 									onClick={() => shareGame(true)}
 								>
@@ -376,10 +419,11 @@ export function LiveNhlDashboard() {
 								</Button>
 								<Button
 									size="sm"
+									className="min-h-11"
 									variant="link"
 									onClick={() => setClickedIndex(null)}
 								>
-									Clear selection
+									{isGameLive ? "Return to live" : "Clear selection"}
 								</Button>
 							</>
 						)}
@@ -427,7 +471,9 @@ export function LiveNhlDashboard() {
 					{hasPlays && (
 						<div className="mt-5 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] xl:gap-14">
 							<PlayFeed
-								trajectory={gameDetail.trajectory}
+								trajectory={
+									hideFuture ? plays.slice(0, clickedIndex + 1) : plays
+								}
 								selectedGame={selectedGame}
 								activeIndex={activeIndex}
 								clickedIndex={clickedIndex}
@@ -435,7 +481,7 @@ export function LiveNhlDashboard() {
 								onTogglePeriod={togglePeriod}
 								onExpandAll={() => setExpandedPeriods({})}
 								onCollapseAll={collapseAllPeriods}
-								onHoverPlay={(index) => setHoveredIndex(index, true)}
+								onHoverPlay={setHoveredIndex}
 								onSelectPlay={setClickedIndex}
 							/>
 							<TeamStats

@@ -77,6 +77,7 @@ export interface PlayEvent {
 	/** Number of plays since the last snapshot, inclusive of this snapshot. */
 	snapshotSpan: number | null;
 	eventId: number;
+	periodSeconds: number;
 	seconds_elapsed: number;
 	seconds_remaining: number;
 	period: number;
@@ -120,12 +121,4 @@ export interface AggregatedStats {
 export interface DualTeamStats {
 	home: AggregatedStats;
 	away: AggregatedStats;
-}
-
-export interface CoordinatePoint {
-	x: number;
-	y: number;
-	pt: PlayEvent;
-	probability: number;
-	idx: number;
 }

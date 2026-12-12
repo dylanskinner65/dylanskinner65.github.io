@@ -1,5 +1,4 @@
 import type {
-	CoordinatePoint,
 	DualTeamStats,
 	Game,
 	GameDetail,
@@ -23,8 +22,8 @@ export const formatAmericanOdds = (decimal: number | undefined): string => {
 /**
  * Parse a standard NHL time string ("MM:SS") into elapsed seconds in the period
  */
-export const parseTimeInPeriod = (timeStr: string): number => {
-	if (!/^\d{1,2}:[0-5]\d$/.test(timeStr)) return 0;
+export const parseTimeInPeriod = (timeStr: string): number | null => {
+	if (!/^\d{1,2}:[0-5]\d$/.test(timeStr)) return null;
 	const parts = timeStr.split(":");
 	return Number.parseInt(parts[0], 10) * 60 + Number.parseInt(parts[1], 10);
 };
@@ -225,21 +224,21 @@ export function periodLabel({
 				? "OT"
 				: `${period - 3}OT`;
 }
-export function playClock(play: PlayEvent) {
-	return play.period_type === "SO" || !play.timeInPeriod
+export function playClock(play: PlayEvent, withUnits = false) {
+	return play.period_type === "SO" || !play.timeRemaining
 		? periodLabel(play)
-		: `${periodLabel(play)} · ${play.timeInPeriod}`;
+		: `${periodLabel(play)} · ${play.timeRemaining}${withUnits ? " left" : ""}`;
 }
-export function probabilityLabel(play: PlayEvent) {
+export function probabilityLabel(play: PlayEvent, compact = false) {
 	if (!play.prediction) return "Unavailable";
-	const label =
-		play.alignment === "pregame"
-			? "Pregame"
-			: play.probabilityState === "carried"
-				? "Carried forward"
-				: play.alignment === "event_id"
-					? "Snapshot"
-					: "Approximate";
+	if (play.alignment === "pregame") return "Pregame";
+	const approximate = play.alignment === "event_count";
+	if (play.probabilityState === "carried")
+		return approximate && !compact
+			? "Carried forward · Approximate"
+			: "Carried forward";
+	if (compact && approximate) return "Approximate";
+	const label = approximate ? "Update · Approximate" : "Update";
 	return play.snapshotSpan && play.snapshotSpan > 1
 		? `${label} · ${play.snapshotSpan} plays`
 		: label;
@@ -253,7 +252,7 @@ export function getGameStatusText(
 ) {
 	if (!game || !detail) return "VS";
 	const event = detail.trajectory[index ?? detail.trajectory.length - 1];
-	const latest = index == null || index === detail.trajectory.length - 1;
+	const latest = index == null;
 	if ((event && isResult(event)) || (latest && isFinal(game))) {
 		const end = game.period >= 4 ? game : (event ?? game);
 		return end.period <= 3 ? "FINAL" : `FINAL / ${periodLabel(end)}`;
@@ -269,34 +268,11 @@ export function getGameStatusText(
 	return latest && live ? `LIVE / ${label}` : label;
 }
 
-/**
- * Map coordinates for win probability SVG trajectory chart
- */
-export const getCoordinates = (traj: PlayEvent[]): CoordinatePoint[] => {
-	if (!traj || traj.length === 0) return [];
-
-	const svgWidth = 800;
-	const svgHeight = 250;
-	const maxTime = 3600; // 60 minutes
-
-	return traj.flatMap((pt, i) => {
-		if (pt.home_win_prob === null) return [];
-		// Map X based on elapsed time (up to 3600s or maximum elapsed in OT)
-		const seconds = pt.seconds_elapsed;
-		const tMax = Math.max(maxTime, traj[traj.length - 1].seconds_elapsed);
-		const x = (seconds / tMax) * (svgWidth - 40) + 20; // 20px padding left/right
-
-		// Map Y based on win probability (0 is at top, so subtract from height)
-		const y = svgHeight - (pt.home_win_prob * (svgHeight - 40) + 20);
-
-		return [{ x, y, pt, idx: i, probability: pt.home_win_prob }];
-	});
-};
-
 /** A completed game may have a result row, or end at the last horn. */
 export function isResult(play: PlayEvent) {
 	return (
 		play.event_type === "GAME-END" ||
+		(play.period_type === "SO" && play.away_score !== play.home_score) ||
 		(play.event_type === "GOAL" && play.period_type === "OT") ||
 		(play.event_type === "PERIOD-END" &&
 			play.period >= 3 &&
@@ -333,14 +309,10 @@ export function scoreboardState(
 ) {
 	const selected = index === null ? undefined : detail.trajectory[index];
 	const play = selected ?? detail.trajectory.at(-1);
-	const final =
-		Boolean(play && isResult(play)) ||
-		(isFinal(game) &&
-			(!selected ||
-				(play?.period_type === "SO" && play === detail.trajectory.at(-1))));
+	const final = Boolean(play && isResult(play)) || (!selected && isFinal(game));
 	const prediction = final || !play ? detail.pregame : play.prediction;
 	let clock: string;
-	let remaining = false;
+
 	if (final) {
 		clock = getGameStatusText(detail, game, index, live).replace(
 			"FINAL",
@@ -355,19 +327,19 @@ export function scoreboardState(
 	} else if (play?.event_type === "PERIOD-END") {
 		clock = getGameStatusText(detail, game, index, live);
 	} else if (game.period_type !== "SO" && game.clock?.timeRemaining) {
-		remaining = true;
 		clock = `${periodLabel(game)} · ${game.clock.timeRemaining}`;
 	} else {
 		clock = play ? playClock(play) : periodLabel(game);
 	}
 	return {
+		final,
 		away: selected?.away_score ?? game.away.score,
 		home: selected?.home_score ?? game.home.score,
 		prediction,
 		pregame: final || !play || play.alignment === "pregame",
 		label: play && !final ? probabilityLabel(play) : null,
 		clock,
-		remaining,
+		remaining: clock.includes("·"),
 		live: live && !selected && !final,
 		upcoming: !play && isPregame(game),
 	};

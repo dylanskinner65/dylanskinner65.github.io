@@ -115,9 +115,12 @@ export function PlayFeed({
 												return (
 													<button
 														type="button"
-														key={realIdx}
-														onMouseEnter={() => onHoverPlay(realIdx)}
-														onMouseLeave={() => onHoverPlay(null)}
+														key={event.eventId}
+														onPointerEnter={(e) => {
+															if (e.pointerType === "mouse")
+																onHoverPlay(realIdx);
+														}}
+														onPointerLeave={() => onHoverPlay(null)}
 														onClick={() =>
 															onSelectPlay(
 																realIdx === clickedIndex ? null : realIdx,
@@ -159,36 +162,28 @@ export function PlayFeed({
 																		Final
 																	</span>
 																);
-															const prob = event.home_win_prob;
-															if (prob === null)
+															const prob =
+																event.prediction?.away_win_probability;
+															if (prob == null)
 																return (
 																	<span className="text-xs text-muted-foreground">
 																		Unavailable
 																	</span>
 																);
-															const isHomeFavored = prob >= 0.5;
-															const displayProb = isHomeFavored
-																? prob
-																: 1 - prob;
-															const displayTeamAbbrev = isHomeFavored
-																? selectedGame.home.abbrev
-																: selectedGame.away.abbrev;
 															return (
 																<div className="max-w-24 text-right space-y-0.5 md:space-y-1 font-bold pl-2">
 																	<span className="text-xs text-muted-foreground">
-																		{displayTeamAbbrev}
+																		{selectedGame.away.abbrev}
 																		<br />
 																		{probabilityLabel(event)}
 																	</span>
 																	<p
 																		className="font-mono text-sm"
 																		style={{
-																			color: isHomeFavored
-																				? "var(--home)"
-																				: "var(--away)",
+																			color: "var(--away)",
 																		}}
 																	>
-																		{(displayProb * 100).toFixed(1)}%
+																		{(prob * 100).toFixed(1)}%
 																	</p>
 																</div>
 															);

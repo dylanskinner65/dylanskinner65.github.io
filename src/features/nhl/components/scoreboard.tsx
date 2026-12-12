@@ -111,11 +111,17 @@ export function Scoreboard({
 									{state.home}
 								</span>
 							</div>
-							<p className="mt-1 text-xs text-muted-foreground">
-								{state.live && (
+							<p className="mt-1 min-h-8 text-xs text-muted-foreground">
+								{(state.live || state.remaining) && (
 									<span className="block font-medium text-foreground">
-										<span className="mr-1 inline-block size-1.5 rounded-full bg-success" />
-										{state.remaining ? "Live · Time left" : "Live"}
+										{state.live && (
+											<span className="mr-1 inline-block size-1.5 rounded-full bg-success" />
+										)}
+										{state.live
+											? state.remaining
+												? "Live · Time left"
+												: "Live"
+											: "Time left"}
 									</span>
 								)}
 								<span className={cn(state.clock.includes("·") && "font-mono")}>
