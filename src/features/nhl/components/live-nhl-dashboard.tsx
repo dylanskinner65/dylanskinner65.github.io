@@ -423,7 +423,9 @@ export function LiveNhlDashboard() {
 			ref={root}
 			// A short loading or pregame panel mustn't remove a classic scrollbar
 			// and change the dashboard width or cross the split threshold.
-			className="@container/dashboard [html:has(&)]:overflow-y-scroll"
+			// Radix compensates for the scrollbar with a body margin while a
+			// dialog is open. Hide the root scrollbar then to avoid double spacing.
+			className="@container/dashboard [html:has(&)]:overflow-y-scroll [html:has(body[data-scroll-locked]_&)]:overflow-y-hidden"
 			style={
 				{ "--away": colors?.away, "--home": colors?.home } as CSSProperties
 			}
@@ -441,7 +443,9 @@ export function LiveNhlDashboard() {
 							!hasPlays && !isGameLoading && "opacity-50",
 						)}
 					>
-						<legend className="sr-only">Game view</legend>
+						<legend className="sr-only">
+							Game view{!hasPlays && " · Available when plays arrive"}
+						</legend>
 						{(["timeline", "replay", "shots"] as const).map((option) => (
 							<button
 								key={option}

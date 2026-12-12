@@ -426,7 +426,7 @@ export function PlayFeed({
 				ref={scroller}
 				key={scoringOnly ? "goals" : "all"}
 				className={cn(
-					"overflow-y-auto [overflow-anchor:none] lg:h-0 lg:max-h-none lg:flex-1",
+					"relative overflow-y-auto [overflow-anchor:none] lg:h-0 lg:max-h-none lg:flex-1",
 					scoringOnly ? "max-h-[65svh]" : "max-h-96 scroll-pt-11",
 				)}
 			>
