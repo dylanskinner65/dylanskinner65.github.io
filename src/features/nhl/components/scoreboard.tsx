@@ -1,265 +1,209 @@
-import { Activity } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { WinProbabilityGauge } from "@/features/nhl/components/win-probability-gauge";
-import type { Game, GameDetail, GameOdds } from "@/features/nhl/types";
+import { TeamLogo } from "@/features/nhl/components/team-logo";
+import type { Game, GameDetail, GameOdds, Team } from "@/features/nhl/types";
 import {
 	formatAmericanOdds,
-	getGameStatusText,
+	scoreboardState,
+	startTime,
 } from "@/features/nhl/utils/plays";
+import { cn } from "@/lib/utils";
+
+function percentage(value: number) {
+	return `${(value * 100).toFixed(1)}%`;
+}
+
+function TeamLine({
+	team,
+	side,
+	chance,
+	pregame,
+}: {
+	team: Team;
+	side: "away" | "home";
+	chance?: number;
+	pregame: boolean;
+}) {
+	const nickname =
+		team.name.match(
+			/(?:Red Wings|Maple Leafs|Golden Knights|Blue Jackets|Hockey Club|\S+)$/,
+		)?.[0] ?? team.abbrev;
+	return (
+		<div
+			className={cn(
+				"flex min-w-0 flex-col items-center gap-1 text-center @lg:flex-row @lg:gap-3 @lg:text-left",
+				side === "home" && "@lg:flex-row-reverse @lg:text-right",
+			)}
+		>
+			<TeamLogo
+				team={team}
+				className="h-12 w-19 max-w-full @lg:w-16 @2xl:h-16 @2xl:w-20 @4xl:h-18 @4xl:w-26"
+			/>
+			<div className="min-w-0">
+				<h2 className="font-sans text-sm font-medium tracking-tight @lg:font-serif @lg:text-xl @lg:font-normal @lg:italic @2xl:text-2xl @4xl:text-3xl">
+					<span className="@4xl:hidden" aria-hidden="true">
+						{nickname.length > 10 ? team.abbrev : nickname}
+					</span>
+					<span className="sr-only @4xl:not-sr-only">{team.name}</span>
+				</h2>
+				<p
+					className="font-mono text-base font-medium tabular-nums @lg:text-lg"
+					style={{ color: `var(--${side})` }}
+				>
+					<span className="sr-only">
+						{pregame ? "Pregame win probability " : "Win probability "}
+					</span>
+					{chance == null ? "—" : percentage(chance)}
+				</p>
+			</div>
+		</div>
+	);
+}
 
 interface ScoreboardProps {
 	gameDetail: GameDetail;
 	selectedGame: Game;
-	gameOdds: GameOdds | null;
 	activeIndex: number | null;
-	hasMoment: boolean;
 	isGameLive: boolean;
-	isPolling: boolean;
-	shareFeedback: string;
-	onShare: (moment: boolean) => void;
-	onTogglePolling: () => void;
 }
 
 export function Scoreboard({
 	gameDetail,
-	selectedGame,
-	gameOdds,
+	selectedGame: game,
 	activeIndex,
-	hasMoment,
 	isGameLive,
-	isPolling,
-	shareFeedback,
-	onShare,
-	onTogglePolling,
 }: ScoreboardProps) {
-	const event =
-		activeIndex === null ? undefined : gameDetail.trajectory[activeIndex];
-	const prior = (side: "home" | "away") => {
-		const prob = gameDetail.pregame?.[`${side}_win_probability`];
-		return prob == null
-			? "Pregame unavailable"
-			: `Pregame ${Math.round(prob * 100)}%`;
-	};
-	const unverified = [
-		gameDetail.pregame,
-		...gameDetail.trajectory.map((play) => play.prediction),
-	].some((row) => row && !row.prediction_source);
+	const state = scoreboardState(game, gameDetail, activeIndex, isGameLive);
+	const { prediction, pregame, upcoming } = state;
 	return (
-		<Card className="relative block overflow-hidden p-4 md:p-6">
-			<div className="flex flex-wrap justify-end items-center gap-2 mb-4">
-				<Button size="sm" variant="outline" onClick={() => onShare(false)}>
-					Share
-				</Button>
-				{hasMoment && (
-					<Button size="sm" variant="outline" onClick={() => onShare(true)}>
-						Share this moment
-					</Button>
-				)}
-				<span role="status" className="text-xs">
-					{shareFeedback}
-				</span>
-				{isGameLive && (
-					<Button
-						size="sm"
-						variant={isPolling ? "default" : "outline"}
-						onClick={onTogglePolling}
-					>
-						<Activity />
-						{isPolling ? "Real-time updates ON" : "Turn real-time ON"}
-					</Button>
-				)}
-			</div>
-
-			{/* Desktop Scoreboard Layout */}
-			<div className="hidden md:flex flex-row justify-between items-center gap-6 mt-6 md:mt-0">
-				{/* Away Team Details */}
-				<div className="flex items-center gap-4 flex-1 justify-end font-bold">
-					<div className="text-right">
-						<h4 className="text-2xl font-semibold">{selectedGame.away.name}</h4>
-						<p className="text-xs text-muted-foreground font-medium">
-							{prior("away")}
-						</p>
-					</div>
-					<img src={selectedGame.away.logo} alt="" className="w-20 h-20" />
-					<span className="text-5xl font-semibold">
-						{event?.away_score ?? selectedGame.away.score}
-					</span>
-				</div>
-
-				{/* Matchup Mid-Separator */}
-				<div className="text-center shrink-0 flex flex-col items-center justify-center">
-					{(() => {
-						const statusText = getGameStatusText(
-							gameDetail,
-							selectedGame,
-							activeIndex,
-							isGameLive,
-						);
-						const isLiveOrIntermission =
-							statusText.startsWith("LIVE") ||
-							statusText.includes("Intermission") ||
-							statusText.includes("Period");
-						const isFinal = statusText.includes("FINAL");
-
-						return (
-							<span
-								className={`px-3.5 py-1.5 rounded-lg border text-xs font-semibold ${
-									isLiveOrIntermission
-										? "bg-primary/10 border-primary/20 text-primary"
-										: isFinal
-											? "bg-foreground/5 border-foreground/5 text-muted-foreground font-semibold"
-											: "bg-foreground/5 border-foreground/5 text-muted-foreground"
-								}`}
+		<section aria-label="Scoreboard" className="py-4 @lg:py-6">
+			<div className="grid grid-cols-[1fr_auto_1fr] items-center @lg:gap-3">
+				<TeamLine
+					team={game.away}
+					side="away"
+					pregame={pregame}
+					chance={prediction?.away_win_probability}
+				/>
+				<div
+					className={cn(
+						"text-center @lg:flex @lg:min-h-21 @lg:w-32 @lg:flex-col @lg:justify-center",
+						isGameLive || upcoming ? "w-28" : "w-20",
+					)}
+				>
+					{upcoming ? (
+						<>
+							<p className="text-xs text-muted-foreground">Starts at</p>
+							<time
+								dateTime={game.start_time}
+								className="font-mono text-sm @lg:text-base"
 							>
-								{statusText}
-							</span>
-						);
-					})()}
-					{gameOdds && (
-						<div className="mt-3.5 inline-flex flex-col items-center px-3 py-1.5 rounded-xl bg-foreground/[0.03] border border-foreground/5 text-xs font-semibold text-muted-foreground select-none">
-							<div className="text-xs text-muted-foreground mb-0.5 font-semibold">
-								{gameOdds.bookmaker} ·{" "}
-								{gameOdds.is_closing ? "Closing line" : "Opening line"}
-							</div>
-							<div className="flex gap-2">
+								{startTime(game)}
+							</time>
+						</>
+					) : (
+						<>
+							<div className="flex items-center justify-center gap-1 font-mono text-3xl leading-tight tracking-tight tabular-nums @lg:gap-3 @lg:text-4xl @lg:leading-tight">
 								<span>
-									{selectedGame.away.abbrev}{" "}
-									{formatAmericanOdds(gameOdds.away_moneyline)}
+									<span className="sr-only">{game.away.abbrev} </span>
+									{state.away}
 								</span>
-								<span className="opacity-35 font-normal">|</span>
+								<span className="h-0.5 w-4 shrink-0 bg-muted-foreground/50" />
 								<span>
-									{selectedGame.home.abbrev}{" "}
-									{formatAmericanOdds(gameOdds.home_moneyline)}
+									<span className="sr-only">{game.home.abbrev} </span>
+									{state.home}
 								</span>
 							</div>
-							{gameOdds.over_under && (
-								<div className="text-xs text-muted-foreground mt-0.5">
-									O/U {gameOdds.over_under}
-								</div>
-							)}
-						</div>
+							<p className="mt-1 text-xs text-muted-foreground">
+								{state.live && (
+									<span className="block font-medium text-foreground">
+										<span className="mr-1 inline-block size-1.5 rounded-full bg-success" />
+										{state.remaining ? "Live · Time left" : "Live"}
+									</span>
+								)}
+								<span className={cn(state.clock.includes("·") && "font-mono")}>
+									{state.clock}
+								</span>
+							</p>
+						</>
 					)}
 				</div>
-
-				{/* Home Team Details */}
-				<div className="flex items-center gap-4 flex-1 justify-start font-bold">
-					<span className="text-5xl font-semibold">
-						{event?.home_score ?? selectedGame.home.score}
-					</span>
-					<img src={selectedGame.home.logo} alt="" className="w-20 h-20" />
-					<div className="text-left">
-						<h4 className="text-2xl font-semibold">{selectedGame.home.name}</h4>
-						<p className="text-xs text-muted-foreground font-medium">
-							{prior("home")}
-						</p>
-					</div>
-				</div>
+				<TeamLine
+					team={game.home}
+					side="home"
+					pregame={pregame}
+					chance={prediction?.home_win_probability}
+				/>
 			</div>
+			<p className="mt-2 text-center text-xs text-muted-foreground">
+				{prediction
+					? pregame
+						? "Pregame win probability"
+						: state.label
+					: pregame
+						? "Pregame estimate unavailable"
+						: "No estimate for this play"}
+			</p>
+		</section>
+	);
+}
 
-			{/* Mobile Scoreboard Layout (Classic Horizontal Row) */}
-			<div className="flex md:hidden flex-row justify-between items-center w-full gap-2 font-bold mt-8">
-				{/* Away Team (Compact) */}
-				<div className="flex flex-col items-center flex-1 min-w-0">
-					<img src={selectedGame.away.logo} alt="" className="w-12 h-12" />
-					<span className="text-sm font-semibold mt-1 truncate max-w-full">
-						{selectedGame.away.abbrev}
-					</span>
-					<span className="text-xs text-muted-foreground font-semibold mt-0.5">
-						{prior("away")}
-					</span>
-				</div>
-
-				{/* Away Score */}
-				<div className="text-3xl font-semibold font-mono shrink-0 px-2">
-					{event?.away_score ?? selectedGame.away.score}
-				</div>
-
-				{/* Mid Divider & Time */}
-				<div className="flex flex-col items-center shrink-0 px-1 text-center justify-center">
-					{(() => {
-						const statusText = getGameStatusText(
-							gameDetail,
-							selectedGame,
-							activeIndex,
-							isGameLive,
-						);
-						const isLiveOrIntermission =
-							statusText.startsWith("LIVE") ||
-							statusText.includes("Intermission") ||
-							statusText.includes("Period");
-						const isFinal = statusText.includes("FINAL");
-
-						return (
-							<span
-								className={`px-2 py-0.5 rounded border text-xs font-semibold ${
-									isLiveOrIntermission
-										? "bg-primary/10 border-primary/20 text-primary"
-										: isFinal
-											? "bg-foreground/5 border-foreground/5 text-muted-foreground font-semibold"
-											: "bg-foreground/5 border-foreground/5 text-muted-foreground"
-								}`}
-							>
-								{statusText}
-							</span>
-						);
-					})()}
-				</div>
-
-				{/* Home Score */}
-				<div className="text-3xl font-semibold font-mono shrink-0 px-2">
-					{event?.home_score ?? selectedGame.home.score}
-				</div>
-
-				{/* Home Team (Compact) */}
-				<div className="flex flex-col items-center flex-1 min-w-0">
-					<img src={selectedGame.home.logo} alt="" className="w-12 h-12" />
-					<span className="text-sm font-semibold mt-1 truncate max-w-full">
-						{selectedGame.home.abbrev}
-					</span>
-					<span className="text-xs text-muted-foreground font-semibold mt-0.5">
-						{prior("home")}
-					</span>
-				</div>
-			</div>
-
-			{gameOdds && (
-				<div className="flex md:hidden flex-col items-center mt-4 p-2.5 rounded-xl bg-foreground/[0.03] border border-foreground/5 text-xs font-semibold text-muted-foreground w-full select-none">
-					<div className="text-xs text-muted-foreground mb-0.5 font-semibold">
-						{gameOdds.bookmaker} ·{" "}
-						{gameOdds.is_closing ? "Closing line" : "Opening line"}
-					</div>
-					<div className="flex gap-2">
-						<span>
-							{selectedGame.away.abbrev}{" "}
-							{formatAmericanOdds(gameOdds.away_moneyline)}
-						</span>
-						<span className="opacity-35 font-normal">|</span>
-						<span>
-							{selectedGame.home.abbrev}{" "}
-							{formatAmericanOdds(gameOdds.home_moneyline)}
-						</span>
-						{gameOdds.over_under && (
-							<>
-								<span className="opacity-35 font-normal">|</span>
-								<span>O/U {gameOdds.over_under}</span>
-							</>
-						)}
-					</div>
-				</div>
-			)}
-
-			<WinProbabilityGauge
-				activeIndex={activeIndex}
-				gameDetail={gameDetail}
-				selectedGame={selectedGame}
-			/>
-			{unverified && (
-				<p className="text-xs text-muted-foreground text-center mt-2">
-					Some predictions have an unverified source and may have been
-					reconstructed after the game.
-				</p>
-			)}
-		</Card>
+export function PregameComparison({
+	game,
+	detail,
+	odds,
+}: {
+	game: Game;
+	detail: GameDetail;
+	odds: GameOdds | null;
+}) {
+	const closing =
+		odds?.is_closing && detail.closing?.prediction_source === "live";
+	const model = closing ? detail.closing : detail.pregame;
+	// Divide each implied probability by their sum to remove the bookmaker's margin.
+	const away = odds
+		? odds.home_moneyline / (odds.home_moneyline + odds.away_moneyline)
+		: null;
+	return (
+		<div className="mx-auto max-w-lg py-4">
+			<h2 className="mb-3 text-center font-serif text-xl italic sm:text-2xl">
+				Model vs. market
+			</h2>
+			<table className="w-full text-center text-sm">
+				<thead>
+					<tr>
+						<th>{game.away.abbrev}</th>
+						<th className="font-normal text-muted-foreground">Source</th>
+						<th>{game.home.abbrev}</th>
+					</tr>
+				</thead>
+				<tbody className="font-mono tabular-nums">
+					<tr className="border-t">
+						<td>{model ? percentage(model.away_win_probability) : "—"}</td>
+						<th className="py-2 font-sans font-normal">
+							{closing ? "Closing model" : "Pregame model"}
+						</th>
+						<td>{model ? percentage(model.home_win_probability) : "—"}</td>
+					</tr>
+					<tr className="border-t">
+						<td>{away == null ? "—" : percentage(away)}</td>
+						<th className="py-2 font-sans font-normal">Market</th>
+						<td>{away == null ? "—" : percentage(1 - away)}</td>
+					</tr>
+				</tbody>
+			</table>
+			<p className="mt-2 text-center text-xs leading-relaxed text-muted-foreground">
+				{odds ? (
+					<>
+						{odds.bookmaker} · {odds.is_closing ? "Closing" : "Opening"} line ·{" "}
+						{game.away.abbrev} {formatAmericanOdds(odds.away_moneyline)} ·{" "}
+						{game.home.abbrev} {formatAmericanOdds(odds.home_moneyline)}
+						{odds.over_under != null && ` · O/U ${odds.over_under}`}
+						<br />
+						Market probabilities exclude the bookmaker’s margin.
+						{odds.is_placeholder == null && " Historical odds are unverified."}
+					</>
+				) : (
+					"Market odds unavailable."
+				)}
+			</p>
+		</div>
 	);
 }

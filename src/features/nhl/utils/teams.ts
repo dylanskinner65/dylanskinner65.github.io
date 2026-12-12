@@ -1,76 +1,39 @@
-export const TEAM_COLORS: Record<string, { main: string; secondary: string }> =
-	{
-		"Anaheim Ducks": { main: "#FF8C00", secondary: "#000000" },
-		"Arizona Coyotes": { main: "#8C2633", secondary: "#E2D6B5" },
-		"Boston Bruins": { main: "#FFB81C", secondary: "#000000" },
-		"Buffalo Sabres": { main: "#00539b", secondary: "#FCB514" },
-		"Calgary Flames": { main: "#C8102E", secondary: "#F1BE48" },
-		"Carolina Hurricanes": { main: "#CC0000", secondary: "#8E8E90" },
-		"Chicago Blackhawks": { main: "#CF0A2C", secondary: "#000000" },
-		"Colorado Avalanche": { main: "#6F263D", secondary: "#236192" },
-		"Columbus Blue Jackets": { main: "#002654", secondary: "#CE1126" },
-		"Dallas Stars": { main: "#006847", secondary: "#8F8F8C" },
-		"Detroit Red Wings": { main: "#CE1126", secondary: "#FFFFFF" },
-		"Edmonton Oilers": { main: "#FF4C00", secondary: "#041E42" },
-		"Florida Panthers": { main: "#C8102E", secondary: "#041E42" },
-		"Los Angeles Kings": { main: "#A2AAAD", secondary: "#111111" },
-		"Minnesota Wild": { main: "#154734", secondary: "#A6192E" },
-		"Montreal Canadiens": { main: "#AF1E2D", secondary: "#192168" },
-		"Nashville Predators": { main: "#FFB81C", secondary: "#041E42" },
-		"New Jersey Devils": { main: "#CE1126", secondary: "#000000" },
-		"New York Islanders": { main: "#00539B", secondary: "#F47D30" },
-		"New York Rangers": { main: "#0038A8", secondary: "#CE1126" },
-		"Ottawa Senators": { main: "#E31837", secondary: "#C69214" },
-		"Philadelphia Flyers": { main: "#F74902", secondary: "#000000" },
-		"Pittsburgh Penguins": { main: "#FCB514", secondary: "#000000" },
-		"San Jose Sharks": { main: "#006D75", secondary: "#EA7200" },
-		"Seattle Kraken": { main: "#35a4b8", secondary: "#001628" },
-		"St. Louis Blues": { main: "#002F87", secondary: "#FCB514" },
-		"Tampa Bay Lightning": { main: "#002868", secondary: "#FFFFFF" },
-		"Toronto Maple Leafs": { main: "#003E7E", secondary: "#FFFFFF" },
-		"Vancouver Canucks": { main: "#00205B", secondary: "#00843D" },
-		"Vegas Golden Knights": { main: "#B4975A", secondary: "#333F42" },
-		"Washington Capitals": { main: "#CF0A2C", secondary: "#041E42" },
-		"Winnipeg Jets": { main: "#004C97", secondary: "#041E42" },
+import type { Game, Team } from "@/features/nhl/types";
 
-		// Abbreviation mappings for robust matching
-		ANA: { main: "#FF8C00", secondary: "#000000" },
-		ARI: { main: "#8C2633", secondary: "#E2D6B5" },
-		BOS: { main: "#FFB81C", secondary: "#000000" },
-		BUF: { main: "#00539b", secondary: "#FCB514" },
-		CGY: { main: "#C8102E", secondary: "#F1BE48" },
-		CAR: { main: "#CC0000", secondary: "#8E8E90" },
-		CHI: { main: "#CF0A2C", secondary: "#000000" },
-		COL: { main: "#6F263D", secondary: "#236192" },
-		CBJ: { main: "#002654", secondary: "#CE1126" },
-		DAL: { main: "#006847", secondary: "#8F8F8C" },
-		DET: { main: "#CE1126", secondary: "#FFFFFF" },
-		EDM: { main: "#FF4C00", secondary: "#041E42" },
-		FLA: { main: "#C8102E", secondary: "#041E42" },
-		LAK: { main: "#A2AAAD", secondary: "#111111" },
-		MIN: { main: "#154734", secondary: "#A6192E" },
-		MTL: { main: "#AF1E2D", secondary: "#192168" },
-		NSH: { main: "#FFB81C", secondary: "#041E42" },
-		NJD: { main: "#CE1126", secondary: "#000000" },
-		NYI: { main: "#00539B", secondary: "#F47D30" },
-		NYR: { main: "#0038A8", secondary: "#CE1126" },
-		OTT: { main: "#E31837", secondary: "#C69214" },
-		PHI: { main: "#F74902", secondary: "#000000" },
-		PIT: { main: "#FCB514", secondary: "#000000" },
-		SJS: { main: "#006D75", secondary: "#EA7200" },
-		SEA: { main: "#35a4b8", secondary: "#001628" },
-		STL: { main: "#002F87", secondary: "#FCB514" },
-		TBL: { main: "#002868", secondary: "#FFFFFF" },
-		TOR: { main: "#003E7E", secondary: "#FFFFFF" },
-		VAN: { main: "#00205B", secondary: "#00843D" },
-		VGK: { main: "#B4975A", secondary: "#333F42" },
-		WSH: { main: "#CF0A2C", secondary: "#041E42" },
-		WPG: { main: "#004C97", secondary: "#041E42" },
-	};
-
-// Helper to dynamically resolve team color by name or abbreviation
-export const getTeamColor = (teamName: string, abbrev: string): string => {
-	return TEAM_COLORS[teamName]?.main || TEAM_COLORS[abbrev]?.main || "#3b82f6";
+const TEAM_COLORS: Record<string, { main: string; secondary: string }> = {
+	ANA: { main: "#FF8C00", secondary: "#000000" },
+	ARI: { main: "#8C2633", secondary: "#E2D6B5" },
+	BOS: { main: "#FFB81C", secondary: "#000000" },
+	BUF: { main: "#00539b", secondary: "#FCB514" },
+	CGY: { main: "#C8102E", secondary: "#F1BE48" },
+	CAR: { main: "#CC0000", secondary: "#8E8E90" },
+	CHI: { main: "#CF0A2C", secondary: "#000000" },
+	COL: { main: "#6F263D", secondary: "#236192" },
+	CBJ: { main: "#002654", secondary: "#CE1126" },
+	DAL: { main: "#006847", secondary: "#8F8F8C" },
+	DET: { main: "#CE1126", secondary: "#FFFFFF" },
+	EDM: { main: "#FF4C00", secondary: "#041E42" },
+	FLA: { main: "#C8102E", secondary: "#041E42" },
+	LAK: { main: "#A2AAAD", secondary: "#111111" },
+	MIN: { main: "#154734", secondary: "#A6192E" },
+	MTL: { main: "#AF1E2D", secondary: "#192168" },
+	NSH: { main: "#FFB81C", secondary: "#041E42" },
+	NJD: { main: "#CE1126", secondary: "#000000" },
+	NYI: { main: "#00539B", secondary: "#F47D30" },
+	NYR: { main: "#0038A8", secondary: "#CE1126" },
+	OTT: { main: "#E31837", secondary: "#C69214" },
+	PHI: { main: "#F74902", secondary: "#000000" },
+	PIT: { main: "#FCB514", secondary: "#000000" },
+	SJS: { main: "#006D75", secondary: "#EA7200" },
+	SEA: { main: "#35a4b8", secondary: "#001628" },
+	STL: { main: "#002F87", secondary: "#FCB514" },
+	TBL: { main: "#002868", secondary: "#FFFFFF" },
+	TOR: { main: "#003E7E", secondary: "#FFFFFF" },
+	VAN: { main: "#00205B", secondary: "#00843D" },
+	UTA: { main: "#69B3E7", secondary: "#010101" },
+	VGK: { main: "#B4975A", secondary: "#333F42" },
+	WSH: { main: "#CF0A2C", secondary: "#041E42" },
+	WPG: { main: "#004C97", secondary: "#041E42" },
 };
 
 export const TEAM_ABBREVIATIONS: Record<string, string> = {
@@ -104,6 +67,8 @@ export const TEAM_ABBREVIATIONS: Record<string, string> = {
 	"Tampa Bay Lightning": "TBL",
 	"Toronto Maple Leafs": "TOR",
 	"Vancouver Canucks": "VAN",
+	"Utah Mammoth": "UTA",
+	"Utah Hockey Club": "UTA",
 	"Vegas Golden Knights": "VGK",
 	"Washington Capitals": "WSH",
 	"Winnipeg Jets": "WPG",
@@ -140,17 +105,57 @@ const mix = (hex: string, toward: number, t: number): string =>
  * A team colour that stays readable as text on the given card colour:
  * lightened on dark cards, darkened on light ones, until it reaches 4.5:1.
  */
-export const readableTeamColor = (hex: string, card: string): string => {
+export const readableTeamColor = (
+	hex: string,
+	card: string,
+	minimum = 4.5,
+): string => {
 	const toward = luminance(card) > 0.5 ? 0 : 255;
 	for (let t = 0; t <= 1; t += 0.05) {
 		const c = mix(hex, toward, t);
-		if (contrast(c, card) >= 4.5) return c;
+		if (contrast(c, card) >= minimum) return c;
 	}
 	return toward === 0 ? "#000000" : "#ffffff";
 };
 
-/** CSS variables for a team colour as text in both themes. */
-export const teamInkVars = (hex: string): Record<string, string> => ({
-	"--team-ink": readableTeamColor(hex, "#ffffff"),
-	"--team-ink-dark": readableTeamColor(hex, "#141821"),
-});
+function palette(team: Team) {
+	return TEAM_COLORS[team.abbrev] ?? TEAM_COLORS[TEAM_ABBREVIATIONS[team.name]];
+}
+
+// Check the colours after contrast adjustment. Two different navies, for
+// example, may be almost identical once lightened on the dark sheet.
+function similar(a: string, b: string) {
+	return [1, 3, 5].every(
+		(i) =>
+			Math.abs(
+				Number.parseInt(a.slice(i, i + 2), 16) -
+					Number.parseInt(b.slice(i, i + 2), 16),
+			) < 85,
+	);
+}
+
+/** One pair for the scoreboard, chart and stats on both paper and sheet. */
+export function matchupColors(game: Game, theme: "dark" | "light") {
+	const background = theme === "dark" ? "#141821" : "#f7f6f2";
+	const away = palette(game.away);
+	const home = palette(game.home);
+	// Leave headroom on the tinted selected row and for thin chart strokes.
+	const ink = (hex: string) =>
+		readableTeamColor(hex, background, theme === "dark" ? 6 : 5.1);
+	const left = away ? ink(away.main) : theme === "dark" ? "#8fb0ff" : "#3a5bd9";
+	const right = home
+		? ink(home.main)
+		: theme === "dark"
+			? "#e8e6df"
+			: "#15181f";
+	if (!similar(left, right)) return { away: left, home: right };
+	if (home) {
+		const alternate = ink(home.secondary);
+		if (!similar(left, alternate)) return { away: left, home: alternate };
+	}
+	if (away) {
+		const alternate = ink(away.secondary);
+		if (!similar(alternate, right)) return { away: alternate, home: right };
+	}
+	return { away: "var(--primary)", home: "var(--foreground)" };
+}

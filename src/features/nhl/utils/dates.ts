@@ -14,19 +14,19 @@ export const getDayInfo = (dateStr: string) => {
 	const yesterday = shiftNhlDate(today, -1);
 	const tomorrow = shiftNhlDate(today, 1);
 
-	let dayName = d.toLocaleDateString([], { weekday: "short" }).toUpperCase();
+	let dayName = d.toLocaleDateString([], { weekday: "short" });
 	if (dateStr === today) {
-		dayName = "TODAY";
+		dayName = "Today";
 	} else if (dateStr === yesterday) {
-		dayName = "YESTERDAY";
+		dayName = "Yesterday";
 	} else if (dateStr === tomorrow) {
-		dayName = "TOMORROW";
+		dayName = "Tomorrow";
 	}
 
 	return {
 		dateStr,
 		dayName,
 		dayNum: d.getDate(),
-		monthName: d.toLocaleDateString([], { month: "short" }).toUpperCase(),
+		monthName: d.toLocaleDateString([], { month: "short" }),
 	};
 };
