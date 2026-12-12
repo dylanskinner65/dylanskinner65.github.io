@@ -5,6 +5,7 @@ import {
 	gamePath,
 	gameSearch,
 	isNhlDate,
+	nhlDate,
 	parseGameId,
 	parseMoment,
 } from "@/features/nhl/utils/links";
@@ -49,6 +50,7 @@ interface ScheduleState {
 export function nhlRoute(
 	{ date, gameId }: { date?: string; gameId?: string },
 	{ state, search }: Location<ScheduleState | null>,
+	openedOn = nhlDate(),
 ) {
 	const params = new URLSearchParams(search);
 	const requested = params.get("view");
@@ -56,8 +58,12 @@ export function nhlRoute(
 		requested === "replay" || requested === "shots" ? requested : "timeline";
 	const invalidDate = Boolean(date && !isNhlDate(date));
 	const linked = Boolean(gameId);
-	const initialId = invalidDate ? undefined : state?.initialGameId;
-	const scheduleDate = state?.scheduleDate;
+	// Reloading the landing page should resolve today's slate again. Preserve
+	// explicit dates, game links and games still being watched across midnight.
+	const expired =
+		!date && !linked && state?.scheduleDate && state.scheduleDate < openedOn;
+	const initialId = invalidDate || expired ? undefined : state?.initialGameId;
+	const scheduleDate = expired ? undefined : state?.scheduleDate;
 	return {
 		params,
 		view,
@@ -134,6 +140,8 @@ export function nhlLinks(
 	// Opening a dedicated schedule is a navigation. Browsing within it,
 	// including to a nearby non-empty day, only updates that entry.
 	function scheduleLink(day: string, openMobile = false) {
+		// A failed permalink remains reachable with Back after opening today's games.
+		const openSchedule = openMobile || waitingForLink;
 		let to = { pathname: `/live-nhl/${day}`, search: daySearch, hash };
 		if (selectedGameId !== null && !notFound && !waitingForLink) {
 			// A bare date may still be loading its first game's feed.
@@ -153,9 +161,9 @@ export function nhlLinks(
 				...state,
 				scheduleDate: day,
 				showGames: true,
-				mobileSchedule: openMobile || route.mobileSchedule,
+				mobileSchedule: openSchedule || route.mobileSchedule,
 			},
-			replace: !openMobile,
+			replace: !openSchedule,
 			preventScrollReset: true,
 		};
 	}

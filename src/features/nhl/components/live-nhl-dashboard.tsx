@@ -42,6 +42,7 @@ import {
 	gamePath,
 	isNhlDate,
 	NHL_SITE_URL,
+	nhlDate,
 } from "@/features/nhl/utils/links";
 import {
 	nhlLinks,
@@ -62,7 +63,8 @@ import { useDocumentMeta } from "@/hooks/use-document-meta";
 export function LiveNhlDashboard() {
 	const location = useLocation();
 	const navigate = useNavigate();
-	const route = nhlRoute(useParams(), location);
+	const [openedOn] = useState(() => nhlDate());
+	const route = nhlRoute(useParams(), location, openedOn);
 	const { view, hideFuture } = route;
 
 	const { resolvedTheme } = useTheme();

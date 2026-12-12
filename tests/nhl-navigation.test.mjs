@@ -184,3 +184,37 @@ test("a dedicated schedule opens once, Back restores the browsed list, then the 
 	assert.equal(route().eventId, 14);
 	assert.equal(route().scheduleDate, undefined);
 });
+
+test("a new day expires only the landing page's automatic game", () => {
+	const location = {
+		search: "",
+		state: { initialGameId: a.game_id, scheduleDate: day },
+	};
+	const tomorrow = "2026-12-08";
+	assert.equal(nhlRoute({}, location, day).selectedGameId, a.game_id);
+	const refreshed = nhlRoute({}, location, tomorrow);
+	assert.equal(refreshed.selectedGameId, null);
+	assert.equal(refreshed.scheduleDate, undefined);
+	const explicit = nhlRoute({ date: day }, location, tomorrow);
+	assert.equal(explicit.selectedGameId, a.game_id);
+	assert.equal(explicit.scheduleDate, day);
+	const game = nhlRoute({ gameId: "22" }, location, tomorrow);
+	assert.equal(game.selectedGameId, b.game_id);
+	assert.equal(game.scheduleDate, day);
+});
+
+test("opening today's games after a load error keeps the permalink in Back history", async (t) => {
+	const { router, route, links, follow } = fixture(
+		t,
+		"/live-nhl/game/11/wsh-van?view=shots&t=e448",
+	);
+	await follow(
+		links({ waitingForLink: true, selectedGame: undefined }).scheduleLink(day),
+	);
+	assert.equal(route().scheduleDate, day);
+	assert.equal(route().mobileSchedule, true);
+	await router.navigate(-1);
+	assert.equal(route().selectedGameId, a.game_id);
+	assert.equal(route().eventId, 448);
+	assert.equal(route().view, "shots");
+});
