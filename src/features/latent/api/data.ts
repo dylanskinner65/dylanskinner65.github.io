@@ -1,7 +1,11 @@
 // Loaders for the latent-space map built by scripts/latent/build_latent.py.
 // Everything is fetched from /latent/ on demand and cached for the session.
 
-import { embedStatic, WordPiece } from "@/features/latent/utils/tokenizer";
+import {
+	embedStatic,
+	normalize,
+	WordPiece,
+} from "@/features/latent/utils/tokenizer";
 
 export interface LatentTopic {
 	id: string;
@@ -105,30 +109,59 @@ export const loadTrajectory = () =>
 	});
 
 const STOP_WORDS = new Set(
-	"the a an and or of to in on for with how what which is are do does i my me you it this that can should why when where who use using about into from by".split(
+	"the a an and or of to in on for with how what which is are do does i my me you it this that can should why when where who use using about into from by s make making best tell show find give please".split(
 		" ",
 	),
 );
 
-const wordsOf = (text: string) =>
-	new Set(text.toLowerCase().match(/[a-z][a-z0-9]+/g) ?? []);
+function wordsOf(text: string) {
+	return new Set(normalize(text).match(/\b[a-z0-9]*[a-z][a-z0-9]*\b/g) ?? []);
+}
 
-/**
- * True when a content word of the query (3+ letters, not a stop word) starts
- * the same way as a word on the site. Five-letter prefixes let "bayes" match
- * "bayesian" and "knots" match "knot". Checked on scripts/latent/eval_queries.json
- * plus everyday queries: every real query passes; gibberish and off-topic ones
- * ("zzqxv", "banana bread recipe", "lorem ipsum") don't.
- */
-function sharesAWord(query: string, siteWords: Set<string>) {
-	const words = [...wordsOf(query)].filter(
-		(w) => w.length >= 3 && !STOP_WORDS.has(w),
+// Titles, headings and topic labels are strong signals, even for short
+// technical terms. A stray word from an excerpt is weaker evidence.
+function buildQueryFilter(layout: LatentLayout) {
+	const labels = wordsOf(
+		[
+			...layout.topics.map((t) => t.label),
+			...layout.docs.map((d) => d.title),
+			...layout.chunks.map((c) => c.heading),
+		].join(" "),
 	);
-	return words.some((w) => {
-		const prefix = w.slice(0, 5);
-		for (const s of siteWords) if (s.startsWith(prefix)) return true;
-		return false;
-	});
+	const excerpts = wordsOf(
+		[
+			...layout.docs.map((d) => d.description),
+			...layout.chunks.map((c) => c.snippet),
+		].join(" "),
+	);
+
+	// Some subjects appear only as abbreviations in the short excerpts.
+	for (const [abbreviation, meaning] of Object.entries({
+		mlb: "major league baseball",
+		nhl: "national hockey league",
+		ai: "artificial intelligence",
+		llm: "large language model",
+	})) {
+		if (labels.has(abbreviation) || excerpts.has(abbreviation)) {
+			for (const word of wordsOf(meaning)) excerpts.add(word);
+		}
+	}
+
+	return (query: string) => {
+		const terms = [...wordsOf(query)].filter((w) => !STOP_WORDS.has(w));
+		if (!terms.length) return false;
+		let matches = 0;
+		for (const term of terms) {
+			if (labels.has(term)) return true;
+			// "bayes" can match "bayesian", but a nonsense suffix cannot
+			// match just because its first five characters were familiar.
+			if (term.length >= 5) {
+				for (const label of labels) if (label.startsWith(term)) return true;
+			}
+			if (excerpts.has(term)) matches++;
+		}
+		return matches * 2 >= terms.length;
+	};
 }
 
 export interface SearchHit {
@@ -168,12 +201,7 @@ export const loadSearch = () =>
 		if (vocab.length !== size)
 			throw new Error("search vocab does not match the manifest");
 		const tokenizer = new WordPiece(vocab);
-		const siteWords = wordsOf(
-			[
-				...layout.docs.map((d) => `${d.title} ${d.description ?? ""}`),
-				...layout.chunks.map((c) => `${c.heading ?? ""} ${c.snippet}`),
-			].join(" "),
-		);
+		const isRelevant = buildQueryFilter(layout);
 		const scales = new Float32Array(modelBuf, 0, size);
 		const rows = new Int8Array(modelBuf, size * 4, size * dims);
 		const sections = new Int8Array(vectorsBuf);
@@ -183,11 +211,17 @@ export const loadSearch = () =>
 
 		return {
 			search(query, limit = 6) {
-				// The static model returns confident-looking neighbours for any
-				// string, gibberish included. Only search when the query shares at
-				// least one word with the site (the "nothing close" state otherwise).
-				if (!sharesAWord(query, siteWords)) return null;
-				const q = embedStatic(tokenizer, rows, scales, dims, query);
+				// The model always finds neighbours, even for nonsense.
+				if (!isRelevant(query)) return null;
+				// Short acronyms alone have other meanings in the static model.
+				const term = query.trim().toLowerCase();
+				const text =
+					term === "rl"
+						? "reinforcement learning"
+						: term === "ml"
+							? "machine learning"
+							: query;
+				const q = embedStatic(tokenizer, rows, scales, dims, text);
 				if (!q.some((x) => x !== 0)) return null; // nothing the model knows
 				const sectionScores = new Float32Array(n);
 				for (let i = 0; i < n; i++) {

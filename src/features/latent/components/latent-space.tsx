@@ -78,8 +78,8 @@ export interface LatentSpaceProps {
 	/** Allow wheel/pinch zoom (off where the map sits in a scrolling page). */
 	zoom?: boolean;
 	onSelect?: (chunk: number) => void;
-	/** Last line of the hover card: what a click on a dot does. */
-	selectHint?: string;
+	/** Reading in place is safe on the first tap. Preview before navigating away. */
+	selection?: "read" | "navigate";
 	/** Called when WebGL is unavailable, so the page can show a list instead. */
 	onUnsupported?: () => void;
 	className?: string;
@@ -89,6 +89,7 @@ interface Hover {
 	chunk: number;
 	x: number;
 	y: number;
+	touch: boolean;
 }
 
 export function LatentSpace({
@@ -99,7 +100,7 @@ export function LatentSpace({
 	replayKey = 0,
 	zoom = false,
 	onSelect,
-	selectHint = "click to open",
+	selection = "navigate",
 	onUnsupported,
 	className,
 }: LatentSpaceProps) {
@@ -265,7 +266,8 @@ export function LatentSpace({
 		const v = new THREE.Vector3();
 		let pointer: { x: number; y: number } | null = null;
 		let hovered = -1;
-		let down: { x: number; y: number } | null = null;
+		let down: { id: number; x: number; y: number } | null = null;
+		let touch = false;
 		const local = (e: PointerEvent) => {
 			const r = renderer.domElement.getBoundingClientRect();
 			return { x: e.clientX - r.left, y: e.clientY - r.top };
@@ -293,25 +295,45 @@ export function LatentSpace({
 			if (i < 0) setHover(null);
 		};
 		const onMove = (e: PointerEvent) => {
-			if (e.pointerType === "mouse") pointer = local(e);
+			const p = local(e);
+			if (down && Math.hypot(p.x - down.x, p.y - down.y) > 6) down = null;
+			if (e.pointerType === "mouse") {
+				touch = false;
+				pointer = p;
+			}
 		};
-		const onLeave = () => {
+		const clearPointer = () => {
+			down = null;
 			pointer = null;
 			setHovered(-1);
 		};
+		const onLeave = (e: PointerEvent) => {
+			// Touch sends pointerleave immediately after pointerup. Keep a
+			// navigation preview alive until the next tap.
+			if (e.pointerType === "mouse") clearPointer();
+		};
 		const onDown = (e: PointerEvent) => {
-			down = local(e);
+			down =
+				e.isPrimary && e.button === 0 ? { id: e.pointerId, ...local(e) } : null;
 		};
 		const onUp = (e: PointerEvent) => {
+			if (down?.id !== e.pointerId) return;
 			const p = local(e);
-			if (!down || Math.hypot(p.x - down.x, p.y - down.y) > 6) return;
+			const moved = Math.hypot(p.x - down.x, p.y - down.y);
+			down = null;
+			if (moved > 6) return;
 			const i = pick(p);
-			if (e.pointerType !== "mouse" && i !== hovered) {
-				// touch: first tap shows the card, a second tap opens it
+			if (
+				selection === "navigate" &&
+				e.pointerType !== "mouse" &&
+				(!touch || i !== hovered)
+			) {
+				touch = true;
 				pointer = p;
 				setHovered(i);
 				return;
 			}
+			if (e.pointerType !== "mouse") clearPointer();
 			if (i >= 0) live.current.onSelect?.(i);
 		};
 		const el = renderer.domElement;
@@ -319,6 +341,7 @@ export function LatentSpace({
 		el.addEventListener("pointerleave", onLeave);
 		el.addEventListener("pointerdown", onDown);
 		el.addEventListener("pointerup", onUp);
+		el.addEventListener("pointercancel", clearPointer);
 
 		// camera flight towards whatever is lit
 		const target = new THREE.Vector3();
@@ -464,10 +487,11 @@ export function LatentSpace({
 				setHover((h) =>
 					h &&
 					h.chunk === hovered &&
+					h.touch === touch &&
 					Math.abs(h.x - x) < 0.5 &&
 					Math.abs(h.y - y) < 0.5
 						? h
-						: { chunk: hovered, x, y },
+						: { chunk: hovered, x, y, touch },
 				);
 			}
 		};
@@ -483,6 +507,7 @@ export function LatentSpace({
 			el.removeEventListener("pointerleave", onLeave);
 			el.removeEventListener("pointerdown", onDown);
 			el.removeEventListener("pointerup", onUp);
+			el.removeEventListener("pointercancel", clearPointer);
 			controls.dispose();
 			pointGeo.dispose();
 			pointMat.dispose();
@@ -491,7 +516,7 @@ export function LatentSpace({
 			renderer.dispose();
 			el.remove();
 		};
-	}, [layout, trajectory, zoom, onUnsupported]);
+	}, [layout, trajectory, zoom, onUnsupported, selection]);
 
 	const chunk = hover ? layout.chunks[hover.chunk] : null;
 	const doc = chunk ? layout.docs[chunk.doc] : null;
@@ -531,7 +556,13 @@ export function LatentSpace({
 							§ <MarkdownText content={chunk.heading} />
 						</div>
 					)}
-					<div className="mt-1 text-muted-foreground">{selectHint}</div>
+					<div className="mt-1 text-muted-foreground">
+						{selection === "read"
+							? "click to read this section"
+							: hover.touch
+								? "tap again to open"
+								: "click to open"}
+					</div>
 				</div>
 			)}
 		</div>

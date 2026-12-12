@@ -3,6 +3,7 @@ import {
 	type ReactNode,
 	useCallback,
 	useEffect,
+	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
@@ -40,6 +41,7 @@ import {
 	LatentSpace,
 	TOPIC_COLORS,
 } from "@/features/latent/components/latent-space";
+import { TopicIndex } from "@/features/latent/components/topic-index";
 import { fmtDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { MarkdownText } from "@/registry/markdown-text";
@@ -125,13 +127,18 @@ export function LatentExplorer({
 	const [replayKey, setReplayKey] = useState(0);
 	const [selected, setSelected] = useState<number | null>(null);
 	const paneRef = useRef<HTMLElement>(null);
+	const returnTo = useRef<HTMLButtonElement | null>(null);
 
 	const [query, setQuery] = useState("");
 	const [engine, setEngine] = useState<LatentSearch | null>(null);
 	const [engineState, setEngineState] = useState<
 		"idle" | "loading" | "ready" | "failed"
 	>("idle");
-	const [result, setResult] = useState<SearchResult | null>(null);
+	const [searchTerm, setSearchTerm] = useState("");
+	const result = useMemo(
+		() => (searchTerm && engine ? engine.search(searchTerm, 6) : null),
+		[searchTerm, engine],
+	);
 
 	// the search model is ~4 MB, so fetch it only once someone starts to search
 	const wakeSearch = useCallback(() => {
@@ -149,10 +156,10 @@ export function LatentExplorer({
 		if (!engine) return;
 		const q = query.trim();
 		if (!q) {
-			setResult(null);
+			setSearchTerm("");
 			return;
 		}
-		const t = window.setTimeout(() => setResult(engine.search(q, 6)), 90);
+		const t = window.setTimeout(() => setSearchTerm(q), 90);
 		return () => window.clearTimeout(t);
 	}, [engine, query]);
 
@@ -179,19 +186,39 @@ export function LatentExplorer({
 	const open = useCallback(
 		(chunk: number) => {
 			if (!layout) return;
-			if (panel) {
-				setSelected(chunk);
-				if (!window.matchMedia("(min-width: 64rem)").matches)
-					paneRef.current?.scrollIntoView({
-						behavior: window.matchMedia("(prefers-reduced-motion: reduce)")
-							.matches
-							? "auto"
-							: "smooth",
-					});
-			} else navigate(layout.docs[layout.chunks[chunk].doc].href);
+			if (panel) setSelected(chunk);
+			else navigate(layout.docs[layout.chunks[chunk].doc].href);
 		},
 		[layout, navigate, panel],
 	);
+
+	function openFromList(chunk: number, button: HTMLButtonElement) {
+		returnTo.current = button;
+		setSelected(chunk);
+	}
+
+	// Keep the source list mounted so Close can restore the exact row and
+	// expanded document, even after following several neighbouring sections.
+	useLayoutEffect(() => {
+		const pane = paneRef.current;
+		if (!pane) return;
+		if (selected !== null) {
+			pane.querySelector("article")?.focus({ preventScroll: true });
+			if (!window.matchMedia("(min-width: 64rem)").matches) {
+				pane.scrollIntoView({
+					behavior: window.matchMedia("(prefers-reduced-motion: reduce)")
+						.matches
+						? "auto"
+						: "smooth",
+				});
+			}
+		} else if (document.activeElement !== pane.querySelector("input")) {
+			const source = returnTo.current;
+			if (source?.isConnected) source.focus();
+			else pane.focus({ preventScroll: true });
+			returnTo.current = null;
+		}
+	}, [selected]);
 
 	if (error)
 		return (
@@ -201,9 +228,10 @@ export function LatentExplorer({
 				</EmptyDescription>
 			</Empty>
 		);
-	if (layout && unsupported) return <LatentFallbackList layout={layout} />;
+	if (layout && unsupported && !panel)
+		return <LatentFallbackList layout={layout} />;
 
-	const map = layout && (
+	const map = !unsupported && layout && (
 		<LatentSpace
 			layout={layout}
 			trajectory={trajectory}
@@ -212,7 +240,7 @@ export function LatentExplorer({
 			replayKey={replayKey}
 			zoom={zoom}
 			onSelect={open}
-			selectHint={panel ? "click to read it beside the map" : undefined}
+			selection={panel ? "read" : "navigate"}
 			onUnsupported={onUnsupported}
 			className={cn("absolute inset-0", mapClassName)}
 		/>
@@ -224,7 +252,7 @@ export function LatentExplorer({
 			onSubmit={(e) => {
 				e.preventDefault();
 				const q = query.trim();
-				const top = (q && engine ? engine.search(q, 1) : result)?.docs[0];
+				const top = q && engine ? engine.search(q, 1)?.docs[0] : null;
 				if (top) navigate(layout.docs[top.doc].href);
 			}}
 		>
@@ -240,6 +268,7 @@ export function LatentExplorer({
 					onChange={(e) => {
 						wakeSearch();
 						setQuery(e.target.value);
+						returnTo.current = null;
 						setSelected(null);
 					}}
 					onKeyDown={(e) => {
@@ -257,7 +286,8 @@ export function LatentExplorer({
 					)}
 					{engineState === "failed" && "search didn’t load; pick a topic below"}
 					{engineState === "ready" &&
-						query &&
+						searchTerm &&
+						searchTerm === query.trim() &&
 						!result &&
 						"nothing close; try “PPO” or “knots”"}
 				</InputGroupAddon>
@@ -281,23 +311,30 @@ export function LatentExplorer({
 		return (
 			<div
 				className={cn(
-					"grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,24rem)]",
+					!unsupported &&
+						"grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,24rem)]",
 					className,
 				)}
 			>
-				<div className="relative h-[60svh] min-h-[320px] overflow-hidden rounded-xl border bg-card lg:h-[calc(100svh-22rem)] lg:min-h-[420px]">
-					{map}
-					<div className="absolute bottom-3 left-3">{replay}</div>
-				</div>
+				{!unsupported && (
+					<div className="relative h-[60svh] min-h-[320px] overflow-hidden rounded-xl border bg-card lg:h-[calc(100svh-22rem)] lg:min-h-[420px]">
+						{map}
+						<div className="absolute bottom-3 left-3">{replay}</div>
+					</div>
+				)}
 				{layout && (
 					<aside
 						aria-label="Reading pane"
+						tabIndex={-1}
 						ref={paneRef}
-						className="flex min-h-0 scroll-mt-6 flex-col gap-5 lg:h-[calc(100svh-22rem)] lg:min-h-[420px]"
+						className="flex min-h-0 scroll-mt-6 flex-col gap-5 focus:not-focus-visible:outline-none lg:h-[calc(100svh-22rem)] lg:min-h-[420px]"
 					>
 						{searchField}
-						<div className="min-h-0 flex-1 overflow-y-auto lg:pr-1">
-							{selected !== null ? (
+						{selected !== null && (
+							<div
+								key={selected}
+								className="min-h-0 flex-1 overflow-y-auto lg:pr-1"
+							>
 								<SelectedSection
 									layout={layout}
 									chunk={selected}
@@ -305,22 +342,34 @@ export function LatentExplorer({
 									onSelect={setSelected}
 									onClose={() => setSelected(null)}
 								/>
-							) : result ? (
-								<PaneSection label={`Closest to “${query.trim()}”`}>
+							</div>
+						)}
+						<div
+							key={result ? `results-${searchTerm}` : "index"}
+							hidden={selected !== null}
+							className="min-h-0 flex-1 overflow-y-auto lg:pr-1"
+						>
+							{result ? (
+								<PaneSection label={`Closest to “${searchTerm}”`}>
 									<ChunkRows
 										layout={layout}
 										chunks={result.docs.map((h) => h.chunk)}
-										onSelect={setSelected}
+										onSelect={openFromList}
 									/>
 								</PaneSection>
 							) : (
 								<TopicIndex
 									layout={layout}
 									topic={topic}
-									onTopic={(t) => {
-										setQuery("");
-										setTopic(t);
-									}}
+									onSelect={openFromList}
+									onTopic={
+										unsupported
+											? undefined
+											: (t) => {
+													setQuery("");
+													setTopic(t);
+												}
+									}
 								/>
 							)}
 						</div>
@@ -466,7 +515,7 @@ function ChunkRows({
 }: {
 	layout: LatentLayout;
 	chunks: number[];
-	onSelect: (chunk: number) => void;
+	onSelect: (chunk: number, button: HTMLButtonElement) => void;
 }) {
 	return (
 		<ul className="divide-y border-y">
@@ -477,7 +526,7 @@ function ChunkRows({
 					<li key={c}>
 						<button
 							type="button"
-							onClick={() => onSelect(c)}
+							onClick={(event) => onSelect(c, event.currentTarget)}
 							className="-mx-2 flex w-[calc(100%+1rem)] items-baseline gap-2.5 rounded-md px-2 py-2 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
 						>
 							<span
@@ -525,7 +574,11 @@ function SelectedSection({
 	const doc = layout.docs[c.doc];
 	return (
 		<div className="space-y-6">
-			<article className="space-y-3" aria-live="polite">
+			<article
+				className="space-y-3 focus:not-focus-visible:outline-none"
+				tabIndex={-1}
+				aria-label={[doc.title, c.heading].filter(Boolean).join(" · ")}
+			>
 				<div className="flex items-start justify-between gap-3">
 					<p className="flex items-center gap-2 text-xs text-muted-foreground">
 						<span
@@ -569,67 +622,6 @@ function SelectedSection({
 					<ChunkRows layout={layout} chunks={neighbours} onSelect={onSelect} />
 				</PaneSection>
 			)}
-		</div>
-	);
-}
-
-/** Every post, project and talk by topic: the map's key and its text version. */
-function TopicIndex({
-	layout,
-	topic,
-	onTopic,
-}: {
-	layout: LatentLayout;
-	topic: number | null;
-	onTopic: (topic: number | null) => void;
-}) {
-	return (
-		<div className="space-y-5">
-			<p className="text-sm text-muted-foreground">
-				Drag to turn the map, scroll to zoom, and click a dot to read that
-				section here. Pick a topic to light it up.
-			</p>
-			{layout.topics.map((t, i) => {
-				const docs = layout.docs.filter((d) => d.topic === i);
-				const on = topic === i;
-				return (
-					<section key={t.id} className="space-y-1.5">
-						<h2>
-							<button
-								type="button"
-								aria-pressed={on}
-								onClick={() => onTopic(on ? null : i)}
-								className={cn(
-									"-mx-2 flex items-center gap-2 rounded-md px-2 py-1 font-serif text-lg italic transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-									on && "bg-accent",
-								)}
-							>
-								<span
-									aria-hidden="true"
-									className="size-2.5 rounded-full"
-									style={{ background: TOPIC_COLORS[i] }}
-								/>
-								{t.label}
-								<span className="font-mono text-xs not-italic text-muted-foreground">
-									{docs.length}
-								</span>
-							</button>
-						</h2>
-						<ul className="space-y-1 pl-[1.125rem]">
-							{docs.map((d) => (
-								<li key={d.id}>
-									<RouterLink
-										to={d.href}
-										className="text-sm text-foreground/90 underline-offset-4 hover:text-primary hover:underline"
-									>
-										<MarkdownText content={d.title} />
-									</RouterLink>
-								</li>
-							))}
-						</ul>
-					</section>
-				);
-			})}
 		</div>
 	);
 }

@@ -1,0 +1,116 @@
+import { Link as RouterLink } from "react-router-dom";
+import {
+	Accordion,
+	AccordionContent,
+	AccordionItem,
+	AccordionTrigger,
+} from "@/components/ui/accordion";
+import type { LatentLayout } from "@/features/latent/api/data";
+import { TOPIC_COLORS } from "@/features/latent/components/latent-space";
+import { cn } from "@/lib/utils";
+import { MarkdownText } from "@/registry/markdown-text";
+
+/** Keyboard alternative to picking a dot. A heading can span several chunks. */
+export function TopicIndex({
+	layout,
+	topic,
+	onTopic,
+	onSelect,
+}: {
+	layout: LatentLayout;
+	topic: number | null;
+	onTopic?: (topic: number | null) => void;
+	onSelect: (chunk: number, button: HTMLButtonElement) => void;
+}) {
+	const sections = layout.docs.map((): number[] => []);
+	layout.chunks.forEach((chunk, i) => {
+		sections[chunk.doc].push(i);
+	});
+	return (
+		<div className="space-y-5">
+			<p className="text-sm text-muted-foreground">
+				{onTopic &&
+					"Choose a dot to read a section or a topic to highlight it. "}
+				Expand a title to browse its sections.
+			</p>
+			{layout.topics.map((t, i) => {
+				const docs = layout.docs.flatMap((doc, index) =>
+					doc.topic === i ? [index] : [],
+				);
+				const on = topic === i;
+				return (
+					<section key={t.id} className="space-y-1.5">
+						<h2 className="font-serif text-lg italic">
+							{onTopic ? (
+								<button
+									type="button"
+									aria-pressed={on}
+									onClick={() => onTopic(on ? null : i)}
+									className={cn(
+										"-mx-2 flex items-center gap-2 rounded-md px-2 py-1 transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+										on && "bg-accent",
+									)}
+								>
+									<span
+										aria-hidden="true"
+										className="size-2.5 rounded-full"
+										style={{ background: TOPIC_COLORS[i] }}
+									/>
+									{t.label}
+									<span className="font-mono text-xs not-italic text-muted-foreground">
+										{docs.length}
+									</span>
+								</button>
+							) : (
+								t.label
+							)}
+						</h2>
+						<Accordion type="multiple" className="pl-[1.125rem]">
+							{docs.map((index) => {
+								const doc = layout.docs[index];
+								return (
+									<AccordionItem key={doc.id} value={doc.id}>
+										<AccordionTrigger className="py-2 font-normal">
+											<MarkdownText content={doc.title} />
+										</AccordionTrigger>
+										<AccordionContent className="pb-2">
+											<ol>
+												{sections[index].map((id, n) => (
+													<li key={layout.chunks[id].id}>
+														<button
+															type="button"
+															onClick={(event) =>
+																onSelect(id, event.currentTarget)
+															}
+															className="flex w-full items-baseline gap-2 rounded-md px-2 py-2 text-left hover:bg-accent focus-visible:ring-inset focus-visible:ring-2 focus-visible:ring-ring"
+														>
+															<span className="font-mono text-xs text-muted-foreground">
+																{n + 1}
+															</span>
+															<MarkdownText
+																content={
+																	layout.chunks[id].heading || "Introduction"
+																}
+															/>
+														</button>
+													</li>
+												))}
+											</ol>
+											<RouterLink
+												to={doc.href}
+												className="block px-2 py-2 text-primary hover:underline"
+											>
+												Read in full
+												<span className="sr-only"> {doc.title}</span>
+											</RouterLink>
+										</AccordionContent>
+									</AccordionItem>
+								);
+							})}
+						</Accordion>
+					</section>
+				);
+			})}
+		</div>
+	);
+}
