@@ -60,6 +60,7 @@ import {
 	startTime,
 } from "@/features/nhl/utils/plays";
 import { momentIndex, nextGoal } from "@/features/nhl/utils/replay";
+import { nextMatchingShot } from "@/features/nhl/utils/shots";
 import { matchupColors } from "@/features/nhl/utils/teams";
 import { eventIndex } from "@/features/nhl/utils/timeline";
 import { useDocumentMeta } from "@/hooks/use-document-meta";
@@ -643,6 +644,17 @@ export function LiveNhlDashboard() {
 										previewIndex={hoveredIndex}
 										onSelectPlay={setClickedIndex}
 										allowFullGame={!hideFuture}
+										findNextAttempt={
+											hideFuture && clickedIndex !== null
+												? (accept) =>
+														nextMatchingShot(
+															selectedGame,
+															plays,
+															clickedIndex,
+															accept,
+														)
+												: undefined
+										}
 									/>
 								)}
 								{upcoming ? (

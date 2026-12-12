@@ -1,10 +1,13 @@
-import { SlidersHorizontal } from "lucide-react";
-import { useId, useState } from "react";
+import { ChevronDown, SlidersHorizontal } from "lucide-react";
+import { type ComponentProps, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { HockeyRink } from "@/features/nhl/components/hockey-rink";
+import { ShotBrowser } from "@/features/nhl/components/shot-browser";
 import type { Game, PlayEvent } from "@/features/nhl/types";
-import { periodLabel, playClock } from "@/features/nhl/utils/plays";
+import { periodLabel } from "@/features/nhl/utils/plays";
+import { shotName, shotScope } from "@/features/nhl/utils/shot-browser";
 import {
+	nearestShot,
 	type Outcome,
 	type Shot,
 	shotsThrough,
@@ -17,17 +20,33 @@ export interface ShotMapProps {
 	previewIndex: number | null;
 	onSelectPlay: (index: number | null) => void;
 	allowFullGame?: boolean;
+	findNextAttempt?: (accept: (shot: Shot) => boolean) => number | undefined;
 }
 
 const modes: Record<string, Outcome[]> = {
-	"On target": ["Saved", "Goal"],
+	"On target": ["Goal", "Saved"],
 	Goals: ["Goal"],
 	Missed: ["Missed"],
 	Blocks: ["Blocked"],
-	"All attempts": ["Saved", "Goal", "Missed", "Blocked"],
+	"All attempts": ["Goal", "Saved", "Missed", "Blocked"],
 };
 const control =
-	"min-h-11 min-w-0 rounded-md border border-input bg-card px-2 text-sm hover:border-muted-foreground focus-visible:outline-2 focus-visible:outline-ring dark:scheme-dark";
+	"h-11 min-w-0 rounded-lg border border-input bg-card px-2 text-sm font-medium hover:border-muted-foreground focus-visible:outline-2 focus-visible:outline-ring dark:scheme-dark @md:px-3";
+
+function ShotSelect(props: ComponentProps<"select">) {
+	return (
+		<div className="relative min-w-0">
+			<select
+				{...props}
+				className={`${control} block w-full appearance-none truncate pr-7 leading-normal @md:pr-8`}
+			/>
+			<ChevronDown
+				aria-hidden
+				className="pointer-events-none absolute top-1/2 right-2 size-4 -translate-y-1/2"
+			/>
+		</div>
+	);
+}
 
 function Mark({ outcome }: { outcome: Outcome }) {
 	switch (outcome) {
@@ -43,7 +62,7 @@ function Mark({ outcome }: { outcome: Outcome }) {
 		case "Saved":
 			return (
 				<circle
-					r="1.65"
+					r="1.8"
 					fill="var(--ice,var(--card))"
 					stroke="currentColor"
 					strokeWidth=".6"
@@ -64,17 +83,12 @@ function Mark({ outcome }: { outcome: Outcome }) {
 					y="-1.55"
 					width="3.1"
 					height="3.1"
-					fill="currentColor"
-					stroke="var(--ice,var(--card))"
-					strokeWidth=".35"
+					fill="var(--ice,var(--card))"
+					stroke="currentColor"
+					strokeWidth=".65"
 				/>
 			);
 	}
-}
-
-function shotName(game: Game, shot: Shot) {
-	const { play, side, outcome } = shot;
-	return `${playClock(play, true)} · ${side ? game[side].abbrev : "Unknown team"} · ${play.shooterName ?? "Unknown shooter"} · ${outcome}`;
 }
 
 export function ShotMap(props: ShotMapProps) {
@@ -88,17 +102,10 @@ function GameShots({
 	previewIndex,
 	onSelectPlay,
 	allowFullGame = true,
+	findNextAttempt,
 }: ShotMapProps) {
-	// Follow selected attempts until the reader chooses an explicit filter.
-	const listHint = useId();
+	const filterId = useId();
 	const [outcomeFilter, setMode] = useState<string | null>(null);
-	const activeType =
-		activeIndex === null ? null : trajectory[activeIndex]?.event_type;
-	const mode =
-		outcomeFilter ??
-		(activeType === "BLOCKED-SHOT" || activeType === "MISSED-SHOT"
-			? "All attempts"
-			: "On target");
 	const [expanded, setExpanded] = useState(false);
 	const [team, setTeam] = useState("");
 	const [period, setPeriod] = useState("");
@@ -107,10 +114,19 @@ function GameShots({
 	// unless future plays are hidden. A preview can rewind that limit too.
 	const through = allowFullGame
 		? (previewIndex ?? activeIndex)
-		: Math.min(previewIndex ?? Infinity, activeIndex ?? 0);
+		: Math.min(previewIndex ?? Infinity, activeIndex ?? -1);
 	const play = through === null ? null : trajectory[through];
-	const scope = play ? `Through ${playClock(play, true)}` : "Full game";
 	const shots = shotsThrough(game, trajectory, allowFullGame ? null : through);
+	const scope = shotScope(game, play, allowFullGame);
+	// The pin is already revealed. An earlier hover should not flip its filter.
+	const active = activeIndex === null ? null : trajectory[activeIndex];
+	const mode =
+		outcomeFilter ??
+		(active?.period_type !== "SO" &&
+		(active?.event_type === "BLOCKED-SHOT" ||
+			active?.event_type === "MISSED-SHOT")
+			? "All attempts"
+			: "On target");
 	const periods = [...new Set(shots.map((shot) => periodLabel(shot.play)))];
 	const types = [
 		...new Set(shots.map((shot) => shot.play.shotType ?? "Unspecified")),
@@ -120,21 +136,15 @@ function GameShots({
 	const selectedType = types.includes(type) ? type : "";
 	const filters = [team, selectedPeriod, selectedType].filter(Boolean);
 	const outcomes = modes[mode];
-	const options = shots.filter(
-		(shot) =>
-			outcomes.includes(shot.outcome) &&
-			(!team || shot.side === team) &&
-			(!selectedPeriod || periodLabel(shot.play) === selectedPeriod) &&
-			(!selectedType || (shot.play.shotType ?? "Unspecified") === selectedType),
-	);
+	const accepts = (shot: Shot) =>
+		outcomes.includes(shot.outcome) &&
+		(!team || shot.side === team) &&
+		(!selectedPeriod || periodLabel(shot.play) === selectedPeriod) &&
+		(!selectedType || (shot.play.shotType ?? "Unspecified") === selectedType);
+	const options = shots.filter(accepts);
 	const matches = options.filter(
 		(shot) => through === null || shot.index <= through,
 	);
-	const pinned = options.find((shot) => shot.index === activeIndex);
-	const count = `${options.length} ${options.length === 1 ? "attempt" : "attempts"}`;
-	const listLabel =
-		allowFullGame && play ? `Full game · ${count}` : `Inspect ${count}`;
-
 	function selectAttempt(index: number | null) {
 		// Keep the list stable when stepping from a miss or block to a save.
 		if (index !== null && mode === "All attempts") setMode(mode);
@@ -156,44 +166,35 @@ function GameShots({
 	return (
 		<section
 			aria-label="Shot map"
-			className="grid grid-cols-[minmax(0,1fr)] gap-3 border-t py-3 text-sm @3xl:grid-cols-[1fr_auto]"
+			className="mx-auto grid w-full max-w-[780px] grid-cols-[minmax(0,1fr)] gap-3 border-t pt-3 text-sm"
 		>
-			<div className="flex flex-wrap items-center justify-between gap-2">
-				<h2 className="hidden font-serif text-2xl italic @md:block">
-					{mode === "On target"
-						? "Shots on goal"
-						: mode === "Blocks"
-							? "Blocked attempts"
-							: mode === "Missed"
-								? "Missed shots"
-								: mode}
+			<div className="grid grid-cols-2 items-center gap-2 @[22rem]:grid-cols-[1fr_auto_auto]">
+				<h2 className="hidden font-serif text-xl italic tracking-tight @[22rem]:block @md:text-2xl">
+					Shot map
 				</h2>
-				<div className="flex w-full items-center justify-between gap-2 @md:w-auto">
-					<select
-						className={control}
-						aria-label="Outcome"
-						value={mode}
-						onChange={(event) => setMode(event.target.value)}
-					>
-						{Object.keys(modes).map((value) => (
-							<option key={value}>{value}</option>
-						))}
-					</select>
-					<button
-						type="button"
-						className={`${control} inline-flex items-center gap-2 aria-expanded:bg-accent`}
-						aria-expanded={expanded}
-						onClick={() => setExpanded(!expanded)}
-					>
-						<SlidersHorizontal size={16} aria-hidden />
-						Filters{filters.length > 0 && ` (${filters.length})`}
-					</button>
-				</div>
+				<ShotSelect
+					aria-label="Outcome"
+					value={mode}
+					onChange={(event) => setMode(event.target.value)}
+				>
+					{Object.keys(modes).map((value) => (
+						<option key={value}>{value}</option>
+					))}
+				</ShotSelect>
+				<button
+					type="button"
+					className={`${control} inline-flex items-center justify-center gap-2 aria-expanded:bg-accent`}
+					aria-expanded={expanded}
+					aria-controls={filterId}
+					onClick={() => setExpanded(!expanded)}
+				>
+					<SlidersHorizontal size={16} aria-hidden />
+					Filters{filters.length > 0 && ` (${filters.length})`}
+				</button>
 			</div>
 			{expanded && (
-				<div className="col-span-full grid grid-cols-2 gap-2 @lg:grid-cols-4">
-					<select
-						className={control}
+				<div id={filterId} className="grid grid-cols-2 gap-2 @lg:grid-cols-4">
+					<ShotSelect
 						value={team}
 						aria-label="Shooting team"
 						onChange={(event) => setTeam(event.target.value)}
@@ -201,9 +202,8 @@ function GameShots({
 						<option value="">Both teams</option>
 						<option value="away">{game.away.abbrev}</option>
 						<option value="home">{game.home.abbrev}</option>
-					</select>
-					<select
-						className={control}
+					</ShotSelect>
+					<ShotSelect
 						value={selectedPeriod}
 						aria-label="Period"
 						onChange={(event) => setPeriod(event.target.value)}
@@ -212,9 +212,8 @@ function GameShots({
 						{periods.map((value) => (
 							<option key={value}>{value}</option>
 						))}
-					</select>
-					<select
-						className={control}
+					</ShotSelect>
+					<ShotSelect
 						value={selectedType}
 						aria-label="Shot type"
 						onChange={(event) => setType(event.target.value)}
@@ -223,7 +222,7 @@ function GameShots({
 						{types.map((value) => (
 							<option key={value}>{value}</option>
 						))}
-					</select>
+					</ShotSelect>
 					<Button
 						type="button"
 						variant="ghost"
@@ -240,61 +239,71 @@ function GameShots({
 					</Button>
 				</div>
 			)}
-			<figure className="col-span-full mx-auto w-full max-w-[760px]">
-				<div className="mb-2 flex items-center justify-between gap-2 text-xs tabular-nums text-muted-foreground">
-					<span>{scope}</span>
-					<span className="text-right">{mapCount}</span>
+			<figure className="rounded-xl border p-2 @md:p-3">
+				<div className="mb-2 flex flex-wrap-reverse items-center justify-between gap-x-2 gap-y-1 text-xs tabular-nums text-muted-foreground">
+					<span>{mapCount}</span>
+					<span className="ml-auto">{scope}</span>
 				</div>
 				<HockeyRink label={label}>
-					{points.map(
-						(shot) =>
-							shot.point &&
-							shot.side && (
-								// biome-ignore lint/a11y/noStaticElementInteractions: the native select below includes every attempt, even coincident marks
-								<g
-									key={shot.index}
-									className="group cursor-pointer"
-									style={{ color: `var(--${shot.side})` }}
-									transform={`translate(${shot.point.x} ${shot.point.y})`}
-									onClick={() => selectAttempt(shot.index)}
-								>
-									<title>{shotName(game, shot)}</title>
-									<g className="scale-150 @md:scale-100">
-										<circle
-											r="3"
-											fill="transparent"
-											stroke="transparent"
-											strokeWidth="12"
-											vectorEffect="non-scaling-stroke"
-										/>
-										<circle
-											pointerEvents="none"
-											r="4.4"
-											stroke="currentColor"
-											strokeWidth=".55"
-											fill="none"
-											className={
-												shot.index === through
-													? ""
-													: "opacity-0 group-hover:opacity-100"
-											}
-										/>
-										<Mark outcome={shot.outcome} />
+					{/* biome-ignore lint/a11y/noStaticElementInteractions: The shot browser provides keyboard access to every mark, including coincident ones. */}
+					<g
+						onClick={(event) => {
+							const matrix = event.currentTarget.getScreenCTM();
+							if (!matrix) return;
+							const point = new DOMPoint(
+								event.clientX,
+								event.clientY,
+							).matrixTransform(matrix.inverse());
+							const near = nearestShot(points, point.x, point.y, 18 / matrix.a);
+							if (near) selectAttempt(near.index);
+						}}
+					>
+						<rect
+							x="-101"
+							y="-43.5"
+							width="202"
+							height="87"
+							fill="transparent"
+						/>
+						{points.map(
+							(shot) =>
+								shot.point &&
+								shot.side && (
+									<g
+										key={shot.play.eventId}
+										className="group cursor-pointer"
+										style={{ color: `var(--${shot.side})` }}
+										transform={`translate(${shot.point.x} ${shot.point.y})`}
+									>
+										<title>{shotName(game, shot)}</title>
+										<g className="scale-[1.35] @md:scale-100">
+											<circle r="3" fill="transparent" />
+											<circle
+												pointerEvents="none"
+												r="4.4"
+												stroke="currentColor"
+												strokeWidth=".55"
+												fill="none"
+												className={
+													shot.index === through
+														? ""
+														: "opacity-0 group-hover:opacity-100"
+												}
+											/>
+											<Mark outcome={shot.outcome} />
+										</g>
 									</g>
-								</g>
-							),
-					)}
+								),
+						)}
+					</g>
 				</HockeyRink>
-				<figcaption className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+				<figcaption className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
 					{(["away", "home"] as const).map((side) => (
 						<span
 							key={side}
-							className={`flex items-center gap-1 font-medium ${side === "home" ? "order-1" : ""}`}
+							className={`flex items-center gap-1 font-semibold ${side === "home" ? "order-1" : ""}`}
 							style={{ color: `var(--${side})` }}
 						>
-							<span
-								className={`size-2 rounded-full bg-current ${side === "home" ? "order-last" : ""}`}
-							/>
 							{game[side].abbrev}{" "}
 							<span className="font-mono">
 								{matches.filter((shot) => shot.side === side).length}
@@ -316,55 +325,22 @@ function GameShots({
 				</figcaption>
 			</figure>
 
+			<ShotBrowser
+				game={game}
+				options={options}
+				activeIndex={activeIndex}
+				allowFullGame={allowFullGame}
+				hasShots={shots.length > 0}
+				onSelect={selectAttempt}
+				revealNext={
+					findNextAttempt ? () => findNextAttempt(accepts) : undefined
+				}
+			/>
 			{outcomes.includes("Blocked") && (
-				<p className="col-span-full text-center text-xs text-muted-foreground">
-					Squares mark where the puck was blocked. Colors identify the shooting
-					team.
+				<p className="-mt-3 pb-2 text-xs text-muted-foreground">
+					Squares show where shots were blocked, in the shooting team’s color.
 				</p>
 			)}
-			<div className="flex min-h-11 items-center justify-between gap-2 @3xl:col-start-2 @3xl:row-start-1">
-				<span id={listHint} className="sr-only">
-					{listLabel}
-				</span>
-				{options.length ? (
-					<select
-						aria-label="Inspect attempt"
-						aria-describedby={listHint}
-						className={`${control} w-0 flex-1 truncate @3xl:w-48`}
-						value={pinned?.index ?? ""}
-						onChange={(event) => selectAttempt(Number(event.target.value))}
-					>
-						<option disabled value="">
-							{listLabel}
-						</option>
-						{options.map((shot) => (
-							<option key={shot.index} value={shot.index}>
-								{shotName(game, shot)}
-							</option>
-						))}
-					</select>
-				) : (
-					<p role="status" className="@3xl:w-48">
-						{shots.length
-							? "No attempts match these filters."
-							: "No attempts yet."}
-					</p>
-				)}
-				{allowFullGame && activeIndex !== null && (
-					<Button
-						type="button"
-						variant="link"
-						className="min-h-11 px-1"
-						onClick={() => selectAttempt(null)}
-					>
-						All shots
-						<span className="sr-only">
-							{" "}
-							for the full game with the current filters
-						</span>
-					</Button>
-				)}
-			</div>
 		</section>
 	);
 }

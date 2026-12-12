@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { shotForPlay, shotsThrough } from "../src/features/nhl/utils/shots.ts";
+import {
+	nearestShot,
+	shotForPlay,
+	shotsThrough,
+} from "../src/features/nhl/utils/shots.ts";
 
 const game = { home: { id: 23 }, away: { id: 15 } };
 const attempt = {
@@ -70,4 +74,15 @@ test("replay is inclusive, preserves coincident attempts and original indices, a
 		shotsThrough(game, plays, null).map((s) => s.outcome),
 		["Saved", "Missed", "Goal"],
 	);
+});
+
+test("rink hit testing picks the closest mark, breaks ties by paint order and ignores distant taps", () => {
+	const a = shot({ xCoord: 80 });
+	const b = shot({ xCoord: 82 });
+	const stack = [a, b, shot({ xCoord: null })];
+	assert.equal(nearestShot(stack, 80.25, -4, 5), a);
+	assert.equal(nearestShot(stack, 81, -4, 5), b);
+	assert.equal(nearestShot(stack, 83, -4, 5), b);
+	assert.equal(nearestShot(stack, 0, 0, 5), undefined);
+	assert.equal(nearestShot([a, { ...a, index: 3 }], 80, -4, 5).index, 3);
 });
