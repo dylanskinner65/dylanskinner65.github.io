@@ -10,9 +10,9 @@ category: "Algorithms & Optimization"
 
 In the vast world of machine learning, decision trees are like the Swiss Army knives - versatile and surprisingly straightforward. These nifty tools mimic the way humans make decisions, breaking down big problems into smaller, more manageable chunks. In this blog post, we break down how decision trees work for classification, how the Gini index plays a cruitial role in constructing decision trees, and we work through an example of building a decision tree using the Gini index.
 
-<figure class="flex flex-col items-center my-12">
-    <img src="/media/blog/decision-trees/futuristic-decision-tree.webp" alt="Futuristic Decision Tree." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
-    <figcaption class="mt-4 text-center italic opacity-60">We will create a decision tree as cool as this one!</figcaption>
+<figure>
+    <img src="/media/blog/decision-trees/futuristic-decision-tree.webp" alt="Futuristic Decision Tree." />
+    <figcaption>We will create a decision tree as cool as this one!</figcaption>
 </figure>
 
 ### Classification Trees
@@ -83,32 +83,32 @@ Let's first consider the `Chest Pain` feature. We can split the data into two gr
 
 Above, I have highlighted the rows that have chest pain. We can see that there are $3$ patients who have chest pain, and $3$ patients who do not. Now, we build a mini tree for each of these groups to help keep track of who did and who did not have a heart attack based off chest pain.
 
-<figure class="flex flex-col items-center my-12">
-    <img src="/media/blog/decision-trees/chest-pain-1.png" alt="Decision Tree 1" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/blog/decision-trees/chest-pain-1.png" alt="Decision Tree 1" />
 </figure>
 
 Looking patient 1, we see that they do have chest pain, and did have a heart attack. We take that information, follow the branches of the tree, and end up with the following tree.
 
-<figure class="flex flex-col items-center my-12">
-    <img src="/media/blog/decision-trees/chest-pain-2.png" alt="Decision Tree 2" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/blog/decision-trees/chest-pain-2.png" alt="Decision Tree 2" />
 </figure>
 
 Looking at patient 2, we again see that they do have chest pain, and did have a heart attack. We take that information, follow the branches of the tree, and end up with the following tree.
 
-<figure class="flex flex-col items-center my-12">
-    <img src="/media/blog/decision-trees/chest-pain-3.png" alt="Decision Tree 3" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/blog/decision-trees/chest-pain-3.png" alt="Decision Tree 3" />
 </figure>
 
 Now, moving on to patient 3, we see that they did not have chest pain, and did have a heart attack. Taking that information, we follow the branches of the tree, and end up with the following tree.
 
-<figure class="flex flex-col items-center my-12">
-    <img src="/media/blog/decision-trees/chest-pain-4.png" alt="Decision Tree 4" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/blog/decision-trees/chest-pain-4.png" alt="Decision Tree 4" />
 </figure>
 
 Continuing this process all the way through for each patient, we end up with the following tree.
 
-<figure class="flex flex-col items-center my-12">
-    <img src="/media/blog/decision-trees/chest-pain-final.png" alt="Decision Tree 5" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/blog/decision-trees/chest-pain-final.png" alt="Decision Tree 5" />
 </figure>
 
 With these data points sorted out, we now calculate the Gini index for each leaf. For the leaf with chest pain, we have
@@ -161,8 +161,8 @@ We now repeat this process for each feature, and choose the feature that has the
 
 Building our tree for this feature (filling in all the values), we get
 
-<figure class="flex flex-col items-center my-12">
-    <img src="/media/blog/decision-trees/male-final.png" alt="Decision Tree 6" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/blog/decision-trees/male-final.png" alt="Decision Tree 6" />
 </figure>
 
 Calculating the Gini index for each leaf (using the exact same process as above), we get the Gini index for male is $\frac{1}{2}$, and the Gini index for female is $0$.
@@ -182,8 +182,8 @@ Next, we consider the `Smokes` feature. Our tables looks like:
 
 Building our tree for this feature (filling in all the values), we get
 
-<figure class="flex flex-col items-center my-12">
-    <img src="/media/blog/decision-trees/smokes-final.png" alt="Decision Tree 7" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/blog/decision-trees/smokes-final.png" alt="Decision Tree 7" />
 </figure>
 
 Calculating the Gini index for each leaf we get the Gini index for smokes is $\frac{3}{8}$, and the Gini index for does not smoke is $\frac{1}{2}$. Calculating the total cost to our classification for this split, we get $\frac{5}{12}$. Thus, our total cost to split our tree on the `Smokes` feature is $\frac{5}{12}$.
@@ -201,8 +201,8 @@ Finally, we consider the `Exercises` feature. Our tables looks like
 
 Building our tree for this feature (filling in all the values), we get
 
-<figure class="flex flex-col items-center my-12">
-    <img src="/media/blog/decision-trees/exercises-final.png" alt="Decision Tree 8" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/blog/decision-trees/exercises-final.png" alt="Decision Tree 8" />
 </figure>
 
 Calculating the Gini index for each leaf we get the Gini index for exercises is $\frac{1}{2}$, and the Gini index for does not exercise is $0$. Calculating the total cost to our classification for this split, we get $\frac{1}{3}$. Thus, our total cost to split our tree on the `Exercises` feature is $\frac{1}{3}$.
@@ -213,8 +213,8 @@ Now, we repeat this process for each branch of the tree. Luckily for us, in this
 
 This means that the only branch we need to split is the 'no' branch. Our tree now looks like this:
 
-<figure class="flex flex-col items-center my-12">
-    <img src="/media/blog/decision-trees/first-split-tree.png" alt="Decision Tree 9" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/blog/decision-trees/first-split-tree.png" alt="Decision Tree 9" />
 </figure>
 
 We now begin the same process as splitting the root node. We consider each feature, and calculate the total cost to our classification for each feature.
@@ -232,8 +232,8 @@ We first consider `Male`. Our table looks like
 
 Where patients 4 and 6 are male and do not have chest pain, and patient 3 is female and does not have chest pain. Looking at our tree, we have
 
-<figure class="flex flex-col items-center my-12">
-    <img src="/media/blog/decision-trees/chest-male-final.png" alt="Decision Tree 10" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/blog/decision-trees/chest-male-final.png" alt="Decision Tree 10" />
 </figure>
 
 We see that both of these leafs are pure splits. A pure split gives a Gini index of 0, and having both leaves have Gini index of $0$ gives a total cost to our classification of $0$. This is wonderful news and is an ideal split. While we would typically stop here, we will continue on for the sake of the tutorial.
@@ -251,8 +251,8 @@ Continuing on, we now look at the `Smokes` feature. Looking at our table, we see
 
 Where patients 3 and 6 do smoke and do not have chest pain, and patient 4 does not smoke and does not have chest pain. Looking at our tree, we have
 
-<figure class="flex flex-col items-center my-12">
-    <img src="/media/blog/decision-trees/chest-smokes-final.png" alt="Decision Tree 11" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/blog/decision-trees/chest-smokes-final.png" alt="Decision Tree 11" />
 </figure>
 
 Calculating the Gini index for each leaf we get the Gini index for does not have chest pain and does smoke is $\frac{1}{2}$, and the Gini index for does not have chest pain and does not smoke is $0$. Calculating the total cost to our classification for this split, we get $\frac{1}{3}$. Thus, our total cost to split our tree on the `Smokes` feature is $\frac{1}{6}$.
@@ -270,14 +270,14 @@ Finally, looking `Exercises` feature, our table is
 
 Where patient 3 does not exercise and does not have chest pain, and patients 4 and 6 do exercise and do not have chest pain. Looking at our tree, we have
 
-<figure class="flex flex-col items-center my-12">
-    <img src="/media/blog/decision-trees/chest-exercises-final.png" alt="Decision Tree 12" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/blog/decision-trees/chest-exercises-final.png" alt="Decision Tree 12" />
 </figure>
 
 Parallel to the split made by the `Male` feature, this split is completely pure, again giving us a total cost to our classification of $0$. This tells us that making a split on `Male` or `Exercises` will yield the same results. Without loss of generality, we decide to split on `Exercises`. Thus, our final decision tree is
 
-<figure class="flex flex-col items-center my-12">
-    <img src="/media/blog/decision-trees/final-tree.png" alt="Final Classification Tree" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/blog/decision-trees/final-tree.png" alt="Final Classification Tree" />
 </figure>
 
 Thus, if we are given a new piece of data to classify, say
@@ -288,8 +288,8 @@ Thus, if we are given a new piece of data to classify, say
 
 We can run this individual through our decision tree
 
-<figure class="flex flex-col items-center my-12">
-    <img src="/media/blog/decision-trees/new-classification.png" alt="New Classification Path" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/blog/decision-trees/new-classification.png" alt="New Classification Path" />
 </figure>
 
 And would classify them as having a heart attack!
@@ -374,8 +374,8 @@ plot_tree(dtc, feature_names=['Chest Pain', 'Male', 'Exercises'])
 
 This produces this tree!
 
-<figure class="flex flex-col items-center my-12">
-    <img src="/media/blog/decision-trees/decision-tree-image.png" alt="Final Classification Tree from sklearn" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/blog/decision-trees/decision-tree-image.png" alt="Final Classification Tree from sklearn" />
 </figure>
 
 As we can see, the columns it split on the same features as our tree, and the Gini index for each split is the same as what we calculated! How neat!

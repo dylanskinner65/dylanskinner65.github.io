@@ -10,9 +10,9 @@ category: "Statistics & Data Science"
 
 In the realm of statistics and data analysis, understanding the distribution of data is paramount. This is where kernel density estimators (KDEs) come into play! Unlike traditional parametric methods that make assumptions about the shape of the underlying distribution, KDEs offer a flexible and non-parametric approach to estimating probability density functions. KDEs allow you to transform a scattered set of data points into a smooth, continuous curve, revealing the inherent structure and tendencies of your dataset. In this blog post, we delve into the world of KDEs, exploring their principles, applications, and the invaluable insights they offer in uncovering the inherent nature of data.
 
-<figure class="flex flex-col items-center my-12">
-    <img src="/media/blog/kernel-density-estimation/popcorn-image.jpg" alt="Popcorn kernels." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
-    <figcaption class="mt-4 text-center italic opacity-60">Almost like a popcorn kernel.</figcaption>
+<figure>
+    <img src="/media/blog/kernel-density-estimation/popcorn-image.jpg" alt="Popcorn kernels." />
+    <figcaption>Almost like a popcorn kernel.</figcaption>
 </figure>
 
 ### The Math Behind Histograms
@@ -94,8 +94,8 @@ opt_bins
 
 So we know that our optimal number of bins is 14! Let's plot our histogram with a various number of bins (including 14) and see how that impacts our graphs!
 
-<figure class="flex flex-col items-center my-12">
-    <img src="/media/blog/kernel-density-estimation/bincomparison.png" alt="Histograms with various bin widths." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/blog/kernel-density-estimation/bincomparison.png" alt="Histograms with various bin widths." />
 </figure>
 
 As you can see, there is a fine line between having too many and too few bins. Ultimately, the number of bins you choose is up to you and what you are trying to visualize. However, the Freedman-Diaconis rule is a great place to start!
@@ -180,8 +180,8 @@ gaussian = np.vectorize(lambda x: (1/np.sqrt(2*np.pi))*np.exp(-0.5*x**2))
 
 Plotting these, we get
 
-<figure class="flex flex-col items-center my-12">
-    <img src="/media/blog/kernel-density-estimation/kernels.png" alt="The four kernels discussed." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/blog/kernel-density-estimation/kernels.png" alt="The four kernels discussed." />
 </figure>
 
 Now, let's define the KDE function.
@@ -236,26 +236,26 @@ plt.show()
 
 Plotting the uniform kernel for our generated data, we get
 
-<figure class="flex flex-col items-center my-12">
-    <img src="/media/blog/kernel-density-estimation/uniform-kernel.png" alt="KDEs with the uniform kernel." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/blog/kernel-density-estimation/uniform-kernel.png" alt="KDEs with the uniform kernel." />
 </figure>
 
 Now, let's plot the triangular kernel. We get
 
-<figure class="flex flex-col items-center my-12">
-    <img src="/media/blog/kernel-density-estimation/triangular-kernel.png" alt="KDEs with the triangular kernel." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/blog/kernel-density-estimation/triangular-kernel.png" alt="KDEs with the triangular kernel." />
 </figure>
 
 Moving onto the Epanechnikov kernel, we get
 
-<figure class="flex flex-col items-center my-12">
-    <img src="/media/blog/kernel-density-estimation/epanechnikov-kernel.png" alt="KDEs with the Epanechnikov kernel." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/blog/kernel-density-estimation/epanechnikov-kernel.png" alt="KDEs with the Epanechnikov kernel." />
 </figure>
 
 Finally, let's plot the Gaussian kernel. We get
 
-<figure class="flex flex-col items-center my-12">
-    <img src="/media/blog/kernel-density-estimation/gaussian-kernel.png" alt="KDEs with the Gaussian kernel." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/blog/kernel-density-estimation/gaussian-kernel.png" alt="KDEs with the Gaussian kernel." />
 </figure>
 
 As you can see, the KDEs are very sensitive to the bandwidth, but are not really all that sensitive to the kernel used. Sure, there are differences between the kernels at the various bandwidths, but buy-and-large they are all very similar. Thus, when creating a KDE, it is more important to focus on the bandwidth than the kernel used.

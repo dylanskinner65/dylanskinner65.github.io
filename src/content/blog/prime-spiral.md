@@ -24,9 +24,9 @@ After I got my prime finder up and running, and started working on how I wanted 
 
 Eventually, after spending a few minutes getting my primes into their polar form, I got something to work using `plotly.express.scatter()`. It looked good and I was happy with it. After some reformating of the graph, I got something that looked like this:
 
-<div class="flex justify-center my-8">
-    <iframe src="/media/blog/prime-spiral/prime-spiral-graph.html" height="800" width="100%" frameBorder="0"></iframe>
-</div>
+<figure>
+    <iframe title="Interactive prime spiral" src="/media/blog/prime-spiral/prime-spiral-graph.html" height="800" width="100%" frameBorder="0"></iframe>
+</figure>
 
 Pretty neat! Try zooming in to the middle to see how small the spiral gets.
 

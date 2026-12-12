@@ -54,7 +54,14 @@ function ComparePanel({ label, tone, kind = "code", lang, code }: CompareSide) {
 	return (
 		<Card size="flush" variant={t.card}>
 			<CardHeader className="border-b px-4 py-3 [.border-b]:pb-3">
-				<p className={cn("text-sm font-medium", t.title)}>{label}</p>
+				<p
+					className={cn(
+						"text-sm font-medium",
+						kind === "list" ? "text-foreground" : t.title,
+					)}
+				>
+					{label}
+				</p>
 			</CardHeader>
 			<CardContent className="px-0">
 				{kind === "list" ? (
@@ -64,7 +71,7 @@ function ComparePanel({ label, tone, kind = "code", lang, code }: CompareSide) {
 							.map((line) => line.trim())
 							.filter(Boolean)
 							.map((item) => (
-								<li key={item} className="flex gap-2 text-xs">
+								<li key={item} className="flex gap-2 text-sm leading-relaxed">
 									<span className={cn("font-bold", t.marker)}>{t.sign}</span>
 									{item}
 								</li>

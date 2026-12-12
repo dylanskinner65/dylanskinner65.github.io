@@ -10,41 +10,32 @@ category: "Math & ML"
 
 The term "AI Agent" has become heavily overloaded. Depending on who you ask, an agent might be a fully autonomous digital employee, a complex multi-step reasoning system, or simply any LLM with a system prompt. This ambiguity makes it difficult to reason about what agents actually are and how to build them effectively.
 
-<figure class="flex flex-col items-center my-8">
-    <img src="/media/blog/agents-are-just-a-while-loop/intro-picture.jpg" alt="A robotic arm." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
-    <figcaption class="mt-4 text-center italic opacity-60">Photo by <a href="https://unsplash.com/@possessedphotography?utm_content=creditCopyText&utm_medium=referral&utm_source=unsplash">Possessed Photography</a> on <a href="https://unsplash.com/photos/white-robotic-arm-jIBMSMs4_68?utm_content=creditCopyText&utm_medium=referral&utm_source=unsplash">Unsplash</a></figcaption>
+<figure>
+    <img src="/media/blog/agents-are-just-a-while-loop/intro-picture.jpg" alt="A robotic arm." />
+    <figcaption>Photo by <a href="https://unsplash.com/@possessedphotography?utm_content=creditCopyText&utm_medium=referral&utm_source=unsplash">Possessed Photography</a> on <a href="https://unsplash.com/photos/white-robotic-arm-jIBMSMs4_68?utm_content=creditCopyText&utm_medium=referral&utm_source=unsplash">Unsplash</a></figcaption>
 </figure>
 
-<div class="thesis">
-    An agent is a language model called repeatedly in a loop, with the ability to invoke tools, until it decides it's done.
-</div>
+> An agent is a language model called repeatedly in a loop, with the ability to invoke tools, until it decides it's done.
 
 I am focusing on the loop specifically because modern agent frameworks often hide it behind layers of abstraction. While these frameworks provide immense value, you cannot effectively reason about their trade-offs until you have seen exactly what is being framed.
 
 ## The Loop, Visualized
 
-<div class="flex justify-center my-8">
-    <svg class="agent-loop-svg w-full max-w-2xl" width="600" height="400" viewBox="0 0 600 400" xmlns="http://www.w3.org/2000/svg">
-        <rect width="600" height="400" fill="transparent" />
-        <style>
-            .box { fill: var(--diagram-box); stroke: var(--diagram-stroke); stroke-width: 2; transition: all 0.4s ease; }
-            .diamond { fill: var(--diagram-diamond); stroke: var(--primary); stroke-width: 2; transition: all 0.4s ease; }
-            .text { font-family: 'Open Sans', sans-serif; font-size: 14px; fill: var(--diagram-text); text-anchor: middle; transition: all 0.4s ease; }
-            .arrow { stroke: var(--diagram-arrow); stroke-width: 2; fill: var(--diagram-arrow); transition: all 0.4s ease; }
-            .exit { stroke: var(--foreground); stroke-width: 2; fill: var(--foreground); transition: all 0.4s ease; }
-        </style>
-        <rect x="225" y="20" width="150" height="60" rx="5" class="box" />
-        <text x="300" y="55" class="text">Call the Model</text>
-        <path d="M 300 120 L 400 170 L 300 220 L 200 170 Z" class="diamond" />
-        <text x="300" y="165" class="text">Tool calls in</text>
-        <text x="300" y="185" class="text">response?</text>
-        <rect x="50" y="140" width="120" height="60" rx="5" class="box" />
-        <text x="110" y="175" class="text">Execute Tools</text>
-        <rect x="50" y="20" width="120" height="60" rx="5" class="box" />
-        <text x="110" y="50" class="text">Append results</text>
-        <text x="110" y="65" class="text">to history</text>
-        <rect x="430" y="140" width="120" height="60" rx="5" class="box" style="stroke: #222;" />
-        <text x="490" y="175" class="text" style="font-weight: bold;">Done</text>
+<figure>
+    <svg role="img" aria-label="The agent calls the model, runs requested tools and appends their results to the history until the model requests no more tools." fill="var(--diagram-text)" text-anchor="middle" width="600" height="240" viewBox="0 0 600 240" xmlns="http://www.w3.org/2000/svg">
+        <rect width="600" height="240" fill="transparent" />
+        <rect x="225" y="20" width="150" height="60" rx="5" fill="var(--diagram-box)" stroke="var(--diagram-stroke)" stroke-width="2" />
+        <text x="300" y="55" font-size="14">Call the Model</text>
+        <path d="M 300 120 L 400 170 L 300 220 L 200 170 Z" fill="var(--diagram-diamond)" stroke="var(--primary)" stroke-width="2" />
+        <text x="300" y="165" font-size="14">Tool calls in</text>
+        <text x="300" y="185" font-size="14">response?</text>
+        <rect x="50" y="140" width="120" height="60" rx="5" fill="var(--diagram-box)" stroke="var(--diagram-stroke)" stroke-width="2" />
+        <text x="110" y="175" font-size="14">Execute Tools</text>
+        <rect x="50" y="20" width="120" height="60" rx="5" fill="var(--diagram-box)" stroke="var(--diagram-stroke)" stroke-width="2" />
+        <text x="110" y="50" font-size="14">Append results</text>
+        <text x="110" y="65" font-size="14">to history</text>
+        <rect x="430" y="140" width="120" height="60" rx="5" fill="var(--diagram-box)" stroke="var(--foreground)" stroke-width="2" />
+        <text x="490" y="175" font-size="14" font-weight="bold">Done</text>
         <defs>
             <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
                 <polygon points="0 0, 10 3.5, 0 7" fill="var(--diagram-arrow)" />
@@ -53,15 +44,15 @@ I am focusing on the loop specifically because modern agent frameworks often hid
                 <polygon points="0 0, 10 3.5, 0 7" fill="var(--foreground)" />
             </marker>
         </defs>
-        <line x1="300" y1="80" x2="300" y2="118" class="arrow" marker-end="url(#arrowhead)" />
-        <line x1="200" y1="170" x2="172" y2="170" class="arrow" marker-end="url(#arrowhead)" />
-        <line x1="110" y1="140" x2="110" y2="82" class="arrow" marker-end="url(#arrowhead)" />
-        <line x1="170" y1="50" x2="222" y2="50" class="arrow" marker-end="url(#arrowhead)" />
-        <line x1="400" y1="170" x2="428" y2="170" class="exit" marker-end="url(#arrowhead-exit)" />
-        <text x="185" y="160" class="text" style="font-size: 12px;">Yes</text>
-        <text x="412" y="160" class="text" style="font-size: 12px;">No</text>
+        <line x1="300" y1="80" x2="300" y2="118" stroke="var(--diagram-arrow)" stroke-width="2" marker-end="url(#arrowhead)" />
+        <line x1="200" y1="170" x2="172" y2="170" stroke="var(--diagram-arrow)" stroke-width="2" marker-end="url(#arrowhead)" />
+        <line x1="110" y1="140" x2="110" y2="82" stroke="var(--diagram-arrow)" stroke-width="2" marker-end="url(#arrowhead)" />
+        <line x1="170" y1="50" x2="222" y2="50" stroke="var(--diagram-arrow)" stroke-width="2" marker-end="url(#arrowhead)" />
+        <line x1="400" y1="170" x2="428" y2="170" stroke="var(--foreground)" stroke-width="2" marker-end="url(#arrowhead-exit)" />
+        <text x="185" y="160" font-size="12">Yes</text>
+        <text x="412" y="160" font-size="12">No</text>
     </svg>
-</div>
+</figure>
 
 It is important to emphasize that the model is not "running" the loop—our code is. The model is a stateless function that transforms an input sequence into an output sequence. Sometimes that output contains structured requests for tool usage. Our code, the orchestrator, decides whether to fulfill those requests and how to feed the results back into the model's next turn. This division of labor is where all agentic behavior originates.
 

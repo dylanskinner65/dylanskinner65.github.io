@@ -14,10 +14,10 @@ This was my first computer vision project and it was a lot of fun! Throughout th
 
 Here is a video of how my project works! (Built with a streamlit app!)
 
-<figure class="flex flex-col items-center my-8">
-    <video width="100%" height="auto" controls class="rounded-none shadow-2xl border border-foreground/5">
+<figure>
+    <video width="100%" height="auto" controls>
         <source src="/media/projects/trash-detector/trash-detector-demo.mp4" type="video/mp4" />
         Your browser does not support the video tag.
     </video>
-    <figcaption class="mt-4 text-center italic opacity-60"><b>Figure 1:</b> A video of the trash detector in action.</figcaption>
+    <figcaption><b>Figure 1:</b> A video of the trash detector in action.</figcaption>
 </figure>

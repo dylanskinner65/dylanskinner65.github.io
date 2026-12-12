@@ -144,8 +144,8 @@ And it is that easy! Now, let's do it with a different, more difficult example.
 
 Consider the following network:
 
-<figure class="flex flex-col items-center my-12">
-    <img src="/media/blog/convex-linear-opt-cvxpy/graph-problem.png" alt="Graph network diagram." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/blog/convex-linear-opt-cvxpy/graph-problem.png" alt="Graph network diagram." />
 </figure>
 
 If we represent the edges between the nodes and their associated weights, we have:

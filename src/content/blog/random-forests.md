@@ -10,9 +10,9 @@ category: "Algorithms & Optimization"
 
 Random forests is a powerful machine learning algorithm with a foundation in decision trees. In this blog post, we will discuss how random forests work for classification, and we will work through an example of building a random forest for classification using the Python library `sklearn`.
 
-<figure class="flex flex-col items-center my-12">
-    <img src="/media/blog/random-forests/forest-image.webp" alt="Cool forest." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
-    <figcaption class="mt-4 text-center italic opacity-60">Photo by <a href="https://unsplash.com/@jplenio?utm_content=creditCopyText&utm_medium=referral&utm_source=unsplash">Johannes Plenio</a> on <a href="https://unsplash.com/photos/green-grass-field-with-trees-during-daytime-Z6E4rJemy24?utm_content=creditCopyText&utm_medium=referral&utm_source=unsplash">Unsplash</a></figcaption>
+<figure>
+    <img src="/media/blog/random-forests/forest-image.webp" alt="Cool forest." />
+    <figcaption>Photo by <a href="https://unsplash.com/@jplenio?utm_content=creditCopyText&utm_medium=referral&utm_source=unsplash">Johannes Plenio</a> on <a href="https://unsplash.com/photos/green-grass-field-with-trees-during-daytime-Z6E4rJemy24?utm_content=creditCopyText&utm_medium=referral&utm_source=unsplash">Unsplash</a></figcaption>
 </figure>
 
 ### TL;DR
@@ -121,8 +121,8 @@ from sklearn.model_selection import train_test_split
 
 We can look at a few of the images in the dataset to get a feel for what we are working with.
 
-<figure class="flex flex-col items-center my-12">
-    <img src="/media/blog/random-forests/sample-digits.png" alt="MNIST images" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/blog/random-forests/sample-digits.png" alt="MNIST images" />
 </figure>
 
 The images are quite grainy (they are only $8\times 8$ pixels), but we can still make out the numbers. Let's see how well a random forest can classify these images.
@@ -178,8 +178,8 @@ rf.score(X_test, y_test)
 
 98.3% accuracy! Not bad! We can visualize the confusion matrix to see how well our classifier did on each class.
 
-<figure class="flex flex-col items-center my-12">
-    <img src="/media/blog/random-forests/confusion-matrix.png" alt="Confusion matrix" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/blog/random-forests/confusion-matrix.png" alt="Confusion matrix" />
 </figure>
 
 From our confusion matrix, we cannot really see any classes that our classifier struggled with. It appears that our classifier did incorrectly predict a few $0$'s as $4$'s, and we can see where the comes from. But overall, our classifier did a pretty good job, especially considering how random forests does not seem like it would work for classifying images!

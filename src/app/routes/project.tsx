@@ -16,7 +16,7 @@ import { pageSearch } from "@/lib/pagination";
 
 function NhlPredictorCta() {
 	return (
-		<Card variant="callout" className="not-prose mb-16">
+		<Card variant="callout">
 			<CardHeader>
 				<div className="flex flex-wrap items-center gap-2">
 					<Badge>

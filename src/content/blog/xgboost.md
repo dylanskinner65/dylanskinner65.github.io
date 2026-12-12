@@ -14,9 +14,8 @@ Note, this blog post builds off of my previous blog posts about [decision trees]
 
 Additionally, this blog post is **very** math heavy. If you are more interested in the implementation of XGBoost and seeing how it compares against random forests and gradient boosted trees, I would recommend skipping to the [Python Example](#python-example) section.
 
-<figure class="flex flex-col items-center my-12">
-    <img src="/media/blog/xgboost/xgboost-logo.png" alt="XGBoost logo." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
-    <figcaption class="mt-4 text-center italic opacity-60"></figcaption>
+<figure>
+    <img src="/media/blog/xgboost/xgboost-logo.png" alt="XGBoost logo." />
 </figure>
 
 ### Newton Boosted Trees
@@ -180,7 +179,13 @@ $$
 
 With this notation down, we now seek to find the optimal weights $\textbf{w}^*$ that minimize our quadratic approximation of $\widetilde{T}$ derived above. We will do this by utilizing the most simple minimization technique: taking the derivative and setting it equal to zero.
 
-Taking $$ \small{\widetilde{T}(t_{k+1}(\textbf{x}_i)) = \sum_{\ell\in L}\left(w_{\ell} F_{\ell} + \frac{1}{2}(H_{\ell} + \lambda)w_{\ell}^2\right) + \gamma|L|}$$ and taking the derivative with respect to $w_{\ell}$, we get
+We start with the quadratic approximation
+
+$$
+\small{\widetilde{T}(t_{k+1}(\textbf{x}_i)) = \sum_{\ell\in L}\left(w_{\ell} F_{\ell} + \frac{1}{2}(H_{\ell} + \lambda)w_{\ell}^2\right) + \gamma|L|}.
+$$
+
+Taking the derivative with respect to $w_{\ell}$, we get
 
 $$
 \small{\begin{align*}

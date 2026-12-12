@@ -230,64 +230,41 @@ const markdownComponents: Components & {
 			/>
 		);
 	},
-	h2: ({ children }) => (
-		<h2 className="text-4xl md:text-5xl mt-20 mb-8 italic border-b-2 border-foreground/5 pb-4 text-foreground">
-			{children}
-		</h2>
+	h2: ({ children }) => <h2 className="mt-6 text-3xl italic">{children}</h2>,
+	h3: ({ children }) => <h3 className="mt-4 text-2xl italic">{children}</h3>,
+	h4: ({ children }) => <h4 className="mt-3 text-xl italic">{children}</h4>,
+	h5: ({ children }) => <h5 className="mt-2 font-medium">{children}</h5>,
+	figure: ({ children }) => (
+		<figure className="mx-auto w-full max-w-3xl space-y-4">{children}</figure>
 	),
-	h3: ({ children }) => (
-		<h3 className="text-3xl md:text-4xl mt-16 mb-6 italic text-foreground">
+	figcaption: ({ children }) => (
+		<figcaption className="mx-auto max-w-[64ch] text-center text-sm italic leading-relaxed text-muted-foreground">
 			{children}
-		</h3>
+		</figcaption>
 	),
-	h4: ({ children }) => (
-		<h4 className="text-2xl md:text-3xl mt-12 mb-4 italic text-foreground">
+	blockquote: ({ children }) => (
+		<blockquote className="space-y-3 bg-accent px-5 py-4 text-accent-foreground">
 			{children}
-		</h4>
+		</blockquote>
 	),
-	h5: ({ children }) => (
-		<h5 className="text-xl md:text-2xl mt-10 mb-4 italic text-foreground">
-			{children}
-		</h5>
-	),
-	figure: ({ children }) => {
-		const childrenArray = React.Children.toArray(children).filter(
-			(child) => typeof child !== "string" || child.trim().length > 0,
-		);
-		const image = childrenArray[0];
-		const caption = childrenArray.slice(1);
-		return (
-			<figure className="flex flex-col items-center my-12">
-				<div className="w-full flex justify-center">{image}</div>
-				{caption.length > 0 && (
-					<figcaption className="mt-4 text-center italic opacity-60 text-sm md:text-base max-w-3xl">
-						{caption}
-					</figcaption>
-				)}
-			</figure>
-		);
-	},
 	ol: ({ children }) => (
-		<ol className="list-decimal list-outside space-y-4 my-8 ml-8">
-			{children}
-		</ol>
+		<ol className="list-decimal list-outside space-y-3 pl-6">{children}</ol>
 	),
 	ul: ({ children }) => (
-		<ul className="list-disc list-outside space-y-2 my-8 ml-8">{children}</ul>
+		<ul className="list-disc list-outside space-y-2 pl-6">{children}</ul>
 	),
 	li: ({ children }) => (
 		<li className="text-foreground leading-relaxed pl-2 marker:text-primary marker:font-bold">
 			{children}
 		</li>
 	),
-	img: ({ src, alt, className, ...props }) => (
+	img: ({ src, alt, id, title }) => (
 		<img
 			src={src}
 			alt={alt}
-			{...props}
-			className={
-				className || "w-full h-auto rounded-none border border-foreground/5"
-			}
+			id={id}
+			title={title}
+			className="mx-auto h-auto w-full max-w-3xl"
 		/>
 	),
 	table: ({ children }) => (
@@ -301,7 +278,7 @@ const markdownComponents: Components & {
 	th: ({ children, style }) => (
 		<TableHead
 			style={style}
-			className="px-4 text-sm font-medium text-foreground"
+			className="px-2 py-2 text-sm font-medium whitespace-normal text-foreground sm:px-4"
 		>
 			{children}
 		</TableHead>
@@ -309,7 +286,7 @@ const markdownComponents: Components & {
 	td: ({ children, style }) => (
 		<TableCell
 			style={style}
-			className="px-4 py-3 align-top whitespace-normal text-foreground/80"
+			className="px-2 py-3 align-top whitespace-normal text-foreground/80 sm:px-4"
 		>
 			{children}
 		</TableCell>
@@ -398,7 +375,7 @@ const markdownComponents: Components & {
  */
 export function Prose({ content }: { content: string }) {
 	return (
-		<article className="prose prose-invert max-w-none">
+		<div className="prose">
 			<ReactMarkdown
 				remarkPlugins={[
 					remarkGfm,
@@ -411,6 +388,6 @@ export function Prose({ content }: { content: string }) {
 			>
 				{content}
 			</ReactMarkdown>
-		</article>
+		</div>
 	);
 }

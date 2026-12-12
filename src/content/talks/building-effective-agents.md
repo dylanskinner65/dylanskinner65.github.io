@@ -10,9 +10,7 @@ category: "Talks"
 
 Agents are simpler than they look and harder than they seem. This talk walks through what it actually takes to build one that works in production, structured around the four questions you hit in the order you hit them.
 
-<div class="thesis">
-    An agent is a language model called repeatedly in a loop, with the ability to invoke tools, until it decides it's done. Everything else is a decision about some part of that loop.
-</div>
+> An agent is a language model called repeatedly in a loop, with the ability to invoke tools, until it decides it's done. Everything else is a decision about some part of that loop.
 
 ## What it covers
 

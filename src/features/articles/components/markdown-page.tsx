@@ -78,23 +78,27 @@ export function MarkdownPage({
 				returnRow={item.slug}
 				backLabel={backLabel}
 			>
-				{beforeArticle}
-				{contentError && (
-					<Alert variant="destructive" className="not-prose">
-						<AlertCircle />
-						<AlertTitle>This article failed to load.</AlertTitle>
-						<AlertDescription>
-							Check your connection and try again.
-							<Button
-								variant="outline"
-								size="sm"
-								onClick={onRetryContent}
-								className="mt-2"
-							>
-								Try again
-							</Button>
-						</AlertDescription>
-					</Alert>
+				{(beforeArticle || contentError) && (
+					<div className="mx-auto max-w-[64ch] space-y-8">
+						{beforeArticle}
+						{contentError && (
+							<Alert variant="destructive" className="not-prose">
+								<AlertCircle />
+								<AlertTitle>This article failed to load.</AlertTitle>
+								<AlertDescription>
+									Check your connection and try again.
+									<Button
+										variant="outline"
+										size="sm"
+										onClick={onRetryContent}
+										className="mt-2"
+									>
+										Try again
+									</Button>
+								</AlertDescription>
+							</Alert>
+						)}
+					</div>
 				)}
 				{content !== null && <Prose content={content} />}
 			</BlogPostLayout>

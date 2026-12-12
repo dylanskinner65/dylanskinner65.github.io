@@ -123,36 +123,36 @@ model = sm.OLS(y, X).fit()
 
 Once our model is fitted, we can use the `.summary()` method to get all the information we need to perform steps $3-6$ of stepwise feature removal. Running `model.summary()` gives us the following output.
 
-<figure class="flex flex-col items-center my-12">
-    <img src="/media/blog/feature-selection-l1-aic/model-summary-result-1.png" alt="Initial Result of model.summary()" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
-    <figcaption class="mt-4 text-center italic opacity-60">Initial Result of model.summary()</figcaption>
+<figure>
+    <img src="/media/blog/feature-selection-l1-aic/model-summary-result-1.png" alt="Initial Result of model.summary()" />
+    <figcaption>Initial Result of model.summary()</figcaption>
 </figure>
 
 First, note the AIC and BIC. We see that they have values of $2059$ and $2095$, respectively. These are the values we will use to compare models. Next, looking at the `P>|t|` column, we see that the `origin_Europe` feature has a p-value of $0.694$ and contains $0$ in its $95\%$ confidence interval. This means that we can drop this feature. To do this, we simply run `X1 = X.drop('origin_Europe', axis=1)`. (Note, we set this operation equal to `X1` so we do not overwrite the original `X` dataframe.)
 
 Once we have dropped the feature, we can refit the model and call `model.summmary()` again (remember to use `X1` instead of `X`). This yields
 
-<figure class="flex flex-col items-center my-12">
-    <img src="/media/blog/feature-selection-l1-aic/model-summary-result-2.png" alt="Second Result of model.summary()" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
-    <figcaption class="mt-4 text-center italic opacity-60">Second Result of model.summary()</figcaption>
+<figure>
+    <img src="/media/blog/feature-selection-l1-aic/model-summary-result-2.png" alt="Second Result of model.summary()" />
+    <figcaption>Second Result of model.summary()</figcaption>
 </figure>
 
 We note that the AIC and BIC have decreased from $2059$ and $2095$ to $2057$ and $2089$, respectively. This means that we have improved our model by dropping the `origin_Europe` feature, so we will not add it back in.
 
 We now select the next feature to drop. Looking at the `P>|t|` column, we see that the `acceleration` feature has a p-value of $0.421$ and contains $0$ in its $95\%$ confidence interval. This means that we can drop this feature. To do this, we simply run `X2 = X1.drop('acceleration', axis=1)`. Refitting and calling `model.summary()` again yields
 
-<figure class="flex flex-col items-center my-12">
-    <img src="/media/blog/feature-selection-l1-aic/model-summary-result-3.png" alt="Third Result of model.summary()" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
-    <figcaption class="mt-4 text-center italic opacity-60">Third Result of model.summary()</figcaption>
+<figure>
+    <img src="/media/blog/feature-selection-l1-aic/model-summary-result-3.png" alt="Third Result of model.summary()" />
+    <figcaption>Third Result of model.summary()</figcaption>
 </figure>
 
 Since the AIC and BIC have decreased from $2057$ and $2089$ to $2056$ and $2084$, respectively, we have improved our model by dropping the `acceleration` feature, so we will not add it back in. However, we notice that the decrease in AIC and BIC is less than the previous decrease. This means that we are not improving our model as much as we were before. This is a sign that we are nearing the end of our feature selection.
 
 Finally, we select the next feature to drop. Looking at the `P>|t|` column, we see that the `cylinders` feature has a p-value of $0.122$ and contains $0$ in its $95\%$ confidence interval. This means that we can drop this feature. To do this, we simply run `X3 = X2.drop('cylinders', axis=1)`. Refitting and calling `model.summary()` again yields
 
-<figure class="flex flex-col items-center my-12">
-    <img src="/media/blog/feature-selection-l1-aic/model-summary-result-4.png" alt="Fourth Result of model.summary()" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
-    <figcaption class="mt-4 text-center italic opacity-60">Fourth Result of model.summary()</figcaption>
+<figure>
+    <img src="/media/blog/feature-selection-l1-aic/model-summary-result-4.png" alt="Fourth Result of model.summary()" />
+    <figcaption>Fourth Result of model.summary()</figcaption>
 </figure>
 
 We can see that the AIC has not changed, and the BIC has decreased from $2084$ to $2080$. This is not a very significant change, especially when you remember that BIC penalizes model complexity more than AIC, so it makes sense that removing a feature (i.e., reducing model complexity) would have a larger effect on BIC than AIC. This tells us that removing the `cylinders` feature is up to us. If we want a simpler model, then we can remove it. If we want a more complex model, then we can keep it. In our case we will keep it.
