@@ -13,9 +13,8 @@ const hook = registerHooks({
 		return next(specifier, context);
 	},
 });
-const { loadGameDates, loadSlate, loadGame } = await import(
-	"../src/features/nhl/api/games.ts"
-);
+const { loadGameDates, loadSlate, loadGame, loadNearbyDates, sameGap } =
+	await import("../src/features/nhl/api/games.ts");
 const { matchup } = await import("../src/features/nhl/utils/matchup.ts");
 const {
 	pollInterval,
@@ -45,6 +44,8 @@ function fixture(tables, cap = 1000) {
 			async fetch(url, options) {
 				const { pathname, searchParams } = new URL(url);
 				const table = pathname.split("/").at(-1);
+				if (pathname.includes("/rpc/"))
+					return Response.json({ code: "PGRST202" }, { status: 404 });
 				const all = tables[table];
 				const start = Number(searchParams.get("offset"));
 				const rows = all.slice(start, start + cap);
@@ -222,4 +223,155 @@ test("visible and accessible matchup labels show live clocks and game results", 
 			: "Washington Capitals (WSH) at Vancouver Canucks (VAN)";
 		assert.equal(card.label, `${teams}, ${shown}${live ? ", 01:35" : ""}`);
 	}
+});
+
+function rpcFixture(...responses) {
+	const calls = [];
+	const db = createClient("https://fixture.test", "fixture", {
+		auth: { persistSession: false },
+		global: {
+			async fetch(url, options) {
+				calls.push({
+					name: new URL(url).pathname.split("/").at(-1),
+					body: JSON.parse(options.body),
+				});
+				const next = responses.shift();
+				return next instanceof Response ? next : Response.json(next);
+			},
+		},
+	});
+	return { db, calls };
+}
+
+test("compact schedule and gap queries use identical Eastern bounds and preserve missing neighbors", async () => {
+	const { db, calls } = rpcFixture(
+		[{ ...game, lastPeriod: { number: 5, periodType: "SO" } }],
+		[{ game_date: "2026-03-02T03:00:00Z" }],
+	);
+	const [item] = await loadSlate(db, "2026-03-08", signal);
+	assert.equal(item.period_type, "SO");
+	const days = await loadNearbyDates(db, "2026-03-08", signal);
+	assert.deepEqual(days, ["2026-03-01"]);
+	assert.equal(sameGap(days, "2026-03-08", "2026-04-01"), true);
+	assert.equal(sameGap(days, "2026-03-08", "2026-03-01"), false);
+	assert.equal(sameGap(["2026-04-01"], "2026-03-08", "2026-04-02"), false);
+	assert.equal(sameGap([], "2026-03-08", "2026-04-02"), true);
+	const body = {
+		p_start: "2026-03-08T05:00:00.000Z",
+		p_end: "2026-03-09T03:59:59.999Z",
+	};
+	assert.deepEqual(calls, [
+		{ name: "nhl_schedule", body },
+		{ name: "nhl_nearby_dates", body },
+	]);
+});
+
+const id = Number(game.id);
+const delta = {
+	game: { ...game, status: "live" },
+	clock: { timeRemaining: "10:00" },
+	history_revision: "h",
+	prediction_revision: "p",
+	odds_revision: "o",
+};
+const prediction = {
+	id: "b",
+	prediction_stage: "in_game",
+	predicted_at: game.game_date,
+	event_id: 12,
+	home_win_probability: 0.4,
+	away_win_probability: 0.6,
+	model_version: "v1",
+};
+const full = {
+	...delta,
+	play_by_play: {
+		clock: { timeRemaining: "11:00" },
+		plays: [{ eventId: 12, typeDescKey: "goal" }],
+	},
+	odds: [
+		{
+			bookmaker: "Book",
+			home_moneyline: 2,
+			away_moneyline: 2,
+			is_closing: true,
+		},
+	],
+	predictions: [prediction],
+	predictions_mode: "replace",
+};
+
+test("clock-only patches retain odds and predictions, then same-length corrections and late inserts reconcile", async () => {
+	const { db, calls } = rpcFixture(
+		full,
+		{ ...delta, clock: { timeRemaining: "09:45" } },
+		{
+			...delta,
+			history_revision: "h2",
+			play_by_play: { plays: [{ eventId: 12, typeDescKey: "shot-on-goal" }] },
+			prediction_revision: "p2",
+			predictions_mode: "append",
+			predictions: [
+				prediction,
+				{ ...prediction, id: "z", predicted_at: "2026-12-07T23:00:00Z" },
+			],
+		},
+	);
+	const first = await loadGame(db, id, signal);
+	assert.equal(first.game.clock.timeRemaining, "10:00");
+	const second = await loadGame(db, id, signal, first);
+	assert.equal(second.game.clock.timeRemaining, "09:45");
+	assert.equal(second.odds, first.odds);
+	assert.equal(second.odds.bookmaker, "Book");
+	assert.deepEqual(calls[1], {
+		name: "nhl_game_snapshot",
+		body: {
+			p_game_id: game.id,
+			p_history_revision: "h",
+			p_prediction_revision: "p",
+			p_odds_revision: "o",
+		},
+	});
+	const third = await loadGame(db, id, signal, second);
+	assert.equal(third.detail.trajectory[0].event_type, "SHOT-ON-GOAL");
+	assert.equal(third.snapshot.predictions.length, 2);
+	assert.equal(third.detail.trajectory[0].prediction.id, "b");
+	assert.equal(first.detail.trajectory[0].event_type, "GOAL");
+});
+
+test("a partial final forces full reconciliation and explicit final refresh finds late corrections", async () => {
+	const { db, calls } = rpcFixture(
+		full,
+		{ ...delta, game },
+		{ ...full, game, predictions: [], prediction_revision: "p2" },
+		{ ...full, game, odds: [], odds_revision: "o2" },
+	);
+	const first = await loadGame(db, id, signal);
+	const final = await loadGame(db, id, signal, first);
+	assert.equal(final.snapshot.predictions.length, 0);
+	assert.equal(calls[2].body.p_history_revision, null);
+	const refreshed = await loadGame(db, id, signal, final);
+	assert.equal(refreshed.odds, null);
+	assert.equal(calls[3].body.p_prediction_revision, null);
+});
+
+test("cancelled or rejected patches cannot advance a revision or leak into another game", async () => {
+	const { db, calls } = rpcFixture(
+		full,
+		Response.json({ code: "42501" }, { status: 403 }),
+		{ ...delta, history_revision: "broken" },
+		full,
+		null,
+	);
+	const first = await loadGame(db, id, signal);
+	await assert.rejects(loadGame(db, id, AbortSignal.abort(), first), {
+		name: "AbortError",
+	});
+	await assert.rejects(loadGame(db, id, signal, first), { code: "42501" });
+	const recovered = await loadGame(db, id, signal, first);
+	assert.equal(calls[2].body.p_history_revision, "h");
+	assert.equal(calls[3].body.p_history_revision, null);
+	assert.equal(recovered.snapshot.history_revision, "h");
+	assert.equal(await loadGame(db, id + 1, signal, recovered), null);
+	assert.equal(calls[4].body.p_history_revision, null);
 });
