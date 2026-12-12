@@ -1,5 +1,3 @@
-import type { CoordinatePoint } from "@/features/nhl/types";
-
 export const TEAM_COLORS: Record<string, { main: string; secondary: string }> =
 	{
 		"Anaheim Ducks": { main: "#FF8C00", secondary: "#000000" },
@@ -156,25 +154,3 @@ export const teamInkVars = (hex: string): Record<string, string> => ({
 	"--team-ink": readableTeamColor(hex, "#ffffff"),
 	"--team-ink-dark": readableTeamColor(hex, "#141821"),
 });
-
-/**
- * Determine scoring team's color for goal marker on the timeline chart
- */
-export const getGoalScorerColor = (
-	idx: number,
-	coords: CoordinatePoint[],
-	homeColor: string,
-	awayColor: string,
-): string => {
-	if (idx === 0) {
-		const curr = coords[0].pt;
-		if (curr.home_score > 0) return homeColor;
-		if (curr.away_score > 0) return awayColor;
-		return "#3b82f6";
-	}
-	const curr = coords[idx].pt;
-	const prev = coords[idx - 1].pt;
-	if (curr.home_score > prev.home_score) return homeColor;
-	if (curr.away_score > prev.away_score) return awayColor;
-	return curr.home_win_prob >= 0.5 ? homeColor : awayColor;
-};

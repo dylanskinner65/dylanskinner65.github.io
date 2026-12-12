@@ -2,7 +2,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { StatRow } from "@/features/nhl/components/stat-row";
 import type { Game, GameDetail } from "@/features/nhl/types";
-import { getAggregatedStats } from "@/features/nhl/utils/plays";
+import { getAggregatedStats, playClock } from "@/features/nhl/utils/plays";
 import { getTeamColor } from "@/features/nhl/utils/teams";
 
 interface TeamStatsProps {
@@ -44,18 +44,11 @@ export function TeamStats({
 					);
 
 					// Determine status text based on active scrubber
-					let statusText = "Showing Final Game Stats";
+					let statusText = "Game totals";
 					if (activeIndex !== null && gameDetail) {
 						const activeEvent = gameDetail.trajectory[activeIndex];
 						if (activeEvent) {
-							const p = activeEvent.period;
-							const min = Math.floor(
-								((3600 - activeEvent.seconds_remaining) % 1200) / 60,
-							);
-							const sec = String(
-								Math.floor((3600 - activeEvent.seconds_remaining) % 60),
-							).padStart(2, "0");
-							statusText = `Stats up to: ${p <= 3 ? `P${p}` : p === 4 ? "OT" : `${p - 3}OT`} • ${min}:${sec}`;
+							statusText = `Through ${playClock(activeEvent)}`;
 						}
 					}
 

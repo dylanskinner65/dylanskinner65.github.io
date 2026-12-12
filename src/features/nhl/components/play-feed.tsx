@@ -1,6 +1,11 @@
 import type React from "react";
 import { Button } from "@/components/ui/button";
 import type { Game, PlayEvent } from "@/features/nhl/types";
+import {
+	periodLabel,
+	playClock,
+	probabilityLabel,
+} from "@/features/nhl/utils/plays";
 import { getTeamColor, teamInkVars } from "@/features/nhl/utils/teams";
 
 interface PlayFeedProps {
@@ -79,7 +84,7 @@ export function PlayFeed({
 									>
 										<div className="flex items-center gap-2 font-bold text-xs md:text-sm text-foreground">
 											<span className="h-2 w-2 rounded-full bg-primary shrink-0"></span>
-											{p <= 3 ? `Period ${p}` : p === 4 ? "OT" : `${p - 3}OT`}{" "}
+											{p <= 3 ? `Period ${p}` : periodLabel(pEvents[0].event)}{" "}
 											<span className="text-muted-foreground text-xs font-normal">
 												({pEvents.length} events)
 											</span>
@@ -127,22 +132,7 @@ export function PlayFeed({
 														<div className="space-y-1 md:space-y-1.5 min-w-0 flex-1">
 															<div className="flex items-center gap-2">
 																<span className="text-xs text-muted-foreground font-bold">
-																	{event.period <= 3
-																		? `P${event.period}`
-																		: event.period === 4
-																			? "OT"
-																			: `${event.period - 3}OT`}{" "}
-																	•{" "}
-																	{Math.floor(
-																		((3600 - event.seconds_remaining) % 1200) /
-																			60,
-																	)}
-																	:
-																	{String(
-																		Math.floor(
-																			(3600 - event.seconds_remaining) % 60,
-																		),
-																	).padStart(2, "0")}
+																	{playClock(event)}
 																</span>
 
 																{event.event_type === "GOAL" && (
@@ -164,6 +154,12 @@ export function PlayFeed({
 
 														{(() => {
 															const prob = event.home_win_prob;
+															if (prob === null)
+																return (
+																	<span className="text-xs text-muted-foreground">
+																		Unavailable
+																	</span>
+																);
 															const isHomeFavored = prob >= 0.5;
 															const displayProb = isHomeFavored
 																? prob
@@ -182,9 +178,11 @@ export function PlayFeed({
 																	);
 
 															return (
-																<div className="shrink-0 text-right space-y-0.5 md:space-y-1 font-bold pl-2">
+																<div className="max-w-24 text-right space-y-0.5 md:space-y-1 font-bold pl-2">
 																	<span className="text-xs text-muted-foreground">
 																		{displayTeamAbbrev}
+																		<br />
+																		{probabilityLabel(event)}
 																	</span>
 																	<p
 																		className="text-sm md:text-base font-semibold text-(color:--team-ink) dark:text-(color:--team-ink-dark)"

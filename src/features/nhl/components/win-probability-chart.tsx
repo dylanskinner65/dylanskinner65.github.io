@@ -9,12 +9,12 @@ import {
 	EmptyTitle,
 } from "@/components/ui/empty";
 import type { Game, GameDetail } from "@/features/nhl/types";
-import { getCoordinates } from "@/features/nhl/utils/plays";
 import {
-	getGoalScorerColor,
-	getTeamColor,
-	teamInkVars,
-} from "@/features/nhl/utils/teams";
+	getCoordinates,
+	playClock,
+	probabilityLabel,
+} from "@/features/nhl/utils/plays";
+import { getTeamColor, teamInkVars } from "@/features/nhl/utils/teams";
 
 interface WinProbabilityChartProps {
 	gameDetail: GameDetail;
@@ -36,33 +36,29 @@ export function WinProbabilityChart({
 
 	const coords = getCoordinates(gameDetail.trajectory);
 
-	// Build SVG Path string
-	const getPathD = () => {
-		if (coords.length === 0) return "";
-		let d = `M ${coords[0].x} ${coords[0].y}`;
-		for (let i = 1; i < coords.length; i++) {
-			d += ` L ${coords[i].x} ${coords[i].y}`;
-		}
-		return d;
-	};
-
-	// Build SVG Area path from 50% line (y = 125) to curve
-	const getArea50D = () => {
-		if (coords.length === 0) return "";
-		const baselineY = 125;
-		let d = `M ${coords[0].x} ${baselineY}`;
-		for (let i = 0; i < coords.length; i++) {
-			d += ` L ${coords[i].x} ${coords[i].y}`;
-		}
-		d += ` L ${coords[coords.length - 1].x} ${baselineY} Z`;
-		return d;
-	};
+	// A step holds the last known estimate until the next observation.
+	const first = coords[0];
+	const steps = coords
+		.slice(1)
+		.map((point) => ` H ${point.x} V ${point.y}`)
+		.join("");
+	const path = first ? `M ${first.x} ${first.y}${steps}` : "";
+	const area = first ? `${path} V 125 H ${first.x} Z` : "";
+	const hasCurve =
+		coords.length >= 2 &&
+		coords.some((c) => c.pt.probabilityState === "snapshot");
 
 	// Find goal events to plot custom nodes on the chart
-	const goalEvents = coords.filter((c) => c.pt.event_type === "GOAL");
+	const goalEvents = coords.filter(
+		(c) =>
+			c.pt.event_type === "GOAL" && c.pt.period_type !== "SO" && c.pt.owner,
+	);
 
 	// Active highlighted play state (hovered or clicked)
-	const activeCoord = activeIndex !== null ? coords[activeIndex] : null;
+	const activeCoord =
+		activeIndex !== null
+			? coords.find((point) => point.idx === activeIndex)
+			: null;
 
 	// Handle chart pointer interactions
 	const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
@@ -74,13 +70,17 @@ export function WinProbabilityChart({
 		const svgWidth = 800;
 		const clickX = ((e.clientX - rect.left) / rect.width) * svgWidth;
 
-		let nearestIdx = 0;
+		if (clickX < first.x) {
+			onHoverPlay(null);
+			return;
+		}
+		let nearestIdx = first.idx;
 		let minDist = Infinity;
-		coords.forEach((coord, i) => {
+		coords.forEach((coord) => {
 			const dist = Math.abs(coord.x - clickX);
 			if (dist < minDist) {
 				minDist = dist;
-				nearestIdx = i;
+				nearestIdx = coord.idx;
 			}
 		});
 
@@ -95,13 +95,17 @@ export function WinProbabilityChart({
 		const svgWidth = 800;
 		const clickX = ((e.clientX - rect.left) / rect.width) * svgWidth;
 
-		let nearestIdx = 0;
+		if (clickX < first.x) {
+			onHoverPlay(null);
+			return;
+		}
+		let nearestIdx = first.idx;
 		let minDist = Infinity;
-		coords.forEach((coord, i) => {
+		coords.forEach((coord) => {
 			const dist = Math.abs(coord.x - clickX);
 			if (dist < minDist) {
 				minDist = dist;
-				nearestIdx = i;
+				nearestIdx = coord.idx;
 			}
 		});
 
@@ -126,8 +130,15 @@ export function WinProbabilityChart({
 	return (
 		<div className="bg-foreground/[0.01] border border-foreground/5 rounded-2xl p-4 md:p-6 relative">
 			<h3 className="mb-4 font-serif text-lg italic">Win Probability</h3>
+			{hasCurve && (
+				<p className="text-xs text-muted-foreground mb-2">
+					Dots mark goals. Estimates can span multiple plays.{" "}
+					{coords.some((c) => c.pt.alignment === "event_count") &&
+						"Play timing is approximate where only a play count was recorded."}
+				</p>
+			)}
 
-			{gameDetail.trajectory.length >= 2 ? (
+			{hasCurve ? (
 				<>
 					{/* Custom Responsive SVG Chart with Pointer Events */}
 					<div className="w-full relative">
@@ -297,7 +308,7 @@ export function WinProbabilityChart({
 													y="32"
 													className="fill-muted-foreground font-bold text-xs select-none"
 												>
-													END OT
+													OT
 												</text>
 											</>
 										)}
@@ -314,7 +325,7 @@ export function WinProbabilityChart({
 									);
 									return (
 										<path
-											d={getArea50D()}
+											d={area}
 											fill={homeColor}
 											fillOpacity="0.5"
 											clipPath="url(#top-clip)"
@@ -332,7 +343,7 @@ export function WinProbabilityChart({
 									);
 									return (
 										<path
-											d={getArea50D()}
+											d={area}
 											fill={awayColor}
 											fillOpacity="0.5"
 											clipPath="url(#bottom-clip)"
@@ -344,7 +355,7 @@ export function WinProbabilityChart({
 							{/* The Win Probability Line Curve (Single Solid White Line, matching the original black line style) */}
 							{coords.length > 0 && (
 								<path
-									d={getPathD()}
+									d={path}
 									fill="none"
 									stroke="currentColor"
 									strokeWidth="3"
@@ -364,18 +375,14 @@ export function WinProbabilityChart({
 								);
 
 								return goalEvents.map((goal) => {
-									const scorerColor = getGoalScorerColor(
-										goal.idx,
-										coords,
-										homeColor,
-										awayColor,
-									);
+									const scorerColor =
+										goal.pt.owner === "home" ? homeColor : awayColor;
 									return (
 										<g key={`goal-${goal.idx}`}>
 											{/* biome-ignore lint/a11y/useSemanticElements: circle is a valid interactive SVG sub-element */}
 											<circle
 												cx={goal.x}
-												cy={goal.y}
+												cy={230}
 												r="6"
 												fill={scorerColor}
 												className="stroke-background stroke-2 hover:scale-125 cursor-pointer transition-all outline-none"
@@ -395,7 +402,7 @@ export function WinProbabilityChart({
 											/>
 											<circle
 												cx={goal.x}
-												cy={goal.y}
+												cy={230}
 												r="12"
 												fill={scorerColor}
 												fillOpacity={0.2}
@@ -417,7 +424,7 @@ export function WinProbabilityChart({
 										selectedGame.away.name,
 										selectedGame.away.abbrev,
 									);
-									const activeProb = activeCoord.pt.home_win_prob;
+									const activeProb = activeCoord.probability;
 									const activeColor = activeProb >= 0.5 ? homeColor : awayColor;
 
 									return (
@@ -453,21 +460,8 @@ export function WinProbabilityChart({
 							<div className="space-y-1 select-none">
 								<div className="flex items-center gap-2">
 									<span className="px-2 py-0.5 rounded bg-primary/15 text-primary font-semibold text-xs">
-										{activeCoord.pt.period <= 3
-											? `P${activeCoord.pt.period}`
-											: activeCoord.pt.period === 4
-												? "OT"
-												: `${activeCoord.pt.period - 3}OT`}{" "}
-										-{" "}
-										{Math.floor(
-											((3600 - activeCoord.pt.seconds_remaining) % 1200) / 60,
-										)}
-										:
-										{String(
-											Math.floor(
-												(3600 - activeCoord.pt.seconds_remaining) % 60,
-											),
-										).padStart(2, "0")}
+										{playClock(activeCoord.pt)} ·{" "}
+										{probabilityLabel(activeCoord.pt)}
 									</span>
 									<span className="text-xs md:text-sm font-semibold">
 										Score: {activeCoord.pt.home_score} -{" "}
@@ -480,7 +474,7 @@ export function WinProbabilityChart({
 							</div>
 
 							{(() => {
-								const prob = activeCoord.pt.home_win_prob;
+								const prob = activeCoord.probability;
 								const isHomeFavored = prob >= 0.5;
 								const displayProb = isHomeFavored ? prob : 1 - prob;
 								const displayTeamAbbrev = isHomeFavored
@@ -521,12 +515,9 @@ export function WinProbabilityChart({
 						<EmptyMedia variant="icon">
 							<Clock className="animate-pulse text-primary" />
 						</EmptyMedia>
-						<EmptyTitle>
-							No real-time play-by-play events recorded yet.
-						</EmptyTitle>
+						<EmptyTitle>No win probability curve available.</EmptyTitle>
 						<EmptyDescription>
-							Live tracking and win probability curves will begin once the game
-							is underway.
+							There are too few in-game estimates to draw a curve.
 						</EmptyDescription>
 					</EmptyHeader>
 				</Empty>
