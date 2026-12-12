@@ -11,6 +11,7 @@ interface OnTheIceProps {
 	game: Game;
 	detail: GameDetail;
 	activeIndex: number | null;
+	previewing: boolean;
 	isPolling: boolean;
 	offline: boolean;
 }
@@ -19,12 +20,18 @@ export function OnTheIce({
 	game,
 	detail,
 	activeIndex,
+	previewing,
 	isPolling,
 	offline,
 }: OnTheIceProps) {
 	const { section, query } = useIceReports(game, isPolling, offline);
+	const final = isFinal(game);
 	const index =
-		activeIndex ?? (isFinal(game) ? null : detail.trajectory.length - 1);
+		final &&
+		(activeIndex === null ||
+			detail.trajectory[activeIndex]?.event_type === "GAME-END")
+			? null
+			: (activeIndex ?? detail.trajectory.length - 1);
 	const play = index === null ? undefined : detail.trajectory[index];
 	const line = useMemo(
 		() => lineup(game, detail, query.data, index),
@@ -92,7 +99,7 @@ export function OnTheIce({
 							"items-start min-h-[54rem] @[41rem]/ice:min-h-106",
 					)}
 				>
-					<span role="status">{notice}</span>
+					<span role={previewing ? undefined : "status"}>{notice}</span>
 					{!offline && !loading && (
 						<Button
 							variant="link"

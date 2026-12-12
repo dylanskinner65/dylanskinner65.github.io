@@ -1,6 +1,6 @@
 import { focusManager, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { loadIceReports } from "@/features/nhl/api/lineup";
+import { type IceReports, loadIceReports } from "@/features/nhl/api/lineup";
 import type { Game } from "@/features/nhl/types";
 import { isLiveStatus } from "@/features/nhl/utils/links";
 import { isFinal } from "@/features/nhl/utils/plays";
@@ -27,9 +27,11 @@ export function useIceReports(
 		focusManager.isFocused(),
 	);
 	const live = isLiveStatus(game.status);
-	const query = useQuery({
+	const query = useQuery<IceReports>({
 		// Fetch once more at the final horn, even if the live reports are fresh.
 		queryKey: ["nhl", "ice", game.game_id, isFinal(game)],
+		placeholderData: (previous) =>
+			previous?.gameId === game.game_id ? previous : undefined,
 		queryFn: async ({ signal }) => {
 			const reports = await loadIceReports(game.game_id, signal);
 			// An empty refresh must not evict the last usable report.

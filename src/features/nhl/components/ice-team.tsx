@@ -13,6 +13,10 @@ function duration(seconds: number | null) {
 		: `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
+function count(value: number, unit: string) {
+	return `${value} ${unit}${value === 1 ? "" : "s"}`;
+}
+
 function shortName(name: string) {
 	return name.replace(/^(\S)\S*\s+/, "$1. ");
 }
@@ -62,7 +66,11 @@ function PlayerRow({ player, box }: { player: IcePlayer; box: boolean }) {
 						"bg-(--mark)/12 hover:bg-(--mark)/14 dark:bg-(--mark)/8 dark:hover:bg-(--mark)/10",
 				)}
 			>
-				<th scope="row" className="text-left font-normal">
+				<th
+					id={`${detailsId}-name`}
+					scope="row"
+					className="text-left font-normal"
+				>
 					<button
 						type="button"
 						aria-expanded={open}
@@ -102,10 +110,16 @@ function PlayerRow({ player, box }: { player: IcePlayer; box: boolean }) {
 					</button>
 				</th>
 				{goalie ? (
-					<td colSpan={4} className="pr-1 text-right">
-						{player.saves} {player.saves === 1 ? "save" : "saves"} ·{" "}
-						{player.against - player.saves}{" "}
-						<span title="Goals against">GA</span>
+					<td
+						colSpan={4}
+						headers={`${detailsId}-name`}
+						className="pr-1 text-right"
+					>
+						{count(player.saves, "save")} · {player.against - player.saves}{" "}
+						<span aria-hidden="true" title="Goals against">
+							GA
+						</span>
+						<span className="sr-only">goals against</span>
 					</td>
 				) : (
 					<>
@@ -139,9 +153,9 @@ function PlayerRow({ player, box }: { player: IcePlayer; box: boolean }) {
 						<p>
 							{goalie
 								? player.against
-									? `${player.against} shots faced · ${((100 * player.saves) / player.against).toFixed(1)}% saved`
+									? `${count(player.against, "shot")} faced · ${((100 * player.saves) / player.against).toFixed(1)}% saved`
 									: "No shots faced"
-								: `${player.attempts} shot attempts · ${player.hits} hits${draws ? ` · ${player.wins} of ${draws} faceoffs won` : ""}`}
+								: `${count(player.attempts, "shot attempt")} · ${count(player.hits, "hit")}${draws ? ` · ${player.wins} of ${draws} faceoffs won` : ""}`}
 						</p>
 					</td>
 				</tr>
@@ -160,8 +174,8 @@ function strength(line: IceLineup, side: Side) {
 			: `${players.length} players`;
 	const opponents = line[side === "away" ? "home" : "away"].players;
 	const hasGoalie = (player: IcePlayer) => player.position === "G";
-	const count = players.filter((player) => !hasGoalie(player)).length;
-	const skaters = `${count} skaters`;
+	const skaterCount = players.filter((player) => !hasGoalie(player)).length;
+	const skaters = `${skaterCount} skaters`;
 	if (!players.some(hasGoalie)) return `Empty net · ${skaters}`;
 	if (!opponents.some(hasGoalie) || players.length === opponents.length)
 		return skaters;

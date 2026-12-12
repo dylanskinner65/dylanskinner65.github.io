@@ -628,13 +628,18 @@ export function LiveNhlDashboard() {
 											height:
 												hoveredIndex !== null ? hovered?.iceHeight : undefined,
 										}}
-										className="overflow-y-auto"
+										className={
+											hoveredIndex !== null && hovered?.iceHeight
+												? "overflow-clip"
+												: undefined
+										}
 									>
 										<OnTheIce
 											key={`ice-${selectedGame.game_id}`}
 											game={selectedGame}
 											detail={gameDetail}
 											activeIndex={activeIndex}
+											previewing={hoveredIndex !== null}
 											isPolling={isPolling}
 											offline={offline}
 										/>
