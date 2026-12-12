@@ -74,13 +74,24 @@ function useIsActive() {
 
 export function MainLayout() {
 	const isActive = useIsActive();
+	const liveNhl = isActive("/live-nhl");
 
 	return (
 		<div className="flex min-h-screen flex-col bg-background font-sans text-foreground antialiased">
 			<CommandPalette />
 
-			<header className="mx-auto w-full max-w-7xl px-4 pt-6 sm:px-16 sm:pt-12 md:px-24">
-				<div className="flex items-center justify-between gap-4 border-b pb-6">
+			<header
+				className={cn(
+					"mx-auto w-full max-w-7xl px-4 sm:px-16 sm:pt-12 md:px-24",
+					liveNhl ? "pt-3" : "pt-6",
+				)}
+			>
+				<div
+					className={cn(
+						"flex items-center justify-between gap-4 border-b pb-6",
+						liveNhl && "max-sm:pb-3",
+					)}
+				>
 					<RouterLink
 						to="/"
 						className="group shrink-0 font-serif text-2xl italic tracking-tight transition-colors hover:text-primary md:text-3xl"

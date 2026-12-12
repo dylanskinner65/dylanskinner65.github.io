@@ -33,6 +33,13 @@ for (const [theme, primary, foreground, surfaces] of [
 					{ away: { abbrev: away }, home: { abbrev: home } },
 					theme,
 				);
+				if (theme === "dark" && away !== "???" && home !== "???") {
+					assert.notEqual(
+						pair.away,
+						"var(--primary)",
+						`${away} vs ${home} lost both team colours`,
+					);
+				}
 				const colors = Object.values(pair).map((ink) => tokens[ink] ?? ink);
 				const differences = [1, 3, 5].map((i) =>
 					Math.abs(
@@ -57,3 +64,18 @@ for (const [theme, primary, foreground, surfaces] of [
 			}
 	});
 }
+
+test("dark scoreboard and chart keep Washington red and Vancouver blue in either order", () => {
+	const away = { abbrev: "WSH" };
+	const home = { abbrev: "VAN" };
+	const red = "#ff8095";
+	const blue = "#77baff";
+	assert.deepEqual(matchupColors({ away, home }, "dark"), {
+		away: red,
+		home: blue,
+	});
+	assert.deepEqual(matchupColors({ away: home, home: away }, "dark"), {
+		away: blue,
+		home: red,
+	});
+});
