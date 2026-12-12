@@ -6,6 +6,7 @@ import {
 	probabilityLabel,
 	scoreboardState,
 } from "@/features/nhl/utils/plays";
+import { shotForPlay } from "@/features/nhl/utils/shots";
 import {
 	forecastPath,
 	goalOffset,
@@ -16,6 +17,7 @@ import {
 import { cn } from "@/lib/utils";
 
 interface WinProbabilityChartProps {
+	shotMap?: boolean;
 	gameDetail: GameDetail;
 	selectedGame: Game;
 	activeIndex: number | null;
@@ -196,6 +198,7 @@ function GoalButtons({
 }
 
 export function WinProbabilityChart({
+	shotMap = false,
 	gameDetail: detail,
 	selectedGame: game,
 	activeIndex,
@@ -245,8 +248,29 @@ export function WinProbabilityChart({
 			? null
 			: `${(play.prediction.away_win_probability * 100).toFixed(1)}%`;
 	const change = final ? null : playChange(play, detail.trajectory[index - 1]);
-	const title = final && activeIndex === null ? score : playTitle(play, game);
-	const readout = `Play ${index + 1}. ${clock}, ${score}, ${play.description}. ${final ? "Final" : `${away} win probability ${value ?? ""} ${probabilityLabel(play)}`}${change ? `. Change of ${change.delta.toFixed(1)} percentage points` : ""}`;
+	const shot =
+		shotMap && activeIndex !== null ? shotForPlay(game, play, index) : null;
+	const title =
+		shot && shot.outcome !== "Goal"
+			? `${play.shooterName ?? "Unknown shooter"} · ${shot.outcome}`
+			: final && activeIndex === null
+				? score
+				: playTitle(play, game);
+	const shotInfo =
+		shot &&
+		[
+			shot.side && game[shot.side].abbrev,
+			play.shotType,
+			shot.distance !== null && `${shot.distance} ft`,
+			shot.outcome === "Blocked" &&
+				play.shootingTeamId != null &&
+				play.shootingTeamId === play.blockingTeamId &&
+				"Blocked by teammate",
+			!shot.point && "Location unavailable",
+		]
+			.filter(Boolean)
+			.join(" · ");
+	const readout = `Play ${index + 1}. ${clock}, ${score}, ${play.description}. ${shotInfo ? `${shotInfo}. ` : ""}${final ? "Final" : `${away} win probability ${value ?? ""} ${probabilityLabel(play)}`}${change ? `. Change of ${change.delta.toFixed(1)} percentage points` : ""}`;
 	const offScale = goals.some((goal) => goal.y == null);
 	const markerTop = (y: number | null) =>
 		y == null ? `calc(100% + ${goalOffset}px)` : `${y}%`;
@@ -269,9 +293,76 @@ export function WinProbabilityChart({
 		);
 	}
 
+	const summary = (
+		<div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-3 border-t py-4 @lg:grid-cols-[1fr_auto_auto] @lg:gap-3">
+			<div
+				className={shotMap ? "min-h-20 @sm:min-h-16 @xl:min-h-12" : undefined}
+			>
+				<p className="text-sm font-medium text-balance @lg:text-base">
+					{title}
+				</p>
+				<p className="mt-0.5 text-xs text-muted-foreground">
+					{activeIndex !== null ? (
+						<>
+							{clock}
+							{shotInfo ? (
+								` · ${shotInfo}`
+							) : (
+								<span className="hidden @sm:inline"> · {score}</span>
+							)}
+						</>
+					) : final ? (
+						"Select a play to explore the game"
+					) : (
+						score
+					)}
+				</p>
+			</div>
+			<div className="text-right">
+				<p
+					className="text-sm font-medium @lg:text-base"
+					style={{ color: "var(--away)" }}
+				>
+					{!final &&
+						(change ? (
+							<span className="font-mono">
+								{change.delta > 0 ? "+" : ""}
+								{change.delta.toFixed(1)} pp
+							</span>
+						) : value ? (
+							<>
+								{away} <span className="font-mono">{value}</span>
+							</>
+						) : (
+							"—"
+						))}
+				</p>
+				<p className="text-xs text-muted-foreground">
+					{final
+						? "Final"
+						: change
+							? `${away} win chance`
+							: probabilityLabel(play, true)}
+				</p>
+			</div>
+			<GoalButtons
+				goals={
+					hideFuture
+						? detail.trajectory.flatMap((play, index) =>
+								play.event_type === "GOAL" ? [{ index }] : [],
+							)
+						: goals
+				}
+				revealThrough={hideFuture ? last : null}
+				position={clickedIndex ?? points.length}
+				onSelectPlay={onSelectPlay}
+			/>
+		</div>
+	);
 	return (
-		<section className="border-t pt-2">
-			<div className="flex items-center justify-between gap-1">
+		<section>
+			{shotMap && summary}
+			<div className="flex items-center justify-between gap-1 border-t pt-2">
 				<h2 className="font-serif text-xl italic @lg:text-2xl">
 					Win probability
 				</h2>
@@ -451,62 +542,7 @@ export function WinProbabilityChart({
 					)}
 				</div>
 			</div>
-			<div className="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-3 border-t py-4 @lg:grid-cols-[1fr_auto_auto] @lg:gap-3">
-				<div>
-					<p className="text-sm font-medium @lg:text-base">{title}</p>
-					<p className="mt-0.5 text-xs text-muted-foreground">
-						{activeIndex !== null ? (
-							<>
-								{clock}
-								<span className="hidden @sm:inline"> · {score}</span>
-							</>
-						) : final ? (
-							"Select a play to explore the game"
-						) : (
-							score
-						)}
-					</p>
-				</div>
-				<div className="text-right">
-					<p
-						className="text-sm font-medium @lg:text-base"
-						style={{ color: "var(--away)" }}
-					>
-						{!final &&
-							(change ? (
-								<span className="font-mono">
-									{change.delta > 0 ? "+" : ""}
-									{change.delta.toFixed(1)} pp
-								</span>
-							) : value ? (
-								<>
-									{away} <span className="font-mono">{value}</span>
-								</>
-							) : (
-								"—"
-							))}
-					</p>
-					<p className="text-xs text-muted-foreground">
-						{final
-							? "Final"
-							: change
-								? `${away} win chance`
-								: probabilityLabel(play, true)}
-					</p>
-				</div>
-				<GoalButtons
-					goals={
-						hideFuture
-							? detail.trajectory.flatMap((play, index) =>
-									play.event_type === "GOAL" ? [{ index }] : [],
-								)
-							: goals
-					}
-					revealThrough={hideFuture ? last : null}
-					position={clickedIndex ?? points.length}
-					onSelectPlay={onSelectPlay}
-				/>
-			</div>
+			{!shotMap && summary}
 			<div role="status" className="sr-only">
 				{!focused && activeIndex !== null && clickedIndex === activeIndex
 					? readout
