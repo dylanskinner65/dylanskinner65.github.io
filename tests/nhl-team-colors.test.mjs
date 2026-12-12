@@ -34,7 +34,16 @@ for (const [theme, primary, foreground, surfaces] of [
 					theme,
 				);
 				const colors = Object.values(pair).map((ink) => tokens[ink] ?? ink);
-				assert.notEqual(colors[0], colors[1], `${away} vs ${home}`);
+				const differences = [1, 3, 5].map((i) =>
+					Math.abs(
+						Number.parseInt(colors[0].slice(i, i + 2), 16) -
+							Number.parseInt(colors[1].slice(i, i + 2), 16),
+					),
+				);
+				assert.ok(
+					Math.max(...differences) >= 85,
+					`${away} vs ${home}: ${colors}`,
+				);
 				for (const color of colors)
 					for (const surface of surfaces) {
 						const [dark, light] = [color, surface]

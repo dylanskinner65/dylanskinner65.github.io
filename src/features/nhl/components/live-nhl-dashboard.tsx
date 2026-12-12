@@ -34,7 +34,11 @@ import {
 	NHL_SITE_URL,
 	parseMoment,
 } from "@/features/nhl/utils/links";
-import { isPregame, playClock, startTime } from "@/features/nhl/utils/plays";
+import {
+	isPregame,
+	scoreboardState,
+	startTime,
+} from "@/features/nhl/utils/plays";
 import { matchupColors } from "@/features/nhl/utils/teams";
 import { useDocumentMeta } from "@/hooks/use-document-meta";
 
@@ -174,11 +178,10 @@ export function LiveNhlDashboard() {
 		shareTimer.current = setTimeout(() => setShareFeedback(""), 2500);
 	};
 	const shareGame = async (moment: boolean) => {
-		if (!selectedGame) return;
-		const event =
-			moment && clickedIndex !== null
-				? gameDetail?.trajectory[clickedIndex]
-				: undefined;
+		if (!selectedGame || !gameDetail) return;
+		const index = moment ? clickedIndex : null;
+		const event = index === null ? undefined : gameDetail.trajectory[index];
+		const state = scoreboardState(selectedGame, gameDetail, index, isGameLive);
 		const url =
 			NHL_SITE_URL +
 			gamePath(
@@ -187,10 +190,9 @@ export function LiveNhlDashboard() {
 				selectedGame.home.abbrev,
 				event?.eventId,
 			);
-		const text =
-			!event && isPregame(selectedGame)
-				? `${selectedGame.away.abbrev} at ${selectedGame.home.abbrev}, ${startTime(selectedGame)}`
-				: `${selectedGame.away.abbrev} ${event?.away_score ?? selectedGame.away.score}, ${selectedGame.home.abbrev} ${event?.home_score ?? selectedGame.home.score} (${event ? playClock(event) : selectedGame.status}), live win probability on dylanskinner.dev`;
+		const text = state.upcoming
+			? `${selectedGame.away.abbrev} at ${selectedGame.home.abbrev}, ${startTime(selectedGame)}`
+			: `${selectedGame.away.abbrev} ${state.away}, ${selectedGame.home.abbrev} ${state.home} (${state.clock}), win probability on dylanskinner.dev`;
 		try {
 			if (navigator.share)
 				await navigator.share({ title: gameTitle, text, url });

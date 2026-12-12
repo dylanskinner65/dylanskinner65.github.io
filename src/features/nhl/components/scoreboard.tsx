@@ -24,7 +24,7 @@ function TeamLine({
 }) {
 	const nickname =
 		team.name.match(
-			/(?:Red Wings|Maple Leafs|Golden Knights|Blue Jackets|\S+)$/,
+			/(?:Red Wings|Maple Leafs|Golden Knights|Blue Jackets|Hockey Club|\S+)$/,
 		)?.[0] ?? team.abbrev;
 	return (
 		<div
