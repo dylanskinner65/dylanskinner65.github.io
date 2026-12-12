@@ -5,6 +5,7 @@ import type {
 	PlayEvent,
 	Prediction,
 } from "@/features/nhl/types";
+import { teamLogoUrl } from "@/features/nhl/utils/logos";
 import {
 	formatPlayDescription,
 	parseTimeInPeriod,
@@ -100,12 +101,10 @@ export function normalizeGame(row: GameRow) {
 		return {
 			name,
 			abbrev,
-			darkLogo: data?.darkLogo ?? null,
+			logo: teamLogoUrl(abbrev, "light", data),
+			darkLogo: teamLogoUrl(abbrev, "dark", data),
 			id: data?.id ?? 0,
 			score: score ?? data?.score ?? 0,
-			logo:
-				data?.logo ||
-				`https://assets.nhle.com/logos/nhl/svg/${abbrev}_dark.svg`,
 		};
 	}
 	const game: Game = {
