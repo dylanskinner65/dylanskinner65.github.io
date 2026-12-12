@@ -5,8 +5,8 @@ import { teamLogoSources } from "@/features/nhl/utils/logos";
 import { cn } from "@/lib/utils";
 
 interface TeamLogoProps {
-	team: Team;
-	className: string;
+	team: Pick<Team, "abbrev" | "logo" | "darkLogo">;
+	className?: string;
 }
 
 export function TeamLogo({ team, className }: TeamLogoProps) {
@@ -29,12 +29,11 @@ function LogoImage({
 }: TeamLogoProps & { sources: string[] }) {
 	const [index, setIndex] = useState(0);
 	const src = sources[index];
-	const label = team.name || team.abbrev;
+	// Each use has a team name or abbreviation alongside the mark.
 	if (!src) {
 		return (
 			<span
-				role="img"
-				aria-label={label}
+				aria-hidden="true"
 				className={cn(
 					"inline-grid shrink-0 place-items-center font-mono text-xs font-semibold text-foreground",
 					className,
@@ -47,7 +46,7 @@ function LogoImage({
 	return (
 		<img
 			key={src}
-			alt={label}
+			alt=""
 			src={src}
 			className={cn("shrink-0 object-contain", className)}
 			onError={() => setIndex(index + 1)}

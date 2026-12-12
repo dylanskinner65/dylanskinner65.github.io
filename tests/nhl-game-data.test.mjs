@@ -72,10 +72,7 @@ test("pregame teams use the right logo in each theme without repeating failed UR
 		assert.equal(team.logo, `${base}_light.svg`);
 		assert.equal(team.darkLogo, `${base}_dark.svg`);
 		for (const theme of ["light", "dark"]) {
-			assert.deepEqual(teamLogoSources(team, theme), [
-				`${base}_${theme}.svg`,
-				`${base}.svg`,
-			]);
+			assert.deepEqual(teamLogoSources(team, theme), [`${base}_${theme}.svg`]);
 		}
 	}
 });
@@ -87,7 +84,9 @@ test("a single NHL logo preserves alternate artwork before falling back to the t
 	assert.deepEqual(teamLogoSources(team, "dark"), [
 		fixture.awayTeam.darkLogo,
 		`${logos}WSH_dark.svg`,
-		`${logos}WSH.svg`,
+	]);
+	assert.deepEqual(teamLogoSources({ ...team, logo: "special.svg" }, "dark"), [
+		`${logos}WSH_dark.svg`,
 	]);
 	assert.equal(
 		teamLogoSources({ ...team, darkLogo: "special.svg" }, "dark")[0],

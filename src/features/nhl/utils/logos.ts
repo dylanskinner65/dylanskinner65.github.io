@@ -17,12 +17,11 @@ export function teamLogoUrl(abbrev: string, theme: Theme, feed?: Logos) {
 	return preferred || `${base}${abbrev}_${theme}.svg`;
 }
 
-export function teamLogoSources(team: Team, theme: Theme) {
-	return [
-		...new Set([
-			teamLogoUrl(team.abbrev, theme, team),
-			teamLogoUrl(team.abbrev, theme),
-			`${base}${team.abbrev}.svg`,
-		]),
-	];
+export function teamLogoSources(
+	team: Pick<Team, "abbrev"> & Logos,
+	theme: Theme,
+) {
+	const source = teamLogoUrl(team.abbrev, theme, team);
+	const standard = teamLogoUrl(team.abbrev, theme);
+	return source === standard ? [source] : [source, standard];
 }
