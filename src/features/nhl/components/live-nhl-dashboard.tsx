@@ -362,16 +362,24 @@ export function LiveNhlDashboard() {
 			)}
 		</div>
 	);
+	// Reserve the full update row (or its slot beside the views) even when
+	// the current slate has nothing to poll.
 	const updates = (
-		<div className="flex flex-wrap items-center justify-between gap-x-2 text-xs text-muted-foreground">
-			{lastUpdated > 0 && (
+		<div
+			className={cn(
+				"flex min-h-11 flex-wrap items-center gap-x-2 text-xs text-muted-foreground",
+				split &&
+					"order-last w-full @[56rem]/dashboard:order-none @[56rem]/dashboard:w-80",
+			)}
+		>
+			{lastUpdated > 0 && !isGameLoading && (
 				<span>
 					Updated{" "}
 					<time className="font-mono" dateTime={refreshedAt.toISOString()}>
 						{refreshedAt.toLocaleTimeString("en-US", {
 							timeZone: "America/New_York",
 							timeZoneName: "short",
-							hour: "numeric",
+							hour: "2-digit",
 							minute: "2-digit",
 							second: "2-digit",
 						})}
@@ -382,7 +390,7 @@ export function LiveNhlDashboard() {
 				<Button
 					size="sm"
 					variant="muted"
-					className="min-h-11"
+					className="ml-auto min-h-11 w-20 justify-start min-[376px]:w-36"
 					onClick={() => {
 						if (!isPolling && !offline) refresh();
 						setIsPolling(!isPolling);
@@ -413,7 +421,9 @@ export function LiveNhlDashboard() {
 	return (
 		<div
 			ref={root}
-			className="@container/dashboard"
+			// A short loading or pregame panel mustn't remove a classic scrollbar
+			// and change the dashboard width or cross the split threshold.
+			className="@container/dashboard [html:has(&)]:overflow-y-scroll"
 			style={
 				{ "--away": colors?.away, "--home": colors?.home } as CSSProperties
 			}
@@ -423,16 +433,22 @@ export function LiveNhlDashboard() {
 				<h1 className="font-serif text-3xl italic tracking-tight sm:text-4xl">
 					Live NHL
 				</h1>
-				{hasPlays && (
-					<fieldset className="order-last flex w-full rounded-lg bg-muted p-1 @[41rem]/dashboard:order-none @[41rem]/dashboard:w-auto">
+				{!scheduleOnly && (
+					<fieldset
+						disabled={!hasPlays}
+						className={cn(
+							"order-last flex w-full rounded-lg bg-muted p-1 @[41rem]/dashboard:order-none @[41rem]/dashboard:w-auto",
+							!hasPlays && !isGameLoading && "opacity-50",
+						)}
+					>
 						<legend className="sr-only">Game view</legend>
 						{(["timeline", "replay", "shots"] as const).map((option) => (
 							<button
 								key={option}
 								type="button"
-								aria-pressed={view === option}
+								aria-pressed={view === option && (hasPlays || isGameLoading)}
 								onClick={() => setSelection(clickedIndex, option)}
-								className="min-h-11 flex-1 rounded-md px-2 sm:px-3 text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-pressed:bg-card aria-pressed:text-foreground"
+								className="min-h-11 flex-1 rounded-md px-2 sm:px-3 text-sm font-medium whitespace-nowrap text-muted-foreground enabled:hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-pressed:bg-card aria-pressed:text-foreground"
 							>
 								{option === "timeline"
 									? "Timeline"
@@ -443,11 +459,7 @@ export function LiveNhlDashboard() {
 						))}
 					</fieldset>
 				)}
-				{split && (
-					<div className="order-last w-full @[56rem]/dashboard:order-none @[56rem]/dashboard:w-auto">
-						{updates}
-					</div>
-				)}
+				{split && updates}
 				{showSchedule ? (
 					<button
 						type="button"
@@ -469,7 +481,7 @@ export function LiveNhlDashboard() {
 					<Link
 						{...openSchedule}
 						ref={gamesRef}
-						className="flex min-h-11 items-center gap-1 rounded-md border bg-card px-2 text-sm font-medium text-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+						className="flex min-h-11 w-38 items-center gap-1 rounded-md border bg-card px-2 text-sm font-medium text-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
 					>
 						<ArrowLeft className="size-4" aria-hidden="true" />
 						Games
@@ -546,6 +558,7 @@ export function LiveNhlDashboard() {
 								setHovered(null);
 								if (
 									split &&
+									game.game_id !== selectedGameId &&
 									root.current &&
 									root.current.getBoundingClientRect().top < 0
 								)
@@ -566,7 +579,7 @@ export function LiveNhlDashboard() {
 						className={cn("@container/detail min-w-0", split && "col-start-2")}
 					>
 						{(isGameLoading || (isScheduleLoading && !selectedGame)) && (
-							<div role="status">
+							<div role="status" className="-mx-2 sm:mx-0">
 								<span className="sr-only">Loading game…</span>
 								<Skeleton className="h-36 w-full" />
 							</div>
@@ -589,11 +602,7 @@ export function LiveNhlDashboard() {
 						{gameDetail && selectedGame && !unavailable && (
 							<Card
 								size="flush"
-								className={
-									hasPlays
-										? "@container -mx-2 px-2 sm:mx-0 sm:px-4 @[36rem]/detail:px-6"
-										: "@container px-2 min-[376px]:px-3 sm:px-4 @[36rem]/detail:px-6"
-								}
+								className="@container -mx-2 px-2 sm:mx-0 sm:px-4 @[36rem]/detail:px-6"
 							>
 								{caption}
 								<Scoreboard
