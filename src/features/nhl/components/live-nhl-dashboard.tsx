@@ -17,7 +17,6 @@ import {
 	useLocation,
 	useNavigate,
 	useParams,
-	useSearchParams,
 } from "react-router-dom";
 import { useTheme } from "@/components/theme-provider";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -36,15 +35,21 @@ import { ShotMap } from "@/features/nhl/components/shot-map";
 import { TeamStats } from "@/features/nhl/components/team-stats";
 import { WinProbabilityChart } from "@/features/nhl/components/win-probability-chart";
 import { useLiveNhl } from "@/features/nhl/hooks/use-live-nhl";
+import type { Game } from "@/features/nhl/types";
 import { dateLabel } from "@/features/nhl/utils/dates";
 import {
 	type GameView,
 	gamePath,
-	gameSearch,
 	isNhlDate,
 	NHL_SITE_URL,
-	parseMoment,
+	nhlDate,
 } from "@/features/nhl/utils/links";
+import {
+	nhlLinks,
+	nhlRoute,
+	rememberedMoment,
+	rememberMoment,
+} from "@/features/nhl/utils/navigation";
 import {
 	isPregame,
 	scoreboardState,
@@ -56,13 +61,13 @@ import { eventIndex } from "@/features/nhl/utils/timeline";
 import { useDocumentMeta } from "@/hooks/use-document-meta";
 
 export function LiveNhlDashboard() {
-	const { date, gameId: routeGameId } = useParams();
 	const location = useLocation();
 	const navigate = useNavigate();
-	const [searchParams] = useSearchParams();
+	const [openedOn] = useState(() => nhlDate());
+	const route = nhlRoute(useParams(), location, openedOn);
+	const { view, hideFuture } = route;
 
 	const { resolvedTheme } = useTheme();
-	const [showGames, setShowGames] = useState<boolean | null>(null);
 	const calendar = useRef<HTMLInputElement>(null);
 	const [isPolling, setIsPolling] = useState(true);
 	// Periods are open unless the reader collapsed them.
@@ -78,8 +83,12 @@ export function LiveNhlDashboard() {
 
 	// Data. The URL decides what is selected; TanStack Query loads, caches and
 	// polls it, and drops responses for selections the reader has moved past.
+	const data = useLiveNhl({ ...route, isPolling });
+	const links = nhlLinks(location, route, data);
 	const {
-		linked,
+		gameDate,
+		gameSettled,
+		firstId,
 		notFound,
 		waitingForLink,
 		selectedDate,
@@ -100,25 +109,22 @@ export function LiveNhlDashboard() {
 		isGameLoading,
 		errorMsg,
 		refresh,
-	} = useLiveNhl({
-		date: date ?? location.state?.scheduleDate,
-		routeGameId,
-		isPolling,
-		showGames,
-	});
+	} = data;
 
 	// Chart and play-log selection. The clicked play lives in the URL (?t=e<eventId>).
-	const requested = searchParams.get("view");
-	const view: GameView =
-		requested === "replay" || requested === "shots" ? requested : "timeline";
-	const hideFuture = searchParams.get("hide") === "1";
 	const plays = gameDetail?.trajectory ?? [];
-	const clickedIndex = momentIndex(
-		plays,
-		parseMoment(searchParams.get("t")),
-		view,
-		hideFuture,
-	);
+	const clickedIndex = momentIndex(plays, route.eventId, view, hideFuture);
+	const currentEvent =
+		clickedIndex === null ? undefined : plays[clickedIndex]?.eventId;
+	// A partial feed or a stale cache awaiting a refetch must not erase a
+	// shared event before it has had a chance to resolve.
+	const resolved =
+		plays.length > 0 &&
+		(gameSettled || currentEvent === (route.eventId ?? undefined));
+	useEffect(() => {
+		if (resolved && selectedGameId !== null)
+			rememberMoment(selectedGameId, hideFuture, currentEvent);
+	}, [resolved, selectedGameId, hideFuture, currentEvent]);
 	const visiblePlays = hideFuture
 		? plays.slice(0, (clickedIndex ?? -1) + 1)
 		: plays;
@@ -127,11 +133,6 @@ export function LiveNhlDashboard() {
 			? eventIndex(visiblePlays, hovered.eventId)
 			: null;
 	const activeIndex = hoveredIndex ?? clickedIndex;
-	const gameState =
-		date && isNhlDate(date)
-			? { ...location.state, scheduleDate: selectedDate }
-			: location.state;
-
 	const setHoveredIndex = (index: number | null) => {
 		const play = index === null ? null : plays[index];
 		if (!play || selectedGameId === null) {
@@ -147,22 +148,23 @@ export function LiveNhlDashboard() {
 	) => {
 		if (!selectedGame) return;
 		setHovered(null);
-		const selected = index ?? momentIndex(plays, null, nextView, hidden);
+		const selected =
+			hidden === hideFuture
+				? (index ?? momentIndex(plays, null, nextView, hidden))
+				: momentIndex(
+						plays,
+						rememberedMoment(selectedGame.game_id, hidden) ?? null,
+						nextView,
+						hidden,
+					);
 		const event = selected === null ? undefined : plays[selected];
 		if (event && expandedPeriods[event.period] === false)
 			setExpandedPeriods((prev) => ({ ...prev, [event.period]: true }));
-		navigate(
-			{
-				pathname: gamePath(
-					selectedGame.game_id,
-					selectedGame.away.abbrev,
-					selectedGame.home.abbrev,
-				),
-				search: gameSearch(nextView, event?.eventId, hidden, searchParams),
-				hash: location.hash,
-			},
-			{ replace: true, preventScrollReset: true, state: gameState },
-		);
+		navigate(links.gameTarget(selectedGame, nextView, event?.eventId, hidden), {
+			replace: true,
+			preventScrollReset: true,
+			state: links.state,
+		});
 	};
 
 	const setClickedIndex = (index: number | null) => {
@@ -194,58 +196,47 @@ export function LiveNhlDashboard() {
 			),
 		);
 
-	// Keep the view, spoiler setting and unrelated URL state, never another game's event.
-	const nextSearch = gameSearch(view, undefined, hideFuture, searchParams);
-	const handleDateChange = (dateStr: string) => {
+	// Replacing the current entry keeps day stepping and scrubbing out of
+	// Back history. Each explicit game switch gets its own entry.
+	const handleDateChange = (day: string) => {
+		if (!isNhlDate(day)) return;
+		const { to, ...options } = links.scheduleLink(day);
+		navigate(to, options);
+	};
+	const handleSelectGame = (game: Game) => {
 		setHovered(null);
-		setShowGames(true);
-		navigate(
-			{
-				pathname: `/live-nhl/${dateStr}`,
-				search: nextSearch,
-				hash: location.hash,
-			},
-			{ state: { ...location.state, scheduleDate: dateStr } },
+		const { to, ...options } = links.gameLink(game);
+		navigate(to, options);
+	};
+
+	let redirect = null;
+	if (route.invalidDate) {
+		redirect = (
+			<Navigate to={`/live-nhl${links.daySearch}${location.hash}`} replace />
 		);
-	};
-	const handleSelectGame = (gameId: number) => {
-		const game = games.find((item) => item.game_id === gameId);
-		if (game) {
-			setHovered(null);
-			setShowGames(true);
-			// Keep the current selector mounted while the next game's details load.
-			navigate(
-				{
-					pathname: gamePath(gameId, game.away.abbrev, game.home.abbrev),
-					search: nextSearch,
-					hash: location.hash,
-				},
-				{
-					state: { ...location.state, scheduleDate: selectedDate },
-				},
-			);
-		}
-	};
-
-	// Pin Replay's opening play once, so subsequent refreshes also follow its ID.
-	const currentUrl = location.pathname + location.search;
-	let canonicalUrl: string | null = null;
-	if (date && !isNhlDate(date)) {
-		canonicalUrl = `/live-nhl${nextSearch}`;
-	} else if (selectedGame && gameDetail && (linked || clickedIndex !== null)) {
-		const event = clickedIndex === null ? undefined : plays[clickedIndex];
-		canonicalUrl =
-			gamePath(
-				selectedGame.game_id,
-				selectedGame.away.abbrev,
-				selectedGame.home.abbrev,
-			) + gameSearch(view, event?.eventId, hideFuture, searchParams);
+	} else if (firstId !== undefined) {
+		redirect = (
+			<Navigate
+				to={location}
+				state={{ ...links.state, initialGameId: firstId }}
+				replace
+			/>
+		);
+	} else if (selectedGame && (route.linked || clickedIndex !== null)) {
+		const target = links.gameTarget(
+			selectedGame,
+			view,
+			resolved ? currentEvent : (route.eventId ?? undefined),
+			hideFuture,
+		);
+		if (
+			target.pathname !== location.pathname ||
+			target.search !== location.search
+		)
+			redirect = <Navigate to={target} state={links.state} replace />;
 	}
-	const redirect =
-		canonicalUrl !== null && canonicalUrl !== currentUrl ? canonicalUrl : null;
-
 	const gameTitle = selectedGame
-		? `${selectedGame.away.abbrev} at ${selectedGame.home.abbrev}, ${new Date(`${selectedDate}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" })} | Live NHL Predictions`
+		? `${selectedGame.away.abbrev} at ${selectedGame.home.abbrev}, ${new Date(`${gameDate}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" })} | Live NHL Predictions`
 		: "Live NHL Predictions | Dylan Skinner";
 	useDocumentMeta({
 		title: gameTitle,
@@ -310,9 +301,7 @@ export function LiveNhlDashboard() {
 				{ "--away": colors?.away, "--home": colors?.home } as CSSProperties
 			}
 		>
-			{redirect && (
-				<Navigate to={redirect + location.hash} state={gameState} replace />
-			)}
+			{redirect}
 			<header className="-mt-6 mb-1 flex flex-wrap items-center justify-between gap-1 sm:mt-0 sm:mb-4">
 				<h1 className="font-serif text-3xl italic tracking-tight sm:text-4xl">
 					Live NHL
@@ -380,7 +369,13 @@ export function LiveNhlDashboard() {
 						aria-expanded={showSchedule && !waitingForLink}
 						disabled={waitingForLink}
 						aria-controls="nhl-schedule"
-						onClick={() => setShowGames(!showSchedule)}
+						onClick={() =>
+							navigate(location, {
+								state: { ...location.state, showGames: !showSchedule },
+								replace: true,
+								preventScrollReset: true,
+							})
+						}
 						className="ml-auto flex min-h-11 sm:min-h-10 items-center justify-end gap-1.5 rounded-md text-xs text-muted-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
 					>
 						<CalendarDays className="size-4" aria-hidden="true" />
@@ -471,13 +466,32 @@ export function LiveNhlDashboard() {
 					/>
 				</div>
 			</nav>
-			{empty && (
+			{empty && showSchedule && (
 				<EmptyDay
-					search={nextSearch}
-					onNavigate={() => calendar.current?.focus({ preventScroll: true })}
+					search={links.daySearch}
+					onNavigate={(day) => {
+						calendar.current?.focus({ preventScroll: true });
+						handleDateChange(day);
+					}}
 					selectedDate={selectedDate}
 					availableDates={availableDates}
 				/>
+			)}
+
+			{gameDate && selectedGame && gameDate !== selectedDate && (
+				<div className="mb-2 flex flex-wrap items-center justify-between gap-x-2 text-sm">
+					<span>
+						Viewing {selectedGame.away.abbrev} at {selectedGame.home.abbrev} ·{" "}
+						<time dateTime={gameDate}>{dateLabel(gameDate)}</time>
+					</span>
+					<Button
+						variant="link"
+						size="sm"
+						onClick={() => handleDateChange(gameDate)}
+					>
+						Show this game’s day
+					</Button>
+				</div>
 			)}
 
 			{(isGameLoading || (isScheduleLoading && !selectedGame)) && (

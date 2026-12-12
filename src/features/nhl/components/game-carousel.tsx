@@ -13,7 +13,7 @@ interface GameCarouselProps {
 	games: Game[];
 	hideFuture: boolean;
 	selectedGameId: number | null;
-	onSelectGame: (gameId: number) => void;
+	onSelectGame: (game: Game) => void;
 }
 
 function gameLabel(game: Game) {
@@ -49,7 +49,7 @@ export function GameCarousel({
 				className="aria-disabled:opacity-50 aria-disabled:pointer-events-none"
 				aria-label="Previous game"
 				onClick={() => {
-					if (previous) onSelectGame(previous.game_id);
+					if (previous) onSelectGame(previous);
 				}}
 			>
 				<ChevronLeft />
@@ -58,9 +58,12 @@ export function GameCarousel({
 				aria-label="Choose a game"
 				className="h-10 min-w-0 flex-1 rounded-md border border-input bg-accent px-1 text-xs min-[376px]:text-sm font-medium text-accent-foreground focus-visible:outline-2 focus-visible:outline-ring sm:px-2 dark:scheme-dark"
 				value={index < 0 ? "" : (selectedGameId ?? "")}
-				onChange={({ currentTarget }) =>
-					onSelectGame(Number(currentTarget.value))
-				}
+				onChange={({ currentTarget }) => {
+					const game = games.find(
+						(item) => item.game_id === Number(currentTarget.value),
+					);
+					if (game) onSelectGame(game);
+				}}
 			>
 				{index < 0 && (
 					<option disabled value="">
@@ -82,7 +85,7 @@ export function GameCarousel({
 				className="aria-disabled:opacity-50 aria-disabled:pointer-events-none"
 				aria-label="Next game"
 				onClick={() => {
-					if (next) onSelectGame(next.game_id);
+					if (next) onSelectGame(next);
 				}}
 			>
 				<ChevronRight />

@@ -40,11 +40,16 @@ export function DateStrip({
 				aria-label="Game date (Eastern time)"
 				value={draft ?? selectedDate}
 				className="h-10 min-w-0 rounded-md border border-input bg-card px-2 font-mono text-sm focus-visible:outline-2 focus-visible:outline-ring dark:scheme-dark"
-				onKeyDown={({ key, currentTarget }) => {
+				onKeyDown={(event) => {
+					const { key, currentTarget } = event;
 					if (/^\d$/.test(key) || key === "Backspace" || key === "Delete")
 						setDraft(currentTarget.value);
 					if (key === "Enter") commit(currentTarget.value);
-					if (key === "Escape") setDraft(null);
+					if (key === "Escape") {
+						// Cancelling a typed date must not clear a pinned play.
+						event.stopPropagation();
+						setDraft(null);
+					}
 				}}
 				onChange={({ currentTarget }) => {
 					if (draft === null) commit(currentTarget.value);
@@ -86,7 +91,7 @@ export function EmptyDay({
 	selectedDate: string;
 	availableDates: string[];
 	search: string;
-	onNavigate: () => void;
+	onNavigate: (day: string) => void;
 }) {
 	const location = useLocation();
 	const { previous, next } = nearbyDays(availableDates, selectedDate);
@@ -101,12 +106,15 @@ export function EmptyDay({
 								key={day}
 								onClick={(event) => {
 									if (
+										event.button === 0 &&
 										!event.metaKey &&
 										!event.ctrlKey &&
 										!event.shiftKey &&
 										!event.altKey
-									)
-										onNavigate();
+									) {
+										event.preventDefault();
+										onNavigate(day);
+									}
 								}}
 								className="inline-flex min-h-10 items-center text-primary underline underline-offset-4"
 								to={{
@@ -114,7 +122,6 @@ export function EmptyDay({
 									search,
 									hash: location.hash,
 								}}
-								state={{ ...location.state, scheduleDate: day }}
 							>
 								{i === 0 ? "Previous" : "Next"} games · {dateLabel(day)}
 							</Link>
