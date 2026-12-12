@@ -8,7 +8,6 @@ import {
 	probabilityLabel,
 	scoreboardState,
 } from "@/features/nhl/utils/plays";
-import { nextGoal } from "@/features/nhl/utils/replay";
 import { shotForPlay } from "@/features/nhl/utils/shots";
 import {
 	chartForecast,
@@ -27,8 +26,6 @@ interface WinProbabilityChartProps {
 	activeIndex: number | null;
 	clickedIndex: number | null;
 	isGameLive: boolean;
-	hideFuture: boolean;
-	onToggleFuture: () => void;
 	onHoverPlay: (index: number | null) => void;
 	onSelectPlay: (index: number) => void;
 }
@@ -221,26 +218,18 @@ function StepLine({
 function GoalButtons({
 	goals,
 	position,
-	revealThrough,
 	onSelectPlay,
 }: {
 	goals: { index: number }[];
 	position: number;
-	revealThrough: number | null;
 	onSelectPlay: (index: number) => void;
 }) {
-	if (!goals.length && revealThrough === null) return null;
+	if (!goals.length) return null;
 	const previous = goals
 		.slice()
 		.reverse()
 		.find((goal) => goal.index < position);
-	// In hidden mode the control is always present. If there are no more
-	// goals, clicking advances to the last play instead of giving away the result.
-	const next =
-		goals.find((goal) => goal.index > position) ??
-		(revealThrough !== null && position < revealThrough
-			? { index: revealThrough }
-			: undefined);
+	const next = goals.find((goal) => goal.index > position);
 	return (
 		<div className="col-span-full flex justify-between gap-1 @lg:col-auto">
 			{[previous, next].map((goal, i) => (
@@ -270,18 +259,12 @@ export function WinProbabilityChart({
 	activeIndex,
 	clickedIndex,
 	isGameLive,
-	hideFuture,
-	onToggleFuture,
 	onHoverPlay,
 	onSelectPlay,
 }: WinProbabilityChartProps) {
 	const shotMap = view === "shots";
 	const isTimeline = view === "timeline";
-	const through = hideFuture ? clickedIndex : null;
-	const { points, periods, goals } = useMemo(
-		() => timeline(detail, through),
-		[detail, through],
-	);
+	const { points, periods, goals } = useMemo(() => timeline(detail), [detail]);
 	const [focused, setFocused] = useState(false);
 	const last = detail.trajectory.length - 1;
 	const plot = useRef<HTMLDivElement>(null);
@@ -290,10 +273,9 @@ export function WinProbabilityChart({
 
 	const index = activeIndex ?? last;
 	const current = points[index];
-	const visible = hideFuture ? points.slice(0, index + 1) : points;
 	const curve = useMemo(
-		() => forecastPath(visible, detail.pregame),
-		[visible, detail.pregame],
+		() => forecastPath(points, detail.pregame),
+		[points, detail.pregame],
 	);
 	const away = game.away.abbrev;
 	const home = game.home.abbrev;
@@ -347,7 +329,7 @@ export function WinProbabilityChart({
 	const approximate = points.some(
 		({ play }) => play.alignment === "event_count",
 	);
-	const hasUpdates = visible.some(
+	const hasUpdates = points.some(
 		({ play, y, winningGoal }) =>
 			!winningGoal && y != null && play.probabilityState === "snapshot",
 	);
@@ -443,9 +425,6 @@ export function WinProbabilityChart({
 			</div>
 			<GoalButtons
 				goals={goals}
-				revealThrough={
-					through === null ? null : nextGoal(detail.trajectory, through)
-				}
 				position={clickedIndex ?? points.length}
 				onSelectPlay={onSelectPlay}
 			/>
@@ -454,30 +433,9 @@ export function WinProbabilityChart({
 	return (
 		<section>
 			{shotMap && summary}
-			<div
-				className={cn(
-					"flex items-center justify-between gap-1 border-t pt-2",
-					isTimeline && "@max-lg:pt-0",
-				)}
-			>
-				<h2 className="font-serif text-xl italic @lg:text-2xl">
-					Win probability
-				</h2>
-				<button
-					type="button"
-					role="switch"
-					aria-checked={hideFuture}
-					onClick={onToggleFuture}
-					className="group flex min-h-11 items-center gap-1.5 rounded-md text-xs text-muted-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-ring @sm:px-2"
-				>
-					<span className="w-7 rounded-full bg-muted-foreground p-[3px] group-aria-checked:bg-primary">
-						<span className="block size-2.5 rounded-full bg-card group-aria-checked:translate-x-3" />
-					</span>
-					<span>
-						Hide future<span className="hidden @sm:inline"> plays</span>
-					</span>
-				</button>
-			</div>
+			<h2 className="border-t pt-3 pb-1 font-serif text-xl italic tracking-tight @lg:pt-4 @lg:text-2xl">
+				Win probability
+			</h2>
 			{isTimeline && (
 				<TeamChance team={game.away} side="away" forecast={forecast} />
 			)}
@@ -511,7 +469,7 @@ export function WinProbabilityChart({
 						ArrowRight: pinned + 1,
 						ArrowUp: pinned + 1,
 						Home: 0,
-						End: through ?? last,
+						End: last,
 					};
 					const target = keys[event.key];
 					if (typeof target !== "number") return;
@@ -589,24 +547,22 @@ export function WinProbabilityChart({
 								: "No in-game estimates"}
 						</span>
 					)}
-					{goals.map((goal) =>
-						hideFuture && goal.index > index ? null : (
-							<span
-								key={goal.play.eventId}
-								className={cn(
-									"absolute size-3 -translate-1/2 border-2 border-card",
-									goal.winningGoal ? "rotate-45" : "rounded-full",
-								)}
-								style={{
-									left: `${goal.x}%`,
-									top: markerTop(goal.y),
-									backgroundColor: goal.play.owner
-										? `var(--${goal.play.owner})`
-										: "var(--foreground)",
-								}}
-							/>
-						),
-					)}
+					{goals.map((goal) => (
+						<span
+							key={goal.play.eventId}
+							className={cn(
+								"absolute size-3 -translate-1/2 border-2 border-card",
+								goal.winningGoal ? "rotate-45" : "rounded-full",
+							)}
+							style={{
+								left: `${goal.x}%`,
+								top: markerTop(goal.y),
+								backgroundColor: goal.play.owner
+									? `var(--${goal.play.owner})`
+									: "var(--foreground)",
+							}}
+						/>
+					))}
 					{activeIndex !== null && (
 						<>
 							<span
@@ -694,11 +650,9 @@ export function WinProbabilityChart({
 					"Updates matched by play count have approximate timing. "}
 				<span className="sr-only">
 					Use arrow keys to move by play, Home to jump to the start
-					{hideFuture
-						? ", or End to return to the selected play."
-						: view === "replay"
-							? ", or End to jump to the last play."
-							: ", End to jump to the last play, and Escape to clear."}
+					{view === "replay"
+						? ", or End to jump to the last play."
+						: ", End to jump to the last play, and Escape to clear."}
 				</span>
 			</p>
 		</section>

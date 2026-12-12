@@ -43,11 +43,7 @@ export function eventIndex(plays: PlayEvent[], id: number | null) {
 
 /** Percentage coordinates. Regulation and playoff periods each span 20 minutes.
  * Give the short OT and untimed shootout half a column each on small screens. */
-export function timeline(detail: GameDetail, through: number | null = null) {
-	const plays =
-		through === null
-			? detail.trajectory
-			: detail.trajectory.slice(0, through + 1);
+export function timeline({ trajectory: plays }: GameDetail) {
 	const shootout = plays.some((p) => p.period_type === "SO");
 	const shortOT = shootout || plays.some((p) => p.periodSeconds === 300);
 	const count = plays.reduce((max, p) => Math.max(max, p.period), 3);

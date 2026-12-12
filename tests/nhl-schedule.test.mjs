@@ -192,7 +192,7 @@ test("the Eastern week spans year and DST boundaries and clamps month jumps", ()
 	assert.equal(scheduleLabel("2026-12-11", false), "Dec 11");
 });
 
-test("visible and accessible matchup labels mask every result, period and clock", () => {
+test("visible and accessible matchup labels show live clocks and game results", () => {
 	const summary = {
 		start_time: game.game_date,
 		away: { name: game.away_team, abbrev: "WSH", score: 4 },
@@ -210,22 +210,16 @@ test("visible and accessible matchup labels mask every result, period and clock"
 		["postponed", 1, "REG", "postponed"],
 	]) {
 		const item = { ...summary, status, period, period_type };
-		const open = matchup(item, false);
-		assert.equal(open.status, shown);
-		assert.equal(open.clock, open.live ? "01:35" : undefined);
-		assert.equal(open.scores, !["scheduled", "postponed"].includes(status));
-		if (open.scores)
-			assert.match(open.label, /\(WSH\) 4 at Vancouver Canucks \(VAN\) 2/);
-		if (status === "postponed") {
-			assert.deepEqual(matchup(item, true), open);
-			continue;
-		}
-		assert.deepEqual(matchup(item, true), {
-			scores: false,
-			live: false,
-			status: "9:00 PM ET",
-			clock: undefined,
-			label: "Washington Capitals (WSH) at Vancouver Canucks (VAN), 9:00 PM ET",
-		});
+		const card = matchup(item);
+		const live = status === "live" || status === "crit";
+		const scores = !["scheduled", "postponed"].includes(status);
+		assert.equal(card.live, live);
+		assert.equal(card.status, shown);
+		assert.equal(card.clock, live ? "01:35" : undefined);
+		assert.equal(card.scores, scores);
+		const teams = scores
+			? "Washington Capitals (WSH) 4 at Vancouver Canucks (VAN) 2"
+			: "Washington Capitals (WSH) at Vancouver Canucks (VAN)";
+		assert.equal(card.label, `${teams}, ${shown}${live ? ", 01:35" : ""}`);
 	}
 });

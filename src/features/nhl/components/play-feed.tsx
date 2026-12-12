@@ -23,7 +23,6 @@ import {
 import { cn } from "@/lib/utils";
 
 interface PlayFeedProps {
-	hideFuture: boolean;
 	replay: boolean;
 	trajectory: PlayEvent[];
 	selectedGame: Game;
@@ -182,7 +181,6 @@ function moveFocus(
 }
 
 export function PlayFeed({
-	hideFuture,
 	replay,
 	trajectory,
 	selectedGame,
@@ -202,8 +200,7 @@ export function PlayFeed({
 	// A chart selection always takes precedence over a filter that hides it.
 	const scoringOnly =
 		goals !== null &&
-		(hideFuture ||
-			!selected ||
+		(!selected ||
 			selected.event_type === "GOAL" ||
 			selected.eventId === goals.eventId);
 	// Clearing this selection should leave focus in the full play list.
@@ -280,7 +277,7 @@ export function PlayFeed({
 				}}
 				onClick={() => {
 					onHoverPlay(null);
-					onSelectPlay(pressed && !hideFuture ? null : index);
+					onSelectPlay(pressed ? null : index);
 				}}
 				className={cn(
 					"group grid min-h-12 w-full grid-cols-[auto_1fr_auto] items-center gap-x-2 gap-y-1 border-b px-1 py-2 text-left text-sm hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-pressed:bg-accent aria-pressed:text-accent-foreground @md:grid-cols-[5rem_3rem_1fr_4.5rem] @md:px-2",
@@ -336,11 +333,7 @@ export function PlayFeed({
 						{pinned ? (
 							<span className="ml-auto text-xs font-normal text-muted-foreground">
 								Selected play
-								{!hideFuture && (
-									<span className="sr-only">
-										. Clear selection to collapse.
-									</span>
-								)}
+								<span className="sr-only">. Clear selection to collapse.</span>
 							</span>
 						) : (
 							<ChevronDown
@@ -377,7 +370,6 @@ export function PlayFeed({
 							aria-pressed={scoringOnly === goalsOnly}
 							onClick={() => {
 								if (
-									!hideFuture &&
 									!replay &&
 									goalsOnly &&
 									selected &&
@@ -420,7 +412,7 @@ export function PlayFeed({
 			</div>
 			<p id={`${id}-keys`} className="sr-only">
 				Use the up and down arrow keys to browse plays within a period. Press
-				Enter to select{!hideFuture && " or Escape to clear"}.
+				Enter to select{!replay && " or Escape to clear"}.
 			</p>
 			<div
 				ref={scroller}

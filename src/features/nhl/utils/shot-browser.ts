@@ -3,16 +3,11 @@ import { isLiveStatus } from "@/features/nhl/utils/links";
 import { periodLabel, playClock } from "@/features/nhl/utils/plays";
 import type { Shot } from "@/features/nhl/utils/shots";
 
-export function shotScope(
-	game: Game,
-	play: PlayEvent | null | undefined,
-	allowFullGame: boolean,
-) {
+export function shotScope(game: Game, play: PlayEvent | null | undefined) {
 	if (play)
 		return play.period_type === "SO"
 			? "Through overtime"
 			: `Through ${playClock(play, true)}`;
-	if (!allowFullGame) return "No plays yet";
 	if (isLiveStatus(game.status) && game.period_type !== "SO") {
 		if (game.clock?.inIntermission) return "Intermission";
 		if (game.clock?.timeRemaining)

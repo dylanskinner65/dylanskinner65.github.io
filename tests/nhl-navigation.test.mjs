@@ -80,15 +80,16 @@ test("day stepping replaces the schedule while game history restores the exact v
 		await follow(links().scheduleLink(next));
 		assert.equal(router.state.historyAction, "REPLACE");
 		assert.equal(router.state.location.pathname, original.pathname);
-		assert.equal(router.state.location.search, original.search);
+		assert.equal(router.state.location.search, "?src=test&t=e448&view=shots");
+		assert.equal(router.state.location.hash, "#rink");
 		assert.equal(route().scheduleDate, next);
 	}
 	await follow(links().gameLink(b));
 	assert.equal(router.state.historyAction, "PUSH");
 	assert.equal(router.state.location.pathname, "/live-nhl/game/22/bos-dal");
-	assert.equal(router.state.location.search, "?src=test&view=shots&hide=1");
+	assert.equal(router.state.location.search, "?src=test&view=shots");
 	assert.equal(router.state.location.hash, "#rink");
-	await router.navigate(links().gameTarget(b, "replay", 52, true), {
+	await router.navigate(links().gameTarget(b, "replay", 52), {
 		replace: true,
 		state: links().state,
 	});
@@ -105,25 +106,26 @@ test("day stepping replaces the schedule while game history restores the exact v
 	assert.equal(route().scheduleDate, "2026-12-14");
 });
 
-test("only explicit switches resume a game's own progress in the current spoiler mode", async (t) => {
+test("legacy links honor the requested moment and only game switches resume open progress", async (t) => {
 	tabStorage(t);
-	rememberMoment(a.game_id, false, 448);
-	rememberMoment(b.game_id, false, 900);
+	sessionStorage.setItem("nhl:11:open", "e448");
+	sessionStorage.setItem("nhl:22:open", "e900");
+	sessionStorage.setItem("nhl:22:hidden", "e21");
 	const { links, route, follow } = fixture(
 		t,
 		"/live-nhl/game/11/wsh-van?hide=1&t=e12",
 	);
 	assert.equal(route().eventId, 12);
-	rememberMoment(a.game_id, true, 12);
+	assert.equal(links().gameLink(a).to.search, "?t=e12");
+	assert.equal(rememberedMoment(a.game_id), 448);
+	rememberMoment(a.game_id, 12);
 	await follow(links().gameLink(b));
-	assert.equal(route().eventId, null);
-	assert.equal(route().hideFuture, true);
+	assert.equal(route().eventId, 900);
 	await follow(links().gameLink(a));
 	assert.equal(route().eventId, 12);
-	assert.equal(rememberedMoment(a.game_id, false), 448);
-	rememberMoment(a.game_id, false, undefined);
-	assert.equal(rememberedMoment(a.game_id, false), undefined);
-	assert.equal(rememberedMoment(a.game_id, true), 12);
+	rememberMoment(a.game_id, undefined);
+	assert.equal(rememberedMoment(a.game_id), undefined);
+	assert.equal(rememberedMoment(b.game_id), 900);
 	const shared = fixture(t, "/live-nhl/game/22/bos-dal");
 	assert.equal(shared.route().eventId, null);
 	assert.equal(shared.links().gameLink(b).to.search, "");
@@ -132,7 +134,7 @@ test("only explicit switches resume a game's own progress in the current spoiler
 test("browsing during a pending initial game keeps the pinned id and requested play", async (t) => {
 	const { route, links, follow } = fixture(t, {
 		pathname: `/live-nhl/${day}`,
-		search: "?view=replay&t=e21",
+		search: "?view=replay&hide=1&t=e21",
 		state: { initialGameId: a.game_id },
 	});
 	assert.equal(route().scheduleDate, day);
@@ -140,6 +142,7 @@ test("browsing during a pending initial game keeps the pinned id and requested p
 	assert.equal(route().selectedGameId, a.game_id);
 	assert.equal(route().scheduleDate, "2026-12-08");
 	assert.equal(route().eventId, 21);
+	assert.equal(route().params.has("hide"), false);
 	assert.equal(route().view, "replay");
 });
 
@@ -151,7 +154,7 @@ test("invalid or missing games can recover to a date without carrying another ga
 	assert.equal(route().selectedGameId, null);
 	const next = links({ notFound: true }).scheduleLink(day);
 	assert.equal(next.to.pathname, `/live-nhl/${day}`);
-	assert.equal(next.to.search, "?hide=1&x=y");
+	assert.equal(next.to.search, "?x=y");
 	assert.equal(next.to.hash, "#top");
 	await follow(next);
 	assert.equal(route().scheduleDate, day);
@@ -219,20 +222,20 @@ test("opening today's games after a load error keeps the permalink in Back histo
 	assert.equal(route().view, "shots");
 });
 
-test("a date-only schedule can switch spoilers without pinning a game or overwriting progress", async (t) => {
+test("legacy date links keep the view and game progress while browsing the schedule", async (t) => {
 	tabStorage(t);
-	rememberMoment(a.game_id, true, 71);
+	rememberMoment(a.game_id, 71);
 	const { route, links, follow, router } = fixture(
 		t,
-		`/live-nhl/${day}?view=replay&src=test#rink`,
+		`/live-nhl/${day}?view=replay&hide=1&src=test#rink`,
 	);
 	assert.equal(route().mobileSchedule, true);
-	await follow(links().scoreLink());
+	assert.equal(links().search, "?view=replay&src=test");
 	await follow(links().scheduleLink("2026-12-12"));
 	assert.equal(route().selectedGameId, null);
 	assert.equal(route().eventId, null);
-	assert.equal(route().hideFuture, true);
-	assert.equal(rememberedMoment(a.game_id, true), 71);
+	assert.equal(route().params.has("hide"), false);
+	assert.equal(rememberedMoment(a.game_id), 71);
 	await follow(links().gameLink(a));
 	assert.equal(route().eventId, 71);
 	assert.equal(route().mobileSchedule, false);
@@ -241,27 +244,6 @@ test("a date-only schedule can switch spoilers without pinning a game or overwri
 	await router.navigate(-1);
 	assert.equal(route().mobileSchedule, true);
 	assert.equal(route().selectedGameId, null);
-});
-
-test("switching scores on the return screen keeps the day and restores each mode independently", async (t) => {
-	tabStorage(t);
-	const { route, links, follow, router } = fixture(
-		t,
-		"/live-nhl/game/11/wsh-van?view=shots&t=e448",
-	);
-	rememberMoment(a.game_id, false, 448);
-	rememberMoment(a.game_id, true, 21);
-	await follow(links().scheduleLink("2026-12-12", true));
-	await follow(links().scoreLink());
-	assert.equal(route().mobileSchedule, true);
-	assert.equal(route().eventId, 21);
-	assert.equal(route().view, "shots");
-	assert.equal(route().scheduleDate, "2026-12-12");
-	await follow(links().scoreLink());
-	assert.equal(route().eventId, 448);
-	await router.navigate(-1);
-	assert.equal(route().mobileSchedule, false);
-	assert.equal(route().eventId, 448);
 });
 
 test("a missing game can step through dates on a narrow screen", async (t) => {
@@ -274,13 +256,17 @@ test("a missing game can step through dates on a narrow screen", async (t) => {
 test("reloading a different day's mobile schedule keeps a direct return to the pinned game", async (t) => {
 	const { route, links, follow } = fixture(t, {
 		pathname: "/live-nhl/game/11/wsh-van",
-		search: "?t=e448&hide=1&view=shots",
+		search: "?t=e448&hide=1&view=shots&src=test",
+		hash: "#rink",
 		state: { mobileSchedule: true, scheduleDate: "2026-12-11" },
 	});
-	await follow(links({ selectedGame: undefined }).resumeLink);
+	const resume = links({ selectedGame: undefined }).resumeLink;
+	assert.equal(resume.to.search, "?t=e448&view=shots&src=test");
+	assert.equal(resume.to.hash, "#rink");
+	await follow(resume);
 	assert.equal(route().mobileSchedule, false);
 	assert.equal(route().eventId, 448);
-	assert.equal(route().hideFuture, true);
+	assert.equal(route().params.has("hide"), false);
 	assert.equal(route().view, "shots");
 	assert.equal(route().scheduleDate, "2026-12-11");
 });

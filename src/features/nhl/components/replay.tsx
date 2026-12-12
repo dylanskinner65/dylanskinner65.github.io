@@ -19,9 +19,7 @@ interface ReplayProps {
 	plays: PlayEvent[];
 	index: number;
 	activeIndex: number;
-	hideFuture: boolean;
 	onSelectPlay: (index: number) => void;
-	reveal: { goal: number; play: number } | null;
 }
 
 function ShotDetail({ shot }: { shot: Shot }) {
@@ -171,25 +169,16 @@ function ReplayPlay({
 	);
 }
 
-function ReplaySteps({
-	game,
-	plays,
-	index,
-	hideFuture,
-	onSelectPlay,
-	reveal,
-}: ReplayProps) {
+function ReplaySteps({ game, plays, index, onSelectPlay }: ReplayProps) {
 	const goals = plays.flatMap((play, i) =>
 		play.event_type === "GOAL" ? [i] : [],
 	);
-	// Ranking the whole game would reveal later swings. In hidden mode
-	// only the two chronological controls can advance beyond the pin.
-	const swings = hideFuture ? [] : biggestSwings(plays);
+	const swings = biggestSwings(plays);
 	const [choice, setChoice] = useState("goals");
 	const mode =
 		choice === "swings" && swings.length
 			? "swings"
-			: choice === "plays" || (!goals.length && !hideFuture)
+			: choice === "plays" || !goals.length
 				? "plays"
 				: "goals";
 	const ranked = mode === "swings";
@@ -201,7 +190,7 @@ function ReplaySteps({
 	let next: number | undefined;
 	if (mode === "plays") {
 		previous = index > 0 ? index - 1 : undefined;
-		next = reveal?.play ?? (index + 1 < plays.length ? index + 1 : undefined);
+		next = index + 1 < plays.length ? index + 1 : undefined;
 	} else if (ranked) {
 		previous = steps[position - 1];
 		next = steps[position + 1];
@@ -211,9 +200,9 @@ function ReplaySteps({
 			.slice()
 			.reverse()
 			.find((i) => i < index);
-		next = reveal?.goal ?? goals.find((i) => i > index);
+		next = goals.find((i) => i > index);
 	}
-	const label = `${unit} ${position + 1}${hideFuture ? "" : ` of ${count}`}`;
+	const label = `${unit} ${position + 1} of ${count}`;
 
 	return (
 		<div className="flex flex-wrap items-center justify-between gap-2 border-t py-3 text-sm @3xl:gap-4">
@@ -225,11 +214,11 @@ function ReplaySteps({
 					const value = event.target.value;
 					setChoice(value);
 					if (value === "swings") onSelectPlay(swings[0].index);
-					if (value === "goals" && !hideFuture && !goals.includes(index))
+					if (value === "goals" && !goals.includes(index))
 						onSelectPlay(goals[0]);
 				}}
 			>
-				{(goals.length > 0 || hideFuture) && (
+				{goals.length > 0 && (
 					<option value="goals">
 						{mode === "goals" && position >= 0 ? label : "Goals"}
 					</option>

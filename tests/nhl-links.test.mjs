@@ -84,22 +84,19 @@ test("polling status accepts casing and in-progress spellings", () => {
 		assert.equal(links.isLiveStatus(status), false);
 });
 
-test("moment shares carry Replay and spoiler settings without unrelated page state", () => {
+test("shares keep the selected view and navigation drops the obsolete hide parameter", () => {
 	assert.equal(
-		links.gamePath(2026020485, "WSH", "VAN", 862, "replay", true),
-		"/live-nhl/game/2026020485/wsh-van?t=e862&view=replay&hide=1",
+		links.gamePath(2026020485, "WSH", "VAN", 862, "replay"),
+		"/live-nhl/game/2026020485/wsh-van?t=e862&view=replay",
 	);
 	const original = new URLSearchParams("foo=a&t=e448&view=replay&hide=1");
 	assert.equal(
-		links.gameSearch("shots", 862, true, original),
-		"?foo=a&t=e862&view=shots&hide=1",
+		links.gameSearch("shots", 862, original),
+		"?foo=a&t=e862&view=shots",
 	);
+	assert.equal(links.gameSearch("timeline", 862, original), "?foo=a&t=e862");
 	assert.equal(
-		links.gameSearch("timeline", 862, true, original),
-		"?foo=a&t=e862&hide=1",
-	);
-	assert.equal(
-		links.gameSearch("replay", undefined, false, original),
+		links.gameSearch("replay", undefined, original),
 		"?foo=a&view=replay",
 	);
 	assert.equal(original.get("t"), "e448");

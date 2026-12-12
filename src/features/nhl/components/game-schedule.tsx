@@ -21,7 +21,6 @@ interface ScheduleProps {
 	data: ReturnType<typeof useLiveNhl>;
 	links: ReturnType<typeof nhlLinks>;
 	split: boolean;
-	hideFuture: boolean;
 	onSelectDate: (date: string) => void;
 	onOpen: (game: Game) => void;
 	scheduleRef: RefObject<HTMLElement | null>;
@@ -57,14 +56,13 @@ function MatchupCard({
 	game,
 	current,
 	split,
-	hideFuture,
 	links,
 	onOpen,
-}: Pick<ScheduleProps, "split" | "hideFuture" | "links" | "onOpen"> & {
+}: Pick<ScheduleProps, "split" | "links" | "onOpen"> & {
 	game: Game;
 	current: boolean;
 }) {
-	const { live, scores, status, clock, label } = matchup(game, hideFuture);
+	const { live, scores, status, clock, label } = matchup(game);
 	return (
 		<Link
 			{...links.gameLink(game)}
@@ -161,7 +159,6 @@ export function GameSchedule({
 	data,
 	links,
 	split,
-	hideFuture,
 	onSelectDate,
 	onOpen,
 	scheduleRef,
@@ -272,7 +269,6 @@ export function GameSchedule({
 						game={game}
 						current={game.game_id === selectedGameId}
 						split={split}
-						hideFuture={hideFuture}
 						links={links}
 						onOpen={onOpen}
 					/>

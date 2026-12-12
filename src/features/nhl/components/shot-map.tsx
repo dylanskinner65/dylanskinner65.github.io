@@ -7,10 +7,10 @@ import type { Game, PlayEvent } from "@/features/nhl/types";
 import { periodLabel } from "@/features/nhl/utils/plays";
 import { shotName, shotScope } from "@/features/nhl/utils/shot-browser";
 import {
+	gameShots,
 	nearestShot,
 	type Outcome,
 	type Shot,
-	shotsThrough,
 } from "@/features/nhl/utils/shots";
 
 export interface ShotMapProps {
@@ -19,8 +19,6 @@ export interface ShotMapProps {
 	activeIndex: number | null;
 	previewIndex: number | null;
 	onSelectPlay: (index: number | null) => void;
-	allowFullGame?: boolean;
-	findNextAttempt?: (accept: (shot: Shot) => boolean) => number | undefined;
 }
 
 const modes: Record<string, Outcome[]> = {
@@ -101,8 +99,6 @@ function GameShots({
 	activeIndex,
 	previewIndex,
 	onSelectPlay,
-	allowFullGame = true,
-	findNextAttempt,
 }: ShotMapProps) {
 	const filterId = useId();
 	const [outcomeFilter, setMode] = useState<string | null>(null);
@@ -110,15 +106,12 @@ function GameShots({
 	const [team, setTeam] = useState("");
 	const [period, setPeriod] = useState("");
 	const [type, setType] = useState("");
-	// Match the scoreboard, but keep the full filter and navigation options
-	// unless future plays are hidden. A preview can rewind that limit too.
-	const through = allowFullGame
-		? (previewIndex ?? activeIndex)
-		: Math.min(previewIndex ?? Infinity, activeIndex ?? -1);
+	// The rink follows the scoreboard. Navigation and filters use the entire game.
+	const through = previewIndex ?? activeIndex;
 	const play = through === null ? null : trajectory[through];
-	const shots = shotsThrough(game, trajectory, allowFullGame ? null : through);
-	const scope = shotScope(game, play, allowFullGame);
-	// The pin is already revealed. An earlier hover should not flip its filter.
+	const shots = gameShots(game, trajectory);
+	const scope = shotScope(game, play);
+	// Hovering should not change the pinned attempt's default filter.
 	const active = activeIndex === null ? null : trajectory[activeIndex];
 	const mode =
 		outcomeFilter ??
@@ -131,17 +124,18 @@ function GameShots({
 	const types = [
 		...new Set(shots.map((shot) => shot.play.shotType ?? "Unspecified")),
 	].sort();
-	// Rewinding can remove an option. Never expose later shot types or periods.
+	// A feed correction can remove the selected period or shot type.
 	const selectedPeriod = periods.includes(period) ? period : "";
 	const selectedType = types.includes(type) ? type : "";
 	const filters = [team, selectedPeriod, selectedType].filter(Boolean);
 	const outcomes = modes[mode];
-	const accepts = (shot: Shot) =>
-		outcomes.includes(shot.outcome) &&
-		(!team || shot.side === team) &&
-		(!selectedPeriod || periodLabel(shot.play) === selectedPeriod) &&
-		(!selectedType || (shot.play.shotType ?? "Unspecified") === selectedType);
-	const options = shots.filter(accepts);
+	const options = shots.filter(
+		(shot) =>
+			outcomes.includes(shot.outcome) &&
+			(!team || shot.side === team) &&
+			(!selectedPeriod || periodLabel(shot.play) === selectedPeriod) &&
+			(!selectedType || (shot.play.shotType ?? "Unspecified") === selectedType),
+	);
 	const matches = options.filter(
 		(shot) => through === null || shot.index <= through,
 	);
@@ -329,12 +323,8 @@ function GameShots({
 				game={game}
 				options={options}
 				activeIndex={activeIndex}
-				allowFullGame={allowFullGame}
 				hasShots={shots.length > 0}
 				onSelect={selectAttempt}
-				revealNext={
-					findNextAttempt ? () => findNextAttempt(accepts) : undefined
-				}
 			/>
 			{outcomes.includes("Blocked") && (
 				<p className="-mt-3 pb-2 text-xs text-muted-foreground">

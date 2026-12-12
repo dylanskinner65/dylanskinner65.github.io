@@ -4,10 +4,7 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { runnerImport } from "vite";
-import {
-	nextMatchingShot,
-	shotsThrough,
-} from "../src/features/nhl/utils/shots.ts";
+import { gameShots } from "../src/features/nhl/utils/shots.ts";
 
 const {
 	module: { searchShots, shotScope },
@@ -56,21 +53,13 @@ const trajectory = [
 	{ ...shot, period: 3, timeRemaining: "17:08", xCoord: null },
 ].map((play, index) => ({ eventId: index + 10, ...play }));
 
-function render(
-	activeIndex,
-	previewIndex = null,
-	allowFullGame = true,
-	plays = trajectory,
-	findNextAttempt,
-) {
+function render(activeIndex, previewIndex = null, plays = trajectory) {
 	const html = renderToStaticMarkup(
 		createElement(ShotMap, {
 			game,
 			trajectory: plays,
-			findNextAttempt,
 			activeIndex,
 			previewIndex,
-			allowFullGame,
 			onSelectPlay() {},
 		}),
 	);
@@ -136,7 +125,7 @@ test("full game, first play, non-shot and shot pins use inclusive play order", (
 	assert.equal(render(4).marks.length, 2);
 	assert.equal(render(5).marks.length, 3);
 	assert.match(render(2).marks.at(-1), /Missed$/);
-	const empty = render(0, null, true, [faceoff]);
+	const empty = render(0, null, [faceoff]);
 	assert.match(empty.html, /No attempts yet/);
 	assert.doesNotMatch(empty.figure, /Matches later in game/);
 	assert.match(empty.html, /All shots/);
@@ -157,29 +146,6 @@ test("preview follows the chart without changing the pinned inspector or outcome
 	assert.doesNotMatch(unpinned.html, /All shots/);
 });
 
-test("Hide future caps the map and inspector even with unsliced input", () => {
-	for (const [pin, preview] of [
-		[3, null],
-		[6, 3],
-		[3, 6],
-	]) {
-		const { html, marks, next } = render(pin, preview, false);
-		assert.equal(marks.length, 2);
-		assert.match(html, /Browse shots · 2/);
-		assert.equal(next, false);
-		assert.doesNotMatch(
-			html,
-			/Full game|All shots|Later scorer|P2|P3|12:12|unmapped/,
-		);
-	}
-	for (const pin of [null, 0]) {
-		const empty = render(pin, null, false);
-		assert.doesNotMatch(empty.html, /Browse shots|All shots|08:05|Full game/);
-		assert.equal(empty.previous, false);
-		assert.equal(empty.next, false);
-	}
-});
-
 test("attempt buttons step in feed order across non-shots and include missing locations", () => {
 	for (const [pin, previous, next] of [
 		[null, true, true],
@@ -197,27 +163,17 @@ test("attempt buttons step in feed order across non-shots and include missing lo
 	assert.equal(last.marks.length, 4);
 });
 
-test("preview keeps the pinned miss filter but hides its details and later plays", () => {
-	const plays = [
-		...trajectory,
-		{
-			...shot,
-			event_type: "MISSED-SHOT",
-			shooterName: "Secret shooter",
-			shotType: "secret",
-			period: 4,
-		},
-	];
-	const result = render(8, 3, false, plays);
+test("an earlier preview keeps the pinned miss and the full list of attempts", () => {
+	const result = render(2, 1);
 	assert.match(result.html, /<option selected="">All attempts/);
-	assert.doesNotMatch(
+	assert.match(result.html, /Attempt 2 of 6/);
+	assert.match(
 		result.html,
-		/Secret|secret|Through OT|Later scorer|P2|P3|08:05/,
+		/Browse shots · 6, selected P1 · 13:05 left · BOS · Unknown shooter · Missed/,
 	);
-	assert.deepEqual(
-		searchShots(game, shotsThrough(game, plays, 3), "secret"),
-		[],
-	);
+	assert.equal(result.next, true);
+	assert.equal(result.marks.length, 1);
+	assert.match(result.figure, /Through P1 · 17:04 left/);
 });
 
 test("search matches player, team, outcome, clock and period without changing identity", () => {
@@ -241,7 +197,7 @@ test("search matches player, team, outcome, clock and period without changing id
 			eventId: 302,
 		},
 	];
-	const shots = shotsThrough(game, plays, null);
+	const shots = gameShots(game, plays);
 	const find = (query) =>
 		searchShots(game, shots, query).map((s) => s.play.eventId);
 	assert.deepEqual(find("  bOs 12:41 GoAL "), [150]);
@@ -249,7 +205,7 @@ test("search matches player, team, outcome, clock and period without changing id
 	assert.deepEqual(find("Rene OT saved"), [301]);
 	assert.deepEqual(find("Shootout"), []);
 	assert.deepEqual(find("Missed"), [12]);
-	const selected = render(9, null, true, plays);
+	const selected = render(9, null, plays);
 	assert.doesNotMatch(
 		selected.html,
 		/Shootout|Through SO|<option selected="">All attempts/,
@@ -257,21 +213,7 @@ test("search matches player, team, outcome, clock and period without changing id
 	assert.match(selected.html, /Browse shots · 6/);
 });
 
-test("hidden forward stepping reveals only the next matching attempt in feed order", () => {
-	const onTarget = (shot) =>
-		shot.outcome === "Saved" || shot.outcome === "Goal";
-	assert.equal(nextMatchingShot(game, trajectory, 1, onTarget), 3);
-	assert.equal(nextMatchingShot(game, trajectory, 3, onTarget), 5);
-	assert.equal(
-		nextMatchingShot(game, trajectory, 3, (shot) => shot.outcome === "Goal"),
-		6,
-	);
-	assert.equal(nextMatchingShot(game, trajectory, 6, onTarget), 7);
-	assert.equal(nextMatchingShot(game, trajectory, 7, onTarget), undefined);
-	assert.equal(
-		nextMatchingShot(game, trajectory, 0, (shot) => shot.side === "away"),
-		1,
-	);
+test("the unpinned live map shows the overtime clock", () => {
 	assert.equal(
 		shotScope(
 			{
@@ -281,18 +223,7 @@ test("hidden forward stepping reveals only the next matching attempt in feed ord
 				clock: { timeRemaining: "03:21" },
 			},
 			null,
-			true,
 		),
 		"OT · 03:21 left",
 	);
-});
-
-test("the hidden stepper cannot signal a future match before a click", () => {
-	const lookup = () => assert.fail("looked ahead while rendering");
-	const pin = 3;
-	const short = render(pin, null, false, trajectory.slice(0, pin + 1), lookup);
-	const long = render(pin, null, false, trajectory, lookup);
-	assert.equal(short.next, true);
-	assert.equal(long.next, true);
-	assert.equal(short.html, long.html);
 });

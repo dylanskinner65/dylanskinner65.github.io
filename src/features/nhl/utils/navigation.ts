@@ -11,17 +11,13 @@ import {
 } from "@/features/nhl/utils/links";
 
 // The URL is always authoritative for the game and moment. Only explicit game
-// switches consult tab-local progress, with separate histories for spoilers.
-function progressKey(id: number, hidden: boolean) {
-	return `nhl:${id}:${hidden ? "hidden" : "open"}`;
+// switches consult tab-local progress.
+function progressKey(id: number) {
+	return `nhl:${id}:open`;
 }
 
-export function rememberMoment(
-	id: number,
-	hidden: boolean,
-	eventId: number | undefined,
-) {
-	const key = progressKey(id, hidden);
+export function rememberMoment(id: number, eventId: number | undefined) {
+	const key = progressKey(id);
 	try {
 		if (eventId === undefined) sessionStorage.removeItem(key);
 		else sessionStorage.setItem(key, `e${eventId}`);
@@ -30,11 +26,9 @@ export function rememberMoment(
 	}
 }
 
-export function rememberedMoment(id: number, hidden: boolean) {
+export function rememberedMoment(id: number) {
 	try {
-		return (
-			parseMoment(sessionStorage.getItem(progressKey(id, hidden))) ?? undefined
-		);
+		return parseMoment(sessionStorage.getItem(progressKey(id))) ?? undefined;
 	} catch {
 		return undefined;
 	}
@@ -66,7 +60,6 @@ export function nhlRoute(
 	return {
 		params,
 		view,
-		hideFuture: params.get("hide") === "1",
 		eventId: parseMoment(params.get("t")),
 		linked,
 		invalidDate,
@@ -98,25 +91,29 @@ export function nhlLinks(
 		waitingForLink: boolean;
 	},
 ) {
-	const { pathname, search, hash } = location;
-	const { params, view, hideFuture, eventId, selectedGameId } = route;
+	const { pathname, hash } = location;
+	const { params, view, eventId, selectedGameId } = route;
 	const state = {
 		...location.state,
 		initialGameId: undefined,
 		scheduleDate: selectedDate,
 		mobileSchedule: route.mobileSchedule,
 	};
-	const daySearch = gameSearch(view, undefined, hideFuture, params);
+	// Pending games and mobile return links can reuse the current query, except
+	// when an old link still carries the retired parameter.
+	const search = params.has("hide")
+		? gameSearch(view, eventId ?? undefined, params)
+		: location.search;
+	const daySearch = gameSearch(view, undefined, params);
 
 	function gameTarget(
 		game: Game,
 		nextView: GameView,
 		moment: number | undefined,
-		hidden: boolean,
 	) {
 		return {
 			pathname: gamePath(game.game_id, game.away.abbrev, game.home.abbrev),
-			search: gameSearch(nextView, moment, hidden, params),
+			search: gameSearch(nextView, moment, params),
 			hash,
 		};
 	}
@@ -126,9 +123,9 @@ export function nhlLinks(
 		const current = game.game_id === selectedGameId;
 		const moment = current
 			? (eventId ?? undefined)
-			: rememberedMoment(game.game_id, hideFuture);
+			: rememberedMoment(game.game_id);
 		return {
-			to: gameTarget(game, view, moment, hideFuture),
+			to: gameTarget(game, view, moment),
 			state: { ...state, mobileSchedule: false },
 			replace: current && !route.mobileSchedule,
 		};
@@ -143,7 +140,7 @@ export function nhlLinks(
 		if (selectedGameId !== null && !notFound && !waitingForLink) {
 			// A bare date may still be loading its first game's feed.
 			to = selectedGame
-				? gameTarget(selectedGame, view, eventId ?? undefined, hideFuture)
+				? gameTarget(selectedGame, view, eventId ?? undefined)
 				: {
 						pathname: route.linked
 							? pathname
@@ -164,25 +161,6 @@ export function nhlLinks(
 		};
 	}
 
-	// A schedule can change spoiler mode before any feed has loaded. Do
-	// not transfer the open game's play into the hidden history (or vice versa).
-	function scoreLink() {
-		const moment =
-			selectedGameId === null
-				? undefined
-				: rememberedMoment(selectedGameId, !hideFuture);
-		return {
-			to: {
-				pathname,
-				search: gameSearch(view, moment, !hideFuture, params),
-				hash,
-			},
-			state: location.state,
-			replace: true,
-			preventScrollReset: true,
-		};
-	}
-
 	// A reloaded schedule may no longer have the previous game in its cache.
 	const resumeLink =
 		route.linked && selectedGameId !== null && !notFound && !waitingForLink
@@ -197,7 +175,7 @@ export function nhlLinks(
 		gameLink,
 		scheduleLink,
 		daySearch,
-		scoreLink,
+		search,
 		resumeLink,
 	};
 }

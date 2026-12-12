@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+	gameShots,
 	nearestShot,
 	shotForPlay,
-	shotsThrough,
 } from "../src/features/nhl/utils/shots.ts";
 
 const game = { home: { id: 23 }, away: { id: 15 } };
@@ -57,7 +57,7 @@ test("opposing and teammate blocks use shooting team and block location only", (
 	}
 });
 
-test("replay is inclusive, preserves coincident attempts and original indices, and skips shootouts", () => {
+test("the full shot list preserves coincident attempts and original indices, and skips shootouts", () => {
 	const plays = [
 		{ event_type: "FACEOFF" },
 		attempt,
@@ -65,13 +65,12 @@ test("replay is inclusive, preserves coincident attempts and original indices, a
 		{ ...attempt, event_type: "GOAL", period_type: "OT" },
 		{ ...attempt, event_type: "GOAL", period_type: "SO" },
 	];
-	assert.deepEqual(shotsThrough(game, plays, 0), []);
 	assert.deepEqual(
-		shotsThrough(game, plays, 2).map((s) => s.index),
-		[1, 2],
+		gameShots(game, plays).map((s) => s.index),
+		[1, 2, 3],
 	);
 	assert.deepEqual(
-		shotsThrough(game, plays, null).map((s) => s.outcome),
+		gameShots(game, plays).map((s) => s.outcome),
 		["Saved", "Missed", "Goal"],
 	);
 });
