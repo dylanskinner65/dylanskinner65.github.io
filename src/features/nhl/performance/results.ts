@@ -1,0 +1,188 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+export const checkpoints = [
+	{
+		id: "pregame",
+		label: "Pregame",
+		detail: "The first prediction from daily setup.",
+	},
+	{
+		id: "closing",
+		label: "Closing",
+		detail:
+			"The tracker’s first forecast before the scheduled start. Odds can still change before puck drop.",
+	},
+	{
+		id: "intermission_1",
+		label: "First intermission",
+		detail: "The first confirmed observation at the end of the first period.",
+	},
+	{
+		id: "intermission_2",
+		label: "Second intermission",
+		detail: "The first confirmed observation at the end of the second period.",
+	},
+	{
+		id: "late_5",
+		label: "Five minutes left",
+		detail:
+			"The last live prediction with 6:00 to 5:00 left in regulation, including both endpoints.",
+	},
+] as const;
+
+export interface Scores {
+	n: number;
+	accuracy: number;
+	accuracy_low: number;
+	accuracy_high: number;
+	brier: number;
+	log_loss: number;
+}
+
+export interface CalibrationBin {
+	bin: number;
+	n: number;
+	predicted: number;
+	observed: number;
+	low: number;
+	high: number;
+}
+
+export interface PerformanceRow {
+	model_version: string;
+	checkpoint: (typeof checkpoints)[number]["id"];
+	month: string;
+	updated_at: string;
+	model: Scores;
+	baseline: Scores;
+	paired_model: Scores | null;
+	bookmaker: Scores | null;
+	calibration: CalibrationBin[];
+}
+
+export const limited = (n: number) => n < 30;
+export const percent = (rate: number) => `${(rate * 100).toFixed(1)}%`;
+export const monthLabel = (month: string) =>
+	month === "all"
+		? "All months"
+		: new Date(`${month}-01T00:00:00Z`).toLocaleDateString("en-US", {
+				month: "short",
+				year: "numeric",
+				timeZone: "UTC",
+			});
+
+export function selectResults(rows: PerformanceRow[], params: URLSearchParams) {
+	const versions = [...new Set(rows.map((row) => row.model_version))].sort(
+		(a, b) => b.localeCompare(a, "en", { numeric: true }),
+	);
+	const version = params.get("version") ?? versions[0];
+	const versionRows = rows.filter((row) => row.model_version === version);
+	const firstAvailable = checkpoints.find((c) =>
+		versionRows.some((row) => row.checkpoint === c.id && row.month === "all"),
+	);
+	const checkpoint =
+		checkpoints.find((c) => c.id === params.get("checkpoint")) ??
+		firstAvailable ??
+		checkpoints[0];
+	const month = params.get("month") ?? "all";
+	const months = [
+		...new Set(versionRows.map((row) => row.month).filter((m) => m !== "all")),
+	]
+		.sort()
+		.reverse();
+	const series = versionRows.filter((row) => row.checkpoint === checkpoint.id);
+	return {
+		version,
+		versions,
+		firstAvailable,
+		checkpoint,
+		month,
+		months,
+		invalid:
+			!versions.includes(version) ||
+			(params.has("checkpoint") &&
+				params.get("checkpoint") !== checkpoint.id) ||
+			(month !== "all" && !months.includes(month)),
+		selected: series.find((row) => row.month === month),
+		trend: series
+			.filter((row) => row.month !== "all")
+			.sort((a, b) => a.month.localeCompare(b.month)),
+	};
+}
+
+// Supabase's JSON columns have no nested schema. Reject an incompatible
+// response before a malformed score or mismatched sample reaches the charts.
+function rate(value: number) {
+	return Number.isFinite(value) && value >= 0 && value <= 1;
+}
+
+function validScores(scores: Scores | null): scores is Scores {
+	return (
+		!!scores &&
+		Number.isInteger(scores.n) &&
+		scores.n > 0 &&
+		[
+			scores.accuracy,
+			scores.accuracy_low,
+			scores.accuracy_high,
+			scores.brier,
+		].every(rate) &&
+		Number.isFinite(scores.log_loss) &&
+		scores.log_loss >= 0
+	);
+}
+
+function validRow(row: PerformanceRow) {
+	const { model, baseline, paired_model, bookmaker, calibration } = row;
+	return (
+		typeof row.model_version === "string" &&
+		row.model_version.trim().length > 0 &&
+		checkpoints.some((c) => c.id === row.checkpoint) &&
+		(row.month === "all" || /^\d{4}-(0[1-9]|1[0-2])$/.test(row.month)) &&
+		Number.isFinite(Date.parse(row.updated_at)) &&
+		validScores(model) &&
+		validScores(baseline) &&
+		model.n === baseline.n &&
+		((paired_model === null && bookmaker === null) ||
+			(validScores(paired_model) &&
+				validScores(bookmaker) &&
+				paired_model.n === bookmaker.n &&
+				paired_model.n <= model.n)) &&
+		Array.isArray(calibration) &&
+		calibration.every(
+			(bin) =>
+				Number.isInteger(bin.bin) &&
+				bin.bin >= 0 &&
+				bin.bin <= 9 &&
+				Number.isInteger(bin.n) &&
+				bin.n > 0 &&
+				[bin.predicted, bin.observed, bin.low, bin.high].every(rate),
+		)
+	);
+}
+
+// A partial response could make a whole checkpoint look empty. Read past
+// PostgREST's row cap in primary key order as the history grows.
+export async function loadPerformance(
+	client: SupabaseClient,
+	signal: AbortSignal,
+) {
+	const rows: PerformanceRow[] = [];
+	while (true) {
+		const { data, error, count } = await client
+			.from("prediction_performance")
+			.select("*", { count: "exact" })
+			.order("model_version")
+			.order("checkpoint")
+			.order("month")
+			.range(rows.length, rows.length + 999)
+			.abortSignal(signal)
+			.returns<PerformanceRow[]>();
+		if (error) throw error;
+		if (!data || (!data.length && count && count > rows.length))
+			throw new Error("Incomplete performance results");
+		if (!data.every(validRow)) throw new Error("Invalid performance results");
+		rows.push(...data);
+		if (count === null || rows.length >= count) return rows;
+	}
+}
