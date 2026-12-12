@@ -1,13 +1,15 @@
 const NHL_TIME_ZONE = "America/New_York";
 export const NHL_SITE_URL = "https://dylanskinner.dev";
 
+const easternDate = new Intl.DateTimeFormat("en-US", {
+	timeZone: NHL_TIME_ZONE,
+	year: "numeric",
+	month: "2-digit",
+	day: "2-digit",
+});
+
 export function nhlDate(value: Date | string = new Date()): string {
-	const parts = new Intl.DateTimeFormat("en-US", {
-		timeZone: NHL_TIME_ZONE,
-		year: "numeric",
-		month: "2-digit",
-		day: "2-digit",
-	}).formatToParts(new Date(value));
+	const parts = easternDate.formatToParts(new Date(value));
 	const get = (type: string) => parts.find((part) => part.type === type)?.value;
 	return `${get("year")}-${get("month")}-${get("day")}`;
 }
