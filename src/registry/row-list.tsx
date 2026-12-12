@@ -1,9 +1,14 @@
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import { Fragment, type ReactNode } from "react";
-import { Link as RouterLink } from "react-router-dom";
+import { Fragment, type ReactNode, useLayoutEffect, useRef } from "react";
+import {
+	Link as RouterLink,
+	useLocation,
+	useNavigationType,
+} from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ItemGroup, ItemSeparator } from "@/components/ui/item";
+import { pageSearch } from "@/lib/pagination";
 import { MarkdownText } from "@/registry/markdown-text";
 
 export interface RowEntry {
@@ -11,7 +16,7 @@ export interface RowEntry {
 	to: string;
 	title: string;
 	description: string;
-	/** Already formatted, e.g. "Jul 28, 2026". Shown right-aligned in mono. */
+	/** Already formatted, e.g. "Jul 28, 2026". Below the title on phones. */
 	date: string;
 	/** Short context in sentence case: venue, or "Project". */
 	meta?: ReactNode;
@@ -21,22 +26,49 @@ export interface RowEntry {
 }
 
 /**
- * The house list format (DESIGN.md "Rows"): a serif title, the date on the
- * right in mono, one line of description, then optional context and a result
+ * The house list format (DESIGN.md "Rows") uses a serif title, a mono date,
+ * a short description, then optional context and a result
  * tag. Used for posts, projects, talks and search results.
  */
 export function RowList({ entries }: { entries: RowEntry[] }) {
+	const location = useLocation();
+	const navigation = useNavigationType();
+	const previous = useRef(location);
+	const firstRow = useRef<HTMLAnchorElement>(null);
+
+	useLayoutEffect(() => {
+		const changedPage = previous.current.search !== location.search;
+		previous.current = location;
+		// Search results have no row anchors. Keep focus in the search field.
+		if (!firstRow.current?.id) return;
+		if (location.hash) {
+			const row = document.getElementById(location.hash.slice(1));
+			row?.focus({ preventScroll: true });
+			row?.scrollIntoView({ block: "center" });
+		} else if (navigation === "PUSH") {
+			// After paging, keyboard navigation should continue at the new rows.
+			if (changedPage) firstRow.current.focus({ preventScroll: true });
+			window.scrollTo({
+				top: 0,
+				behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+					? "instant"
+					: "smooth",
+			});
+		}
+	}, [navigation, location]);
+
 	return (
 		<ItemGroup>
 			{entries.map((e, i) => (
 				<Fragment key={e.key}>
 					{i > 0 && <ItemSeparator />}
 					<RouterLink
+						ref={i === 0 ? firstRow : undefined}
 						to={e.to}
 						id={e.id}
-						className="group block rounded-md px-2 py-5 outline-none transition-colors hover:bg-muted/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:px-4"
+						className="group -mx-2 block rounded-md px-2 py-4 sm:-mx-4 outline-none transition-colors hover:bg-muted/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:px-4"
 					>
-						<div className="flex items-baseline justify-between gap-4">
+						<div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
 							<h2 className="font-serif text-xl italic leading-snug group-hover:text-primary sm:text-2xl">
 								<MarkdownText content={e.title} />
 							</h2>
@@ -60,41 +92,52 @@ export function RowList({ entries }: { entries: RowEntry[] }) {
 	);
 }
 
-/** Previous / page n of m / next. */
-export function Pager({
-	page,
-	pages,
-	onPage,
-}: {
-	page: number;
-	pages: number;
-	onPage: (page: number) => void;
-}) {
+/** Real links support copying a page URL and opening it in a new tab. */
+export function Pager({ page, pages }: { page: number; pages: number }) {
+	const location = useLocation();
 	if (pages <= 1) return null;
+	function control(target: number, content: ReactNode) {
+		if (target < 1 || target > pages)
+			return (
+				<Button variant="outline" disabled>
+					{content}
+				</Button>
+			);
+		return (
+			<Button asChild variant="outline">
+				<RouterLink
+					to={location.pathname + pageSearch(target, location.search)}
+				>
+					{content}
+				</RouterLink>
+			</Button>
+		);
+	}
 	return (
 		<nav
 			aria-label="Pagination"
-			className="flex items-center justify-between gap-4 border-t pt-6"
+			className="flex items-center justify-between gap-2 border-t pt-6"
 		>
-			<Button
-				variant="outline"
-				disabled={page <= 1}
-				onClick={() => onPage(page - 1)}
+			{control(
+				page - 1,
+				<>
+					<ArrowLeft />
+					Previous<span className="sr-only"> page</span>
+				</>,
+			)}
+			<span
+				className="font-mono text-xs text-muted-foreground tabular-nums"
+				aria-live="polite"
 			>
-				<ArrowLeft />
-				Previous page
-			</Button>
-			<span className="font-mono text-xs text-muted-foreground tabular-nums">
 				{page} / {pages}
 			</span>
-			<Button
-				variant="outline"
-				disabled={page >= pages}
-				onClick={() => onPage(page + 1)}
-			>
-				Next page
-				<ArrowRight />
-			</Button>
+			{control(
+				page + 1,
+				<>
+					Next<span className="sr-only"> page</span>
+					<ArrowRight />
+				</>,
+			)}
 		</nav>
 	);
 }

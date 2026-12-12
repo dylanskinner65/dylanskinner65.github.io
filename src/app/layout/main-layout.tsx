@@ -69,7 +69,7 @@ function RouteFallback() {
 function useIsActive() {
 	const { pathname } = useLocation();
 	return (to: string) =>
-		to === "/" ? pathname === "/" : pathname.startsWith(to);
+		pathname === to || (to !== "/" && pathname.startsWith(`${to}/`));
 }
 
 export function MainLayout() {
@@ -85,14 +85,14 @@ export function MainLayout() {
 						to="/"
 						className="group shrink-0 font-serif text-2xl italic tracking-tight transition-colors hover:text-primary md:text-3xl"
 					>
-						Dylan Skinner /{" "}
-						<span className="font-sans text-lg not-italic text-muted-foreground transition-colors group-hover:text-primary md:text-xl">
+						Dylan Skinner<span className="hidden min-[26rem]:inline"> / </span>
+						<span className="block font-sans text-base not-italic text-muted-foreground transition-colors group-hover:text-primary min-[26rem]:inline min-[26rem]:text-lg md:text-xl">
 							Researcher
 						</span>
 					</RouterLink>
 
 					<div className="flex items-center gap-1">
-						<NavigationMenu viewport={false} className="hidden lg:flex">
+						<NavigationMenu viewport={false} className="hidden xl:flex">
 							<NavigationMenuList>
 								{NAV.map((item) => (
 									<NavigationMenuItem key={item.to}>
@@ -101,7 +101,7 @@ export function MainLayout() {
 											active={isActive(item.to)}
 											className={cn(
 												navigationMenuTriggerStyle(),
-												"flex-row gap-1.5 bg-transparent text-sm font-normal text-muted-foreground data-[active=true]:text-foreground",
+												"flex-row gap-1.5 bg-transparent text-sm font-normal text-muted-foreground data-[active]:text-foreground",
 											)}
 										>
 											<RouterLink to={item.to}>
@@ -129,7 +129,7 @@ export function MainLayout() {
 
 						<Separator
 							orientation="vertical"
-							className="mx-2 hidden data-[orientation=vertical]:h-5 lg:block"
+							className="mx-2 hidden data-[orientation=vertical]:h-5 xl:block"
 						/>
 
 						<Button
@@ -151,7 +151,7 @@ export function MainLayout() {
 								<Button
 									variant="ghost"
 									size="icon"
-									className="lg:hidden"
+									className="xl:hidden"
 									aria-label="Open menu"
 								>
 									<Menu />
@@ -171,7 +171,10 @@ export function MainLayout() {
 												variant={isActive(item.to) ? "secondary" : "ghost"}
 												className="justify-start"
 											>
-												<RouterLink to={item.to}>
+												<RouterLink
+													to={item.to}
+													aria-current={isActive(item.to) ? "page" : undefined}
+												>
 													{item.label}
 													{item.live && <LiveDot />}
 												</RouterLink>

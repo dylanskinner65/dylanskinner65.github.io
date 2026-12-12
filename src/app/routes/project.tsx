@@ -1,5 +1,5 @@
 import { Activity, ArrowRight } from "lucide-react";
-import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useParams } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,7 +11,8 @@ import {
 } from "@/components/ui/card";
 import { MarkdownPage } from "@/features/articles/components/markdown-page";
 import { useContentBody } from "@/hooks/use-content-body";
-import { getProjectBySlug } from "@/lib/content";
+import { getProjectBySlug, projectPages } from "@/lib/content";
+import { pageSearch } from "@/lib/pagination";
 
 function NhlPredictorCta() {
 	return (
@@ -50,11 +51,8 @@ function NhlPredictorCta() {
 
 export function Project() {
 	const { slug } = useParams();
-	const [searchParams] = useSearchParams();
 	const project = slug ? getProjectBySlug(slug) : undefined;
 	const { content, error, retry } = useContentBody("project", slug);
-
-	const fromPage = searchParams.get("fromPage") || "1";
 
 	if (!project) {
 		return <Navigate to="/projects" replace />;
@@ -67,7 +65,7 @@ export function Project() {
 			contentError={error}
 			onRetryContent={retry}
 			fallbackExcerpt="Project exploration."
-			backLink={`/projects?page=${fromPage}#${project.slug}`}
+			backLink={`/projects${pageSearch(projectPages.pageOf(project.slug))}#${project.slug}`}
 			backLabel="Back to Projects"
 			beforeArticle={project.slug === "nhl-predictor" && <NhlPredictorCta />}
 		/>

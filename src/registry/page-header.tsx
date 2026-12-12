@@ -16,7 +16,7 @@ export function PageHeader({
 }) {
 	return (
 		<header className="space-y-3">
-			<h1 className="font-serif text-5xl italic leading-none tracking-tight sm:text-7xl">
+			<h1 className="font-serif text-4xl italic leading-tight tracking-tight sm:text-5xl">
 				{title}
 			</h1>
 			{eyebrow && <p className="text-base text-muted-foreground">{eyebrow}</p>}
