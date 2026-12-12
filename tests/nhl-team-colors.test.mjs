@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+	creditColors,
 	matchupColors,
 	TEAM_ABBREVIATIONS,
 } from "../src/features/nhl/utils/teams.ts";
@@ -78,4 +79,30 @@ test("dark scoreboard and chart keep Washington red and Vancouver blue in either
 		away: blue,
 		home: red,
 	});
+});
+
+test("goal and assist credits keep team colours readable on the tinted goal row", () => {
+	for (const [theme, card, tint] of [
+		["light", "#ffffff", 0.14],
+		["dark", "#141821", 0.1],
+	]) {
+		assert.equal(creditColors({ abbrev: "BOS" }, theme).mark, "#FFB81C");
+		for (const abbrev of new Set(Object.values(TEAM_ABBREVIATIONS))) {
+			const { mark, ink } = creditColors({ abbrev }, theme);
+			const background =
+				"#" +
+				[1, 3, 5]
+					.map((i) => {
+						const channel = (hex) => Number.parseInt(hex.slice(i, i + 2), 16);
+						return Math.round(channel(card) * (1 - tint) + channel(mark) * tint)
+							.toString(16)
+							.padStart(2, "0");
+					})
+					.join("");
+			const [dark, light] = [ink, background]
+				.map(luminance)
+				.sort((a, b) => a - b);
+			assert.ok((light + 0.05) / (dark + 0.05) >= 4.5, `${abbrev} on ${theme}`);
+		}
+	}
 });
