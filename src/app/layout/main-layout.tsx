@@ -135,7 +135,7 @@ export function MainLayout() {
 						<Button
 							variant="outline"
 							size="sm"
-							onClick={openCommandPalette}
+							onClick={(event) => openCommandPalette(event.currentTarget)}
 							aria-label="Search"
 						>
 							<Search />
