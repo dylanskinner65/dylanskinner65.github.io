@@ -195,11 +195,19 @@ export function PlayFeed({
 }: PlayFeedProps) {
 	const id = useId();
 	const scroller = useRef<HTMLDivElement>(null);
-	const [goals, setGoals] = useState(false);
+	const [goals, setGoals] = useState<{ eventId?: number } | null>(null);
 	const selected = clickedIndex === null ? undefined : trajectory[clickedIndex];
 	// A chart selection always takes precedence over a filter that hides it.
 	const scoringOnly =
-		goals && (hideFuture || !selected || selected.event_type === "GOAL");
+		goals !== null &&
+		(hideFuture ||
+			!selected ||
+			selected.event_type === "GOAL" ||
+			selected.eventId === goals.eventId);
+	// Clearing this selection should leave focus in the full play list.
+	if (goals && !scoringOnly) setGoals(null);
+	else if (goals?.eventId !== undefined && goals.eventId !== selected?.eventId)
+		setGoals({});
 	const groups = playGroups(trajectory, scoringOnly);
 	const goalCount = scoringOnly ? (groups[0]?.[1].length ?? 0) : 0;
 	const canCollapse = groups.some(
@@ -229,7 +237,21 @@ export function PlayFeed({
 		);
 		if (!row || !list.firstElementChild) return;
 		reveal(list, row);
-		const observer = new ResizeObserver(() => reveal(list, row));
+		// Reposition only when the selected row moves or the viewport changes.
+		// Rows appended below it (including live updates) must not steal the reader's place.
+		const position = () =>
+			row.getBoundingClientRect().top -
+			list.getBoundingClientRect().top +
+			list.scrollTop;
+		let top = position();
+		let height = list.clientHeight;
+		const observer = new ResizeObserver(() => {
+			const next = position();
+			if (Math.abs(next - top) > 1 || list.clientHeight !== height)
+				reveal(list, row);
+			top = next;
+			height = list.clientHeight;
+		});
 		observer.observe(list);
 		observer.observe(list.firstElementChild);
 		return () => observer.disconnect();
@@ -355,7 +377,8 @@ export function PlayFeed({
 									selected.event_type !== "GOAL"
 								)
 									onSelectPlay(null);
-								setGoals(goalsOnly);
+								// Allow the filter to take effect while the URL clears a non-goal selection.
+								setGoals(goalsOnly ? { eventId: selected?.eventId } : null);
 							}}
 							className="min-h-11 rounded-md px-2 text-xs font-medium text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-pressed:bg-accent aria-pressed:text-accent-foreground sm:min-h-9"
 						>
