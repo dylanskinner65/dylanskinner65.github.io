@@ -91,3 +91,22 @@ export function shotsThrough(
 	}
 	return shots;
 }
+
+/** Points are in paint order. Prefer the top mark for an exact tie. */
+export function nearestShot(
+	shots: Shot[],
+	x: number,
+	y: number,
+	radius: number,
+) {
+	let closest: Shot | undefined;
+	for (const shot of shots) {
+		if (!shot.point) continue;
+		const distance = Math.hypot(shot.point.x - x, shot.point.y - y);
+		if (distance <= radius) {
+			closest = shot;
+			radius = distance;
+		}
+	}
+	return closest;
+}
