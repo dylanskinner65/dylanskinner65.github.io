@@ -92,6 +92,20 @@ export function shotsThrough(
 	return shots;
 }
 
+// Only run on an explicit step forward. The rendered map and picker never
+// need the rest of the feed, or even whether another matching shot exists.
+export function nextMatchingShot(
+	game: Game,
+	plays: PlayEvent[],
+	from: number,
+	accept: (shot: Shot) => boolean,
+) {
+	for (let i = from + 1; i < plays.length; i++) {
+		const shot = shotForPlay(game, plays[i], i);
+		if (shot && accept(shot)) return i;
+	}
+}
+
 /** Points are in paint order. Prefer the top mark for an exact tie. */
 export function nearestShot(
 	shots: Shot[],

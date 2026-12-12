@@ -4,10 +4,13 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { runnerImport } from "vite";
-import { shotsThrough } from "../src/features/nhl/utils/shots.ts";
+import {
+	nextMatchingShot,
+	shotsThrough,
+} from "../src/features/nhl/utils/shots.ts";
 
 const {
-	module: { searchShots },
+	module: { searchShots, shotScope },
 } = await runnerImport("./src/features/nhl/utils/shot-browser.ts", {
 	resolve: { alias: { "@": resolve("src") } },
 });
@@ -58,11 +61,13 @@ function render(
 	previewIndex = null,
 	allowFullGame = true,
 	plays = trajectory,
+	findNextAttempt,
 ) {
 	const html = renderToStaticMarkup(
 		createElement(ShotMap, {
 			game,
 			trajectory: plays,
+			findNextAttempt,
 			activeIndex,
 			previewIndex,
 			allowFullGame,
@@ -192,7 +197,7 @@ test("attempt buttons step in feed order across non-shots and include missing lo
 	assert.equal(last.marks.length, 4);
 });
 
-test("hidden preview can't reveal a later miss via the default mode or search", () => {
+test("preview keeps the pinned miss filter but hides its details and later plays", () => {
 	const plays = [
 		...trajectory,
 		{
@@ -204,7 +209,7 @@ test("hidden preview can't reveal a later miss via the default mode or search", 
 		},
 	];
 	const result = render(8, 3, false, plays);
-	assert.match(result.html, /<option selected="">On target/);
+	assert.match(result.html, /<option selected="">All attempts/);
 	assert.doesNotMatch(
 		result.html,
 		/Secret|secret|Through OT|Later scorer|P2|P3|08:05/,
@@ -250,4 +255,44 @@ test("search matches player, team, outcome, clock and period without changing id
 		/Shootout|Through SO|<option selected="">All attempts/,
 	);
 	assert.match(selected.html, /Browse shots · 6/);
+});
+
+test("hidden forward stepping reveals only the next matching attempt in feed order", () => {
+	const onTarget = (shot) =>
+		shot.outcome === "Saved" || shot.outcome === "Goal";
+	assert.equal(nextMatchingShot(game, trajectory, 1, onTarget), 3);
+	assert.equal(nextMatchingShot(game, trajectory, 3, onTarget), 5);
+	assert.equal(
+		nextMatchingShot(game, trajectory, 3, (shot) => shot.outcome === "Goal"),
+		6,
+	);
+	assert.equal(nextMatchingShot(game, trajectory, 6, onTarget), 7);
+	assert.equal(nextMatchingShot(game, trajectory, 7, onTarget), undefined);
+	assert.equal(
+		nextMatchingShot(game, trajectory, 0, (shot) => shot.side === "away"),
+		1,
+	);
+	assert.equal(
+		shotScope(
+			{
+				...game,
+				period: 4,
+				period_type: "OT",
+				clock: { timeRemaining: "03:21" },
+			},
+			null,
+			true,
+		),
+		"OT · 03:21 left",
+	);
+});
+
+test("the hidden stepper cannot signal a future match before a click", () => {
+	const lookup = () => assert.fail("looked ahead while rendering");
+	const pin = 3;
+	const short = render(pin, null, false, trajectory.slice(0, pin + 1), lookup);
+	const long = render(pin, null, false, trajectory, lookup);
+	assert.equal(short.next, true);
+	assert.equal(long.next, true);
+	assert.equal(short.html, long.html);
 });

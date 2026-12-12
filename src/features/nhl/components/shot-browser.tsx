@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, List, X } from "lucide-react";
-import { Fragment, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { useTheme } from "@/components/theme-provider";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,6 +23,7 @@ interface BrowserProps {
 	activeIndex: number | null;
 	allowFullGame: boolean;
 	hasShots: boolean;
+	revealNext?: () => number | undefined;
 	onSelect: (index: number | null) => void;
 }
 
@@ -163,8 +164,24 @@ function ShotPicker({
 }
 
 export function ShotBrowser(props: BrowserProps) {
-	const { game, options, activeIndex, allowFullGame, hasShots, onSelect } =
-		props;
+	const {
+		game,
+		options,
+		activeIndex,
+		allowFullGame,
+		hasShots,
+		onSelect,
+		revealNext,
+	} = props;
+	const [noLaterShot, setNoLaterShot] = useState<{
+		index: number | null;
+		count: number;
+	}>();
+	useEffect(() => {
+		if (!noLaterShot) return;
+		const timer = window.setTimeout(() => setNoLaterShot(undefined), 3000);
+		return () => window.clearTimeout(timer);
+	}, [noLaterShot]);
 	// Compare feed positions even when a chart pin is between matching attempts.
 	const previous = options
 		.filter((shot) => activeIndex === null || shot.index < activeIndex)
@@ -193,7 +210,7 @@ export function ShotBrowser(props: BrowserProps) {
 				? "Change the filters"
 				: "";
 	return (
-		<div className={!count && !fullGame ? "pb-3" : undefined}>
+		<div>
 			<div className="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] gap-1.5 @md:gap-2">
 				<Button
 					variant="outline"
@@ -256,39 +273,54 @@ export function ShotBrowser(props: BrowserProps) {
 					size="icon"
 					className="h-13.5 w-11"
 					aria-label="Next attempt"
-					disabled={!next}
-					onClick={() => next && onSelect(next.index)}
+					aria-description={
+						revealNext ? "Reveal the next matching attempt" : undefined
+					}
+					disabled={!next && !revealNext}
+					onClick={() => {
+						const index = revealNext ? revealNext() : next?.index;
+						setNoLaterShot(
+							index === undefined ? { index: activeIndex, count } : undefined,
+						);
+						if (index !== undefined) onSelect(index);
+					}}
 				>
 					<ChevronRight className="size-5" />
 				</Button>
 			</div>
-			{(count > 0 || fullGame) && (
-				<div className="flex min-h-11 items-center justify-between gap-2 text-xs text-muted-foreground">
-					<span role="status">
-						{pinned && (
-							<>
-								<span className="sr-only">{shotName(game, pinned)}. </span>
-								Attempt {position + 1} of {count}
-							</>
-						)}
-						{pinned && !pinned.point && " · Location unavailable"}
-						{!pinned && count > 0 && "Tap a mark or browse by period"}
-					</span>
-					{fullGame && (
-						<Button
-							variant="link"
-							className="min-h-11 px-1"
-							onClick={() => onSelect(null)}
-						>
-							All shots
-							<span className="sr-only">
-								{" "}
-								for the full game with the current filters
-							</span>
-						</Button>
+			<div className="flex min-h-11 items-center justify-between gap-2 text-xs text-muted-foreground">
+				<span role="status">
+					{revealNext &&
+					noLaterShot?.index === activeIndex &&
+					noLaterShot.count === count ? (
+						"No later matching attempts yet."
+					) : (
+						<>
+							{pinned && (
+								<>
+									<span className="sr-only">{shotName(game, pinned)}. </span>
+									Attempt {position + 1} of {count}
+								</>
+							)}
+							{pinned && !pinned.point && " · Location unavailable"}
+							{!pinned && count > 0 && "Tap a mark or browse by period"}
+						</>
 					)}
-				</div>
-			)}
+				</span>
+				{fullGame && (
+					<Button
+						variant="link"
+						className="min-h-11 px-1"
+						onClick={() => onSelect(null)}
+					>
+						All shots
+						<span className="sr-only">
+							{" "}
+							for the full game with the current filters
+						</span>
+					</Button>
+				)}
+			</div>
 		</div>
 	);
 }

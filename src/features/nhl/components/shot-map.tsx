@@ -20,6 +20,7 @@ export interface ShotMapProps {
 	previewIndex: number | null;
 	onSelectPlay: (index: number | null) => void;
 	allowFullGame?: boolean;
+	findNextAttempt?: (accept: (shot: Shot) => boolean) => number | undefined;
 }
 
 const modes: Record<string, Outcome[]> = {
@@ -101,6 +102,7 @@ function GameShots({
 	previewIndex,
 	onSelectPlay,
 	allowFullGame = true,
+	findNextAttempt,
 }: ShotMapProps) {
 	const filterId = useId();
 	const [outcomeFilter, setMode] = useState<string | null>(null);
@@ -116,11 +118,13 @@ function GameShots({
 	const play = through === null ? null : trajectory[through];
 	const shots = shotsThrough(game, trajectory, allowFullGame ? null : through);
 	const scope = shotScope(game, play, allowFullGame);
-	// Follow a selected miss or block only if it's in the permitted play history.
-	const active = shots.find((shot) => shot.index === activeIndex);
+	// The pin is already revealed. An earlier hover should not flip its filter.
+	const active = activeIndex === null ? null : trajectory[activeIndex];
 	const mode =
 		outcomeFilter ??
-		(active?.outcome === "Blocked" || active?.outcome === "Missed"
+		(active?.period_type !== "SO" &&
+		(active?.event_type === "BLOCKED-SHOT" ||
+			active?.event_type === "MISSED-SHOT")
 			? "All attempts"
 			: "On target");
 	const periods = [...new Set(shots.map((shot) => periodLabel(shot.play)))];
@@ -132,13 +136,12 @@ function GameShots({
 	const selectedType = types.includes(type) ? type : "";
 	const filters = [team, selectedPeriod, selectedType].filter(Boolean);
 	const outcomes = modes[mode];
-	const options = shots.filter(
-		(shot) =>
-			outcomes.includes(shot.outcome) &&
-			(!team || shot.side === team) &&
-			(!selectedPeriod || periodLabel(shot.play) === selectedPeriod) &&
-			(!selectedType || (shot.play.shotType ?? "Unspecified") === selectedType),
-	);
+	const accepts = (shot: Shot) =>
+		outcomes.includes(shot.outcome) &&
+		(!team || shot.side === team) &&
+		(!selectedPeriod || periodLabel(shot.play) === selectedPeriod) &&
+		(!selectedType || (shot.play.shotType ?? "Unspecified") === selectedType);
+	const options = shots.filter(accepts);
 	const matches = options.filter(
 		(shot) => through === null || shot.index <= through,
 	);
@@ -329,6 +332,9 @@ function GameShots({
 				allowFullGame={allowFullGame}
 				hasShots={shots.length > 0}
 				onSelect={selectAttempt}
+				revealNext={
+					findNextAttempt ? () => findNextAttempt(accepts) : undefined
+				}
 			/>
 			{outcomes.includes("Blocked") && (
 				<p className="-mt-3 pb-2 text-xs text-muted-foreground">
