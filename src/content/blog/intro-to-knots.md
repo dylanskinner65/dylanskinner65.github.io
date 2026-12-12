@@ -21,7 +21,11 @@ When a non-mathematician thinks of a knot, they typically think about taking a p
 
 <figure>
     <img src="/media/blog/intro-to-knots/figure1.png" alt="Basic knots." />
-    <figcaption><strong>Figure 1:</strong> Three of the most basic knots that are used. On the left we have the unknot, the middle is $3_1$ (the trefoil knot), and the right is $4_{1}$ (the figure 8 knot).</figcaption>
+<figcaption>
+
+**Figure 1:** Three of the most basic knots that are used. On the left we have the unknot, the middle is $3_1$ (the trefoil knot), and the right is $4_{1}$ (the figure 8 knot).
+
+</figcaption>
 </figure>
 
 An important idea in knot theory is that there is no distinction between any particular configuration of a knot. In other words, if you take a knot and deform it in some way without passing it through itself or by cutting the string, the resulting knot is thought of as being the same as the original one. But, one problem arises from this idea. How can we tell when two different-looking knots are equivalent?
@@ -30,7 +34,11 @@ Before looking at the mathematical equivalence of knots, it is important to unde
 
 <figure>
     <img src="/media/blog/intro-to-knots/figure2.png" alt="Isotopic knots." />
-    <figcaption><strong>Figure 2:</strong> Here we have the knot $5_1$ in two different configurations. While these knots have been stretched in different ways, they are clearly ambient isotopic and their projections are planar isotopic.</figcaption>
+<figcaption>
+
+**Figure 2:** Here we have the knot $5_1$ in two different configurations. While these knots have been stretched in different ways, they are clearly ambient isotopic and their projections are planar isotopic.
+
+</figcaption>
 </figure>
 
 This idea of isotopy is important in determining the equivalence of knots. Although two knots are considered equivalent if you can change one knot into the other by stretching it and moving it around without tearing it or causing the knot to intersect with itself, it is not immediately clear how this idea of 3-dimensional equivalence translates to 2-dimensional projections of the knot. In fact, it is a theorem that two knots are equivalent if and only if the projection of one knot can be transformed into that of another knot through a finite sequence of Reidemeister moves, as defined in Reidemeister's theorem below.

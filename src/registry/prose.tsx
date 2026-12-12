@@ -278,7 +278,7 @@ const markdownComponents: Components & {
 	th: ({ children, style }) => (
 		<TableHead
 			style={style}
-			className="px-4 text-sm font-medium text-foreground"
+			className="px-2 py-2 text-sm font-medium whitespace-normal text-foreground sm:px-4"
 		>
 			{children}
 		</TableHead>
@@ -286,7 +286,7 @@ const markdownComponents: Components & {
 	td: ({ children, style }) => (
 		<TableCell
 			style={style}
-			className="px-4 py-3 align-top whitespace-normal text-foreground/80"
+			className="px-2 py-3 align-top whitespace-normal text-foreground/80 sm:px-4"
 		>
 			{children}
 		</TableCell>

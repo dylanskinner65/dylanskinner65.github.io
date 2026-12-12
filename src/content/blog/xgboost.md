@@ -16,7 +16,6 @@ Additionally, this blog post is **very** math heavy. If you are more interested 
 
 <figure>
     <img src="/media/blog/xgboost/xgboost-logo.png" alt="XGBoost logo." />
-    <figcaption></figcaption>
 </figure>
 
 ### Newton Boosted Trees

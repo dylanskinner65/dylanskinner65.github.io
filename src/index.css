@@ -159,7 +159,7 @@ body {
 	display: grid;
 	grid-template-columns: 1fr min(100%, 64ch) 1fr;
 	row-gap: 1.5rem;
-	overflow-wrap: anywhere;
+	overflow-wrap: break-word;
 }
 
 .prose > * {

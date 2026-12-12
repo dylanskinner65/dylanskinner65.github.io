@@ -8,6 +8,12 @@ import Markdown from "react-markdown";
 import { visit } from "unist-util-visit";
 import { runnerImport } from "vite";
 
+const {
+	module: { Prose },
+} = await runnerImport("./src/registry/prose.tsx", {
+	resolve: { alias: { "@": resolve("src") } },
+});
+
 test("articles leave styling to the renderer, including raw HTML figures", () => {
 	const paths = readdirSync("src/content", { recursive: true }).filter((path) =>
 		path.endsWith(".md"),
@@ -33,12 +39,7 @@ test("articles leave styling to the renderer, including raw HTML figures", () =>
 	}
 });
 
-test("a figure preserves the image anchor and renders its linked caption once", async () => {
-	const {
-		module: { Prose },
-	} = await runnerImport("./src/registry/prose.tsx", {
-		resolve: { alias: { "@": resolve("src") } },
-	});
+test("a figure preserves the image anchor and renders its linked caption once", () => {
 	const content =
 		'<figure><img id="diagram" src="/graph.png" alt="Graph" /><figcaption>From <a href="https://example.com">source</a></figcaption></figure>';
 	const html = renderToStaticMarkup(createElement(Prose, { content }));
@@ -48,4 +49,16 @@ test("a figure preserves the image anchor and renders its linked caption once", 
 		html,
 		/<figcaption[^>]*>From <a[^>]*href="https:\/\/example.com"/,
 	);
+});
+
+test("math in article captions reaches KaTeX", () => {
+	// A blank line inside the HTML caption lets Markdown parse its math.
+	const post = readFileSync("src/content/blog/braids.md", "utf8");
+	const figure = post.match(
+		/<figure>\s*<img [^>]*id="figure8"[\s\S]*?<\/figure>/,
+	)?.[0];
+	assert.ok(figure);
+	const html = renderToStaticMarkup(createElement(Prose, { content: figure }));
+	assert.equal(html.match(/class="katex"/g)?.length, 3);
+	assert.doesNotMatch(html, /katex-error|\$/);
 });

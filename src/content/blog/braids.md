@@ -61,7 +61,11 @@ In order to fully describe a braid, we look first at its projection. Once we hav
 
 <figure>
     <img src="/media/blog/braids/figure5.png" alt="Braid word example." id="figure5" />
-    <figcaption><strong>Figure 5:</strong> The braid word for this braid is $\sigma_{1}^{-1}\sigma_{2}\sigma_{1}^{-1}$</figcaption>
+<figcaption>
+
+**Figure 5:** The braid word for this braid is $\sigma_{1}^{-1}\sigma_{2}\sigma_{1}^{-1}$
+
+</figcaption>
 </figure>
 
 If we look at the braid in [Figure 5](#figure5), we can see that by listing the crossings from top to bottom, we obtain the braid word $\sigma_{1}^{-1}\sigma_{2}\sigma_{1}^{-1}$.
@@ -86,7 +90,11 @@ The final move that we can apply to braid projections is not a Reidemeister move
 
 <figure>
     <img src="/media/blog/braids/figure8.png" alt="Reidemeister III move on a braid." id="figure8" />
-    <figcaption><strong>Figure 8:</strong> On the left we have $\sigma_{1}^{-1}\sigma_{4}^{-1}$. Since $|1 - 4| > 1$, we can switch the order to $\sigma_{4}^{-1}\sigma_{1}^{-1}$.</figcaption>
+<figcaption>
+
+**Figure 8:** On the left we have $\sigma_{1}^{-1}\sigma_{4}^{-1}$. Since $|1 - 4| > 1$, we can switch the order to $\sigma_{4}^{-1}\sigma_{1}^{-1}$.
+
+</figcaption>
 </figure>
 
 Using these three moves allows us to determine when two braids $b_{1}$ and $b_{2}$ are equivalent. This ideas leads to another very important theorem for working with braids: Markov's theorem.
@@ -112,12 +120,20 @@ The second move comes in part 2: stabilization. Stabilization involves adding a 
 
 <figure>
     <img src="/media/blog/braids/figure10.png" alt="Stabilization." id="figure10" />
-    <figcaption><strong>Figure 10:</strong> Through adding a single strand and crossing $\sigma^{\pm 1}_{n}$ at the end of the braid representation, we obtain a different braid with equivalent closure.</figcaption>
+<figcaption>
+
+**Figure 10:** Through adding a single strand and crossing $\sigma^{\pm 1}_{n}$ at the end of the braid representation, we obtain a different braid with equivalent closure.
+
+</figcaption>
 </figure>
 
 <figure>
     <img src="/media/blog/braids/figure11.png" alt="Destabilization." id="figure11" />
-    <figcaption><strong>Figure 11:</strong> Through removing a single strand and crossing $\sigma^{\pm 1}_{n}$ at the end of the braid representation, we obtain a different braid with equivalent closure.</figcaption>
+<figcaption>
+
+**Figure 11:** Through removing a single strand and crossing $\sigma^{\pm 1}_{n}$ at the end of the braid representation, we obtain a different braid with equivalent closure.
+
+</figcaption>
 </figure>
 
 ### Conclusion

@@ -92,7 +92,11 @@ In this case, the eigenvalues of the Hessian are $-8$ and $-4$, which are both n
 
 <figure>
     <img src="/media/blog/unconstrained-opt/example-plot.png" alt="Plotting our example function." />
-    <figcaption>Plot of the function $f(x,y) = -4x^2 - 2y^2$.</figcaption>
+<figcaption>
+
+Plot of the function $f(x,y) = -4x^2 - 2y^2$.
+
+</figcaption>
 </figure>
 
 #### Second-Order Sufficient Condition (SOSC)
@@ -145,7 +149,11 @@ We can now check if $D^2f(1,1)$ is positive definite by looking at the eignevalu
 
 <figure>
     <img src="/media/blog/unconstrained-opt/rosen-point.png" alt="The Rosenbrock function and its minimizer." />
-    <figcaption>The Rosenbrock function and its minimizer at $(1,1)$.</figcaption>
+<figcaption>
+
+The Rosenbrock function and its minimizer at $(1,1)$.
+
+</figcaption>
 </figure>
 
 This is a very powerful result! Looking at the graph of the Rosenbrock function, it is very difficult to see that $(1,1)$ is a minimizer. But, by using the SOSC, we can see that it is indeed a local minimizer.

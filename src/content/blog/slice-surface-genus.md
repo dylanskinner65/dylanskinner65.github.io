@@ -48,19 +48,31 @@ Now suppose that you have knot that bounds a surface in $\mathbb{R}^{3}$ of genu
 
 <figure>
     <img src="/media/blog/slice-surface-genus/figure4.png" alt="2D is Boundary of 3D." id="figure4" />
-    <figcaption><strong>Figure 4:</strong> $\mathbb{R}^{2}$ represents the boundary of $\mathbb{R}^{3}$, which in this example is a cube.</figcaption>
+<figcaption>
+
+**Figure 4:** $\mathbb{R}^{2}$ represents the boundary of $\mathbb{R}^{3}$, which in this example is a cube.
+
+</figcaption>
 </figure>
 
 <figure>
     <img src="/media/blog/slice-surface-genus/figure5.png" alt="Dipping into the 4th dimension." id="figure5" />
-    <figcaption><strong>Figure 5:</strong> Here is the trefoil knot in $\mathbb{R}^3$, and a slice surface it bounds in $\mathbb{R}^4_+$</figcaption>
+<figcaption>
+
+**Figure 5:** Here is the trefoil knot in $\mathbb{R}^3$, and a slice surface it bounds in $\mathbb{R}^4_+$
+
+</figcaption>
 </figure>
 
 Since visualizing $\mathbb{R}^{4}$ is quite difficult, representing slice surfaces can be a bit of a problem. One way to overcome this is by looking at level sets. Level sets are a way of representing a slice surface in $\mathbb{R}^4_+$ by taking a 'slice' out of the surface at various levels and seeing what the surface looks like at the location of the slice. One dimension lower, taking level sets of a surface in $\mathbb{R}^3$ yields a sequence of two-dimensional planes each containing a single slice of the surface. If you take enough of these level sets you will be able to get the full picture of the surface (see [Figure 6](#figure6)).
 
 <figure>
     <img src="/media/blog/slice-surface-genus/figure6.png" alt="Slice Surfaces." id="figure6" />
-    <figcaption><strong>Figure 6:</strong> The left most part of this figure is the surface inside $\mathbb{R}^3$. By taking level sets of this surface, we can obtain an accurate representation of the surface.</figcaption>
+<figcaption>
+
+**Figure 6:** The left most part of this figure is the surface inside $\mathbb{R}^3$. By taking level sets of this surface, we can obtain an accurate representation of the surface.
+
+</figcaption>
 </figure>
 
 To take level sets in $\mathbb{R}^{4}$ we do the exact same thing as in $\mathbb{R}^{3}$. The only difference is now the level sets are each 3-dimensional slices with knots inside, instead of 2-dimensional planes with planar curves.
