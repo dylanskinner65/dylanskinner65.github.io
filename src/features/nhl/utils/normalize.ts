@@ -56,6 +56,7 @@ export interface FeedPlay {
 	};
 }
 interface Feed {
+	gameType?: number;
 	venue?: { default: string };
 	clock?: Game["clock"];
 	gameDate?: string;
@@ -146,17 +147,40 @@ export function normalizeDetail(
 				: id === game.away.id
 					? "away"
 					: null;
+	// Older rows may omit gameType. The game ID and longer overtime
+	// clocks distinguish playoff periods from the five-minute regular OT.
+	const playoffs =
+		feed.gameType === 3 ||
+		String(game.game_id).slice(4, 6) === "03" ||
+		plays.some(
+			(p) =>
+				p.periodDescriptor?.periodType === "OT" &&
+				(p.periodDescriptor.number > 4 ||
+					(parseTimeInPeriod(p.timeRemaining ?? "") ?? 0) > 300 ||
+					(parseTimeInPeriod(p.timeInPeriod ?? "") ?? 0) > 300),
+		);
+	let lastElapsed = 0;
 	const trajectory = plays.map((play, i): PlayEvent => {
 		const d = play.details ?? {};
 		const eventOwnerTeamId = d.eventOwnerTeamId ?? null;
 		const owner = side(eventOwnerTeamId);
-		const period = play.periodDescriptor?.number ?? 1;
+		const period = Math.max(1, play.periodDescriptor?.number ?? 1);
 		const period_type =
 			play.periodDescriptor?.periodType ?? (period > 3 ? "OT" : "REG");
 		const shootout = period_type === "SO";
-		const seconds = parseTimeInPeriod(play.timeInPeriod ?? "");
-		// Only playoff games have multiple timed overtime periods. Shootout attempts have no game clock.
-		const elapsed = shootout ? 3900 : (period - 1) * 1200 + seconds;
+		const periodSeconds = shootout ? 0 : period > 3 && !playoffs ? 300 : 1200;
+		const remaining = parseTimeInPeriod(play.timeRemaining ?? "");
+		const seconds =
+			remaining == null
+				? parseTimeInPeriod(play.timeInPeriod ?? "")
+				: periodSeconds - remaining;
+		const validTime =
+			!shootout && seconds != null && seconds >= 0 && seconds <= periodSeconds;
+		const left = validTime ? periodSeconds - seconds : null;
+		// An untimed play keeps its place in feed order without inventing a clock.
+		const start = shootout ? 3900 : (period - 1) * 1200;
+		const elapsed = validTime ? start + seconds : Math.max(lastElapsed, start);
+		lastElapsed = elapsed;
 		const event_type = (
 			play.typeDescKey || "unknown"
 		).toUpperCase() as NhlEventType;
@@ -208,7 +232,11 @@ export function normalizeDetail(
 			period,
 			period_type,
 			timeInPeriod: play.timeInPeriod ?? null,
-			timeRemaining: play.timeRemaining ?? null,
+			timeRemaining:
+				left == null
+					? null
+					: `${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`,
+			periodSeconds,
 			seconds_elapsed: elapsed,
 			seconds_remaining: Math.max(0, 3600 - elapsed),
 			eventOwnerTeamId,

@@ -20,11 +20,13 @@ const { normalizeDetail, normalizeGame } = await import(
 const {
 	getAggregatedStats,
 	getGameStatusText,
-	getCoordinates,
+	probabilityLabel,
 	playClock,
 	scoreboardState,
 } = await import("../src/features/nhl/utils/plays.ts");
 const { selectOdds } = await import("../src/features/nhl/utils/predictions.ts");
+const { timeline, forecastPath, nearestPlay, playChange, eventIndex } =
+	await import("../src/features/nhl/utils/timeline.ts");
 hook.deregister();
 
 const { game, feed } = normalizeGame({
@@ -113,7 +115,7 @@ test("second overtime and shootout have distinct clocks and scoring rules", () =
 	};
 	const overtime = detail([], [ot]);
 	assert.equal(overtime.trajectory[0].seconds_elapsed, 4987);
-	assert.equal(playClock(overtime.trajectory[0]), "2OT · 03:07");
+	assert.equal(playClock(overtime.trajectory[0]), "2OT · 16:53");
 	assert.equal(getGameStatusText(overtime, game, null, false), "FINAL / 2OT");
 	const attempt = { ...ot, periodDescriptor: { number: 5, periodType: "SO" } };
 	const final = {
@@ -145,13 +147,15 @@ test("no future estimate or synthetic coin flip, even with a closing row", () =>
 		["missing", "missing", "snapshot", "carried"],
 	);
 	assert.deepEqual(
-		getCoordinates(trajectory).map((c) => c.idx),
+		timeline({ trajectory })
+			.points.filter((p) => p.y !== null)
+			.map((p) => p.index),
 		[2, 3],
 	);
 	assert.equal(trajectory[2].snapshotSpan, 3);
 	assert.equal(trajectory[2].alignment, "event_count");
 	assert.equal(trajectory[2].prediction.prediction_source, undefined);
-	assert.deepEqual(getCoordinates(detail().trajectory), []);
+	assert.equal(forecastPath(timeline(detail()).points, null), null);
 });
 test("timestamps and IDs choose deterministic, separate stages and approximate gaps", () => {
 	const earlier = row(0, 0.6, {
@@ -240,7 +244,7 @@ test("a result shows the pregame forecast, while a selected play keeps its own s
 	assert.equal(selected.away, 1);
 	assert.equal(selected.home, 0);
 	assert.equal(selected.prediction, goal);
-	assert.equal(selected.label, "Snapshot · 4 plays");
+	assert.equal(selected.label, "Update · 4 plays");
 	assert.equal(selected.pregame, false);
 	assert.equal(
 		scoreboardState(game, detail([goal]), null, false).prediction,
@@ -268,11 +272,106 @@ test("scheduled, live and carried estimates stay distinct", () => {
 	const current = scoreboardState(liveGame, data, null, true);
 	assert.equal(current.live, true);
 	assert.equal(current.clock, "P2 · 15:12");
-	assert.equal(current.label, "Carried forward");
+	assert.equal(current.label, "Carried forward · Approximate");
 	assert.equal(current.prediction.home_win_probability, 0.6);
 	assert.equal(scoreboardState(liveGame, data, 0, true).prediction, null);
 	assert.equal(
 		scoreboardState(liveGame, data, 1, true).label,
-		"Approximate · 2 plays",
+		"Update · Approximate · 2 plays",
 	);
+});
+
+test("the away step starts at the first actual estimate, holds through gaps and stops at the last play", () => {
+	const plays = ["00:00", "05:00", "10:00", "15:00", "20:00"].map(
+		(timeInPeriod, i) => ({
+			eventId: i + 1,
+			timeInPeriod,
+			typeDescKey: i === 4 ? "game-end" : "hit",
+			periodDescriptor: { number: 1, periodType: "REG" },
+		}),
+	);
+	const data = detail([row(2, 0.75), row(4, 0.25), row(5, 0)], plays);
+	const { points, periods } = timeline(data);
+	assert.deepEqual(
+		periods.map((p) => p.label),
+		["P1", "P2", "P3"],
+	);
+	assert.deepEqual(
+		points.map((p) => p.y),
+		[null, 75, 75, 25, null],
+	);
+	const { path, area } = forecastPath(points, null);
+	assert.equal(path, `M${points[1].x} 75 H${points[3].x} V25 H${points[4].x}`);
+	assert.equal(area, `${path} V50 H${points[1].x} Z`);
+	assert.equal(forecastPath(points.slice(0, 1), null), null);
+	assert.equal(forecastPath(points.slice(0, 1), row(0, 0.25)).path, "M0 25 H0");
+	assert.equal(
+		forecastPath(points.slice(0, 2), null).path,
+		`M${points[1].x} 75 H${points[1].x}`,
+	);
+});
+
+test("time selection keeps missing goals, equal clock events, and IDs across feed corrections", () => {
+	const goal = feed.plays.at(-1);
+	const other = { ...goal, eventId: 200, typeDescKey: "faceoff" };
+	const data = detail([], [goal, other]);
+	const { points, goals } = timeline(data);
+	assert.equal(goals.length, 1);
+	assert.equal(goals[0].y, null);
+	assert.equal(points[0].x, points[1].x);
+	const x = points[0].x * 4;
+	assert.equal(nearestPlay(points, x, 40, 400, 200), 1);
+	assert.equal(nearestPlay(points, x + 21, 200, 400, 200), 0);
+	const revised = detail([], [feed.plays[0], goal, other]);
+	assert.equal(eventIndex(revised.trajectory, 448), 1);
+	assert.equal(eventIndex(revised.trajectory, 999), null);
+	assert.equal(eventIndex(revised.trajectory, null), null);
+	assert.equal(scoreboardState(game, revised, 1, false).clock, "P2 · 16:03");
+	assert.equal(getAggregatedStats(revised, game, 1).away.goals, 1);
+});
+
+test("deltas require consecutive event matches and a real baseline", () => {
+	const pregame = row(0, 0.5, { prediction_stage: "pregame" });
+	const one = row(1, 0.75, { event_id: feed.plays[0].eventId });
+	const two = row(2, 0.25, { event_id: feed.plays[1].eventId });
+	const data = detail([pregame, one, two]);
+	assert.deepEqual(playChange(data, 0), { from: 50, to: 25, delta: -25 });
+	assert.deepEqual(playChange(data, 1), { from: 25, to: 75, delta: 50 });
+	assert.equal(playChange(data, 2), null);
+	assert.equal(probabilityLabel(data.trajectory[2]), "Carried forward");
+	assert.equal(playChange(detail([one]), 0), null);
+	assert.equal(playChange(detail([pregame, two]), 1), null);
+	assert.equal(playChange(detail([row(1, 0.52), two]), 1), null);
+	assert.equal(playChange(detail([one, row(2, 0.51)]), 1), null);
+});
+
+test("clocks count down and untimed shootout plays remain individually navigable", () => {
+	const ot = {
+		eventId: 41,
+		typeDescKey: "hit",
+		timeInPeriod: "02:01",
+		periodDescriptor: { number: 4, periodType: "OT" },
+	};
+	const so = {
+		...ot,
+		eventId: 42,
+		periodDescriptor: { number: 5, periodType: "SO" },
+	};
+	const data = detail([], [ot, so, { ...so, eventId: 43 }]);
+	const { points, periods } = timeline(data);
+	assert.deepEqual(
+		periods.map((p) => p.label),
+		["P1", "P2", "P3", "OT", "SO"],
+	);
+	assert.equal(playClock(points[0].play), "OT · 02:59");
+	assert.equal(playClock(points[1].play), "SO");
+	assert.ok(points[0].x < points[1].x && points[1].x < points[2].x);
+	assert.equal(points[2].x, 100);
+	const playoff = normalizeDetail(game, { gameType: 3, plays: [ot] }, []);
+	assert.equal(playClock(playoff.trajectory[0]), "OT · 17:59");
+	const unknown = detail([], [{ ...ot, timeInPeriod: undefined }]);
+	assert.equal(playClock(unknown.trajectory[0]), "OT");
+	const live = { ...game, status: "live", period: 4, period_type: "OT" };
+	assert.equal(scoreboardState(live, playoff, 0, true).live, false);
+	assert.equal(getGameStatusText(playoff, live, 0, true), "OT");
 });
