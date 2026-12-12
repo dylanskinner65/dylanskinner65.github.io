@@ -21,7 +21,8 @@ interface UseLiveNhlOptions {
 	linked: boolean;
 	selectedGameId: number | null;
 	isPolling: boolean;
-	showGames: boolean | null;
+	split: boolean;
+	mobileSchedule: boolean;
 }
 
 export function useLiveNhl({
@@ -29,7 +30,8 @@ export function useLiveNhl({
 	linked,
 	selectedGameId,
 	isPolling,
-	showGames,
+	split,
+	mobileSchedule,
 }: UseLiveNhlOptions) {
 	const supabase = getSupabase();
 	const offline = useSyncExternalStore(
@@ -39,17 +41,22 @@ export function useLiveNhl({
 	const enabled = supabase !== null && !offline;
 	const today = nhlDate();
 	const automatic = isPolling && !offline;
+	// A phone schedule only needs summaries, even when it was opened from
+	// a game. Keep the cached detail available for the return link.
+	const watch = split || !mobileSchedule;
 	const gameQuery = useQuery({
 		queryKey: ["nhl", "game", selectedGameId],
 		queryFn: ({ signal }) =>
 			loadGame(supabase as SupabaseClient, selectedGameId as number, signal),
-		enabled: enabled && selectedGameId !== null,
+		enabled: enabled && watch && selectedGameId !== null,
 		retry: false,
 		staleTime: isPolling ? LIVE_INTERVAL : Infinity,
 		refetchInterval: ({ state }) =>
-			automatic && state.data ? pollInterval(state.data.game) : false,
+			automatic && watch && state.data ? pollInterval(state.data.game) : false,
 		refetchOnWindowFocus: ({ state }) =>
-			Boolean(automatic && state.data && pollInterval(state.data.game)),
+			Boolean(
+				automatic && watch && state.data && pollInterval(state.data.game),
+			),
 	});
 
 	// An explicit browse date takes precedence over the game day. A fresh
@@ -59,18 +66,16 @@ export function useLiveNhl({
 		(linked && selectedGameId === null) || gameQuery.data === null;
 	const waitingForLink = linked && !gameDate && !scheduleDate && !notFound;
 	const selectedDate = scheduleDate ?? gameDate ?? today;
-	const expanded =
-		showGames ??
-		(notFound || (!gameQuery.data && gameQuery.isError && !waitingForLink));
-	const needSlate = !waitingForLink && (expanded || selectedGameId === null);
+	const showSchedule = split || mobileSchedule || notFound;
+	const needSlate = showSchedule && !waitingForLink;
 
 	// The selected game's own query supplies its score. Only poll the remaining
 	// games when the reader can see them, and never fetch their play-by-play.
 	function slateInterval(games: Game[] = []) {
-		if (!expanded) return false;
+		if (!needSlate) return false;
 		let delay = Infinity;
 		for (const game of games) {
-			if (game.game_id === selectedGameId) continue;
+			if (watch && gameQuery.data && game.game_id === selectedGameId) continue;
 			const interval = pollInterval(game);
 			if (interval) delay = Math.min(delay, interval);
 		}
@@ -101,15 +106,16 @@ export function useLiveNhl({
 	// Pin the initial choice in this history entry. Later slate reorderings,
 	// polling and date changes must never retarget the detail query.
 	const firstId =
-		!linked && selectedGameId === null && !slateQuery.isFetching
+		split && !linked && selectedGameId === null && !slateQuery.isFetching
 			? slate?.find((game) => Number.isSafeInteger(game.game_id))?.game_id
 			: undefined;
 	const selectedGame = gameQuery.data?.game;
 	const games = (slate ?? []).map((game) =>
-		game.game_id === selectedGame?.game_id ? selectedGame : game,
+		watch && game.game_id === selectedGame?.game_id ? selectedGame : game,
 	);
 	const canPoll = Boolean(
-		(selectedGame && pollInterval(selectedGame)) || slateInterval(slate),
+		(watch && selectedGame && pollInterval(selectedGame)) ||
+			slateInterval(slate),
 	);
 	const isRefreshing =
 		gameQuery.isFetching ||
@@ -118,7 +124,7 @@ export function useLiveNhl({
 	const scheduleError = needSlate && slateQuery.isError;
 	const errorMsg = offline
 		? "You’re offline."
-		: gameQuery.isError
+		: watch && gameQuery.isError
 			? "Couldn’t update this game."
 			: scheduleError
 				? "Couldn’t update the schedule."
@@ -128,7 +134,7 @@ export function useLiveNhl({
 
 	function refresh() {
 		if (needSlate) slateQuery.refetch();
-		if (selectedGameId !== null) gameQuery.refetch();
+		if (watch && selectedGameId !== null) gameQuery.refetch();
 		if (empty) datesQuery.refetch();
 	}
 
@@ -141,16 +147,22 @@ export function useLiveNhl({
 		selectedDate,
 		availableDates: datesQuery.data ?? [],
 		empty,
-		showSchedule: expanded || (showGames === null && empty),
+		showSchedule,
 		games,
 		selectedGameId,
 		gameDetail: gameQuery.data?.detail,
 		gameOdds: gameQuery.data?.odds ?? null,
 		selectedGame,
+		// A reloaded phone schedule has no cached detail yet.
+		returnGame:
+			selectedGame ?? games.find((game) => game.game_id === selectedGameId),
 		isGameLive: isLiveStatus(selectedGame?.status ?? ""),
 		offline,
 		canPoll,
-		lastUpdated: gameQuery.dataUpdatedAt,
+		lastUpdated:
+			watch && selectedGame
+				? gameQuery.dataUpdatedAt
+				: slateQuery.dataUpdatedAt,
 		isScheduleLoading: needSlate && slateQuery.isLoading,
 		isRefreshing,
 		isGameLoading: firstId !== undefined || gameQuery.isLoading,

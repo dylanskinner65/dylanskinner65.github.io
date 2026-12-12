@@ -1,15 +1,22 @@
 import type { Game } from "@/features/nhl/types";
-import { isLiveStatus } from "@/features/nhl/utils/links";
+import { isLiveStatus, shiftNhlDate } from "@/features/nhl/utils/links";
 import { isPregame } from "@/features/nhl/utils/plays";
 
-export function dateLabel(day: string) {
-	// The calendar key already represents an Eastern day, irrespective of the reader's zone.
-	return new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", {
+// Calendar keys already represent Eastern dates. Keep them stable in the
+// reader's zone, and reuse these formatters as the chart cursor moves.
+const calendarFormat = (options: Intl.DateTimeFormatOptions) =>
+	new Intl.DateTimeFormat("en-US", {
 		timeZone: "UTC",
 		month: "short",
 		day: "numeric",
-		year: "numeric",
+		...options,
 	});
+const fullDate = calendarFormat({ year: "numeric" });
+const withWeekday = calendarFormat({ weekday: "short" });
+const shortDate = calendarFormat({});
+
+export function dateLabel(day: string) {
+	return fullDate.format(new Date(`${day}T12:00:00Z`));
 }
 
 export function nearbyDays(days: string[], day: string) {
@@ -30,4 +37,24 @@ export function pollInterval(game: Game, now = Date.now()): number | false {
 	if (!Number.isFinite(untilStart) || untilStart < -6 * 60 * 60_000)
 		return false;
 	return Math.max(LIVE_INTERVAL, Math.min(5 * 60_000, untilStart));
+}
+
+export function scheduleLabel(day: string, weekday = true) {
+	return (weekday ? withWeekday : shortDate).format(
+		new Date(`${day}T12:00:00Z`),
+	);
+}
+
+export function weekOf(day: string) {
+	const offset = new Date(`${day}T12:00:00Z`).getUTCDay();
+	return Array.from({ length: 7 }, (_, i) => shiftNhlDate(day, i - offset));
+}
+
+// Clamp Jan 31 → Feb 28/29 instead of spilling into March.
+export function shiftMonth(day: string, months: number) {
+	const end = new Date(`${day}T12:00:00Z`);
+	const date = end.getUTCDate();
+	end.setUTCMonth(end.getUTCMonth() + months + 1, 0);
+	end.setUTCDate(Math.min(date, end.getUTCDate()));
+	return end.toISOString().slice(0, 10);
 }

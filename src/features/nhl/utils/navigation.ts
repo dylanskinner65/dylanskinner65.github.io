@@ -43,7 +43,6 @@ export function rememberedMoment(id: number, hidden: boolean) {
 interface ScheduleState {
 	scheduleDate?: string;
 	initialGameId?: number;
-	showGames?: boolean;
 	mobileSchedule?: boolean;
 }
 
@@ -81,7 +80,6 @@ export function nhlRoute(
 			: (date ??
 				(scheduleDate && isNhlDate(scheduleDate) ? scheduleDate : undefined)),
 		mobileSchedule: state?.mobileSchedule ?? !linked,
-		showGames: state?.showGames ?? (date && !invalidDate ? true : null),
 	};
 }
 
@@ -106,7 +104,6 @@ export function nhlLinks(
 		...location.state,
 		initialGameId: undefined,
 		scheduleDate: selectedDate,
-		showGames: route.showGames ?? undefined,
 		mobileSchedule: route.mobileSchedule,
 	};
 	const daySearch = gameSearch(view, undefined, hideFuture, params);
@@ -132,7 +129,7 @@ export function nhlLinks(
 			: rememberedMoment(game.game_id, hideFuture);
 		return {
 			to: gameTarget(game, view, moment, hideFuture),
-			state: { ...state, showGames: true, mobileSchedule: false },
+			state: { ...state, mobileSchedule: false },
 			replace: current && !route.mobileSchedule,
 		};
 	}
@@ -160,13 +157,47 @@ export function nhlLinks(
 			state: {
 				...state,
 				scheduleDate: day,
-				showGames: true,
-				mobileSchedule: openSchedule || route.mobileSchedule,
+				mobileSchedule: openSchedule || notFound || route.mobileSchedule,
 			},
 			replace: !openSchedule,
 			preventScrollReset: true,
 		};
 	}
 
-	return { state, gameTarget, gameLink, scheduleLink, daySearch };
+	// A schedule can change spoiler mode before any feed has loaded. Do
+	// not transfer the open game's play into the hidden history (or vice versa).
+	function scoreLink() {
+		const moment =
+			selectedGameId === null
+				? undefined
+				: rememberedMoment(selectedGameId, !hideFuture);
+		return {
+			to: {
+				pathname,
+				search: gameSearch(view, moment, !hideFuture, params),
+				hash,
+			},
+			state: location.state,
+			replace: true,
+			preventScrollReset: true,
+		};
+	}
+
+	// A reloaded schedule may no longer have the previous game in its cache.
+	const resumeLink =
+		route.linked && selectedGameId !== null && !notFound && !waitingForLink
+			? {
+					to: { pathname, search, hash },
+					state: { ...state, mobileSchedule: false },
+				}
+			: null;
+	return {
+		state,
+		gameTarget,
+		gameLink,
+		scheduleLink,
+		daySearch,
+		scoreLink,
+		resumeLink,
+	};
 }
