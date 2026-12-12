@@ -16,11 +16,13 @@ function TeamLine({
 	side,
 	chance,
 	pregame,
+	score,
 }: {
 	team: Team;
 	side: "away" | "home";
 	chance?: number;
 	pregame: boolean;
+	score?: number;
 }) {
 	const nickname =
 		team.name.match(
@@ -31,13 +33,18 @@ function TeamLine({
 			className={cn(
 				"flex min-w-0 flex-col items-center gap-1 text-center @lg:flex-row @lg:gap-3 @lg:text-left",
 				side === "home" && "@lg:flex-row-reverse @lg:text-right",
+				score != null &&
+					(side === "away" ? "@max-lg:flex-row" : "@max-lg:flex-row-reverse"),
 			)}
 		>
 			<TeamLogo
 				team={team}
-				className="h-12 w-19 max-w-full @lg:w-16 @2xl:h-16 @2xl:w-20 @4xl:h-18 @4xl:w-26"
+				className={cn(
+					"h-12 w-19 max-w-full @lg:w-16 @2xl:h-16 @2xl:w-20 @4xl:h-18 @4xl:w-26",
+					score != null && "@max-lg:h-11 @max-lg:w-12 @xs:@max-lg:w-16",
+				)}
 			/>
-			<div className="min-w-0">
+			<div className={cn("min-w-0", score != null && "@max-lg:hidden")}>
 				<h2 className="font-sans text-sm font-medium tracking-tight @lg:font-serif @lg:text-xl @lg:font-normal @lg:italic @2xl:text-2xl @4xl:text-3xl">
 					<span className="@4xl:hidden" aria-hidden="true">
 						{nickname.length > 10 ? team.abbrev : nickname}
@@ -54,6 +61,12 @@ function TeamLine({
 					{chance == null ? "—" : percentage(chance)}
 				</p>
 			</div>
+			{score != null && (
+				<h2 className="flex-1 font-mono text-3xl font-semibold leading-none tabular-nums @lg:hidden">
+					<span className="sr-only">{team.name} </span>
+					{score}
+				</h2>
+			)}
 		</div>
 	);
 }
@@ -63,6 +76,7 @@ interface ScoreboardProps {
 	selectedGame: Game;
 	activeIndex: number | null;
 	isGameLive: boolean;
+	compact: boolean;
 }
 
 export function Scoreboard({
@@ -70,22 +84,27 @@ export function Scoreboard({
 	selectedGame: game,
 	activeIndex,
 	isGameLive,
+	compact,
 }: ScoreboardProps) {
 	const state = scoreboardState(game, gameDetail, activeIndex, isGameLive);
 	const { prediction, pregame, upcoming } = state;
 	return (
-		<section aria-label="Scoreboard" className="py-4 @lg:py-6">
-			<div className="grid grid-cols-[1fr_auto_1fr] items-center @lg:gap-3">
+		<section
+			aria-label="Scoreboard"
+			className={cn("py-4 @lg:py-6", compact && "@max-lg:py-2")}
+		>
+			<div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center @lg:gap-3">
 				<TeamLine
 					team={game.away}
 					side="away"
 					pregame={pregame}
 					chance={prediction?.away_win_probability}
+					score={compact ? state.away : undefined}
 				/>
 				<div
 					className={cn(
 						"text-center @lg:flex @lg:min-h-21 @lg:w-32 @lg:flex-col @lg:justify-center",
-						isGameLive || upcoming ? "w-28" : "w-20",
+						compact ? "w-24" : isGameLive || upcoming ? "w-28" : "w-20",
 					)}
 				>
 					{upcoming ? (
@@ -100,7 +119,12 @@ export function Scoreboard({
 						</>
 					) : (
 						<>
-							<div className="flex items-center justify-center gap-1 font-mono text-3xl leading-tight tracking-tight tabular-nums @lg:gap-3 @lg:text-4xl @lg:leading-tight">
+							<div
+								className={cn(
+									"flex items-center justify-center gap-1 font-mono text-3xl leading-tight tracking-tight tabular-nums @lg:gap-3 @lg:text-4xl @lg:leading-tight",
+									compact && "@max-lg:hidden",
+								)}
+							>
 								<span>
 									<span className="sr-only">{game.away.abbrev} </span>
 									{state.away}
@@ -111,7 +135,12 @@ export function Scoreboard({
 									{state.home}
 								</span>
 							</div>
-							<p className="mt-1 min-h-8 text-xs text-muted-foreground">
+							<p
+								className={cn(
+									"mt-1 min-h-8 text-xs text-muted-foreground",
+									compact && "@max-lg:mt-0 @max-lg:min-h-0",
+								)}
+							>
 								{(state.live || state.remaining) && (
 									<span className="block font-medium text-foreground">
 										{state.live && (
@@ -124,7 +153,13 @@ export function Scoreboard({
 											: "Time left"}
 									</span>
 								)}
-								<span className={cn(state.clock.includes("·") && "font-mono")}>
+								<span
+									className={cn(
+										state.clock.includes("·") && "font-mono",
+										compact &&
+											"@max-lg:text-sm @max-lg:font-medium @max-lg:text-foreground",
+									)}
+								>
 									{state.clock}
 								</span>
 							</p>
@@ -136,9 +171,15 @@ export function Scoreboard({
 					side="home"
 					pregame={pregame}
 					chance={prediction?.home_win_probability}
+					score={compact ? state.home : undefined}
 				/>
 			</div>
-			<p className="mt-2 text-center text-xs text-muted-foreground">
+			<p
+				className={cn(
+					"mt-2 text-center text-xs text-muted-foreground",
+					compact && "@max-lg:hidden",
+				)}
+			>
 				{prediction
 					? pregame
 						? "Pregame win probability"

@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { type PointerEvent, useId, useMemo, useRef, useState } from "react";
-import type { Game, GameDetail, PlayEvent } from "@/features/nhl/types";
+import { TeamLogo } from "@/features/nhl/components/team-logo";
+import type { Game, GameDetail, PlayEvent, Team } from "@/features/nhl/types";
 import type { GameView } from "@/features/nhl/utils/links";
 import {
 	playClock,
@@ -10,6 +11,7 @@ import {
 import { nextGoal } from "@/features/nhl/utils/replay";
 import { shotForPlay } from "@/features/nhl/utils/shots";
 import {
+	chartForecast,
 	forecastPath,
 	goalOffset,
 	nearestPlay,
@@ -39,30 +41,82 @@ function playTitle(play: PlayEvent, game: Game) {
 	return team ? `${team} · ${name}` : name[0].toUpperCase() + name.slice(1);
 }
 
+function TeamChance({
+	team,
+	side,
+	forecast,
+}: {
+	team: Team;
+	side: "away" | "home";
+	forecast: ReturnType<typeof chartForecast>;
+}) {
+	return (
+		<p
+			className={cn(
+				"flex min-h-10 items-center gap-2 @lg:hidden",
+				side === "home" && "mb-2",
+			)}
+		>
+			<TeamLogo team={team} className="size-10" />
+			<span className="font-semibold">{team.abbrev}</span>
+			<span
+				className="mr-auto h-1 w-6 rounded-full"
+				style={{ backgroundColor: `var(--${side})` }}
+			/>
+			{forecast.pregame && forecast[side] && (
+				<span className="text-xs font-medium text-muted-foreground">
+					Pregame
+				</span>
+			)}
+			<span className="sr-only">
+				{forecast[side] ? "Win probability " : forecast.label}
+			</span>
+			<strong
+				className={
+					forecast[side]
+						? "text-3xl font-bold leading-none tracking-tight tabular-nums"
+						: "text-lg font-medium text-muted-foreground"
+				}
+				style={forecast[side] ? { color: `var(--${side})` } : undefined}
+			>
+				{forecast[side] ?? "—"}
+			</strong>
+		</p>
+	);
+}
+
 function Axes({
 	away,
 	home,
 	periods,
 	offScale,
+	mirrored,
 }: {
 	away: string;
 	home: string;
 	periods: ReturnType<typeof timeline>["periods"];
 	offScale: boolean;
+	mirrored: boolean;
 }) {
 	return (
 		<>
-			{" "}
 			{[100, 75, 50, 25, 0].map((tick) => (
 				<div
 					key={tick}
 					className={cn(
 						"absolute w-full border-t",
-						tick === 50 && "border-dashed border-muted-foreground/80",
+						tick === 50
+							? "border-foreground/70"
+							: "border-dotted border-muted-foreground/60",
 					)}
 					style={{ top: `${100 - tick}%` }}
 				>
-					<span className="absolute right-full mr-2 -translate-y-1/2 text-right font-mono">
+					<span
+						className={cn(
+							"absolute right-full mr-2 -translate-y-1/2 text-right font-mono",
+							mirrored && "@max-lg:hidden",
+						)}
+					>
 						{tick === 100 || tick === 0 ? (
 							<span
 								className="block font-sans font-semibold"
@@ -74,6 +128,16 @@ function Axes({
 							`${tick}%`
 						)}
 					</span>
+					{mirrored && tick % 50 === 0 && (
+						<span
+							className={cn(
+								"absolute left-full ml-2 w-8 -translate-y-1/2 text-right text-foreground/80 tabular-nums @lg:hidden",
+								tick === 50 && "font-semibold text-foreground",
+							)}
+						>
+							{tick === 50 ? "50%" : "100%"}
+						</span>
+					)}
 				</div>
 			))}
 			{periods.map(({ start, width, label }, i) => (
@@ -81,14 +145,14 @@ function Axes({
 					key={label}
 					className={cn(
 						"absolute inset-y-0 text-center",
-						i > 0 && "border-l border-dashed border-muted-foreground/40",
+						i > 0 && "border-l border-dashed border-muted-foreground/70",
 					)}
 					style={{ left: `${start}%`, width: `${width}%` }}
 				>
 					<span
 						className={cn(
-							"absolute inset-x-0 top-full whitespace-nowrap font-medium",
-							offScale ? "mt-7" : "mt-3",
+							"absolute inset-x-0 top-full whitespace-nowrap font-medium text-foreground",
+							offScale ? "mt-7" : "mt-2",
 						)}
 					>
 						{i < 3 ? (
@@ -137,12 +201,12 @@ function StepLine({
 						/>
 					</clipPath>
 					<g clipPath={`url(#${id + side})`}>
-						<path d={curve.area} fill="currentColor" fillOpacity=".13" />
+						<path d={curve.area} fill="currentColor" fillOpacity=".18" />
 						<path
 							d={curve.path}
 							fill="none"
 							stroke="currentColor"
-							strokeWidth="2.2"
+							strokeWidth="3"
 							strokeLinejoin="round"
 							strokeLinecap="round"
 							vectorEffect="non-scaling-stroke"
@@ -212,6 +276,7 @@ export function WinProbabilityChart({
 	onSelectPlay,
 }: WinProbabilityChartProps) {
 	const shotMap = view === "shots";
+	const isTimeline = view === "timeline";
 	const through = hideFuture ? clickedIndex : null;
 	const { points, periods, goals } = useMemo(
 		() => timeline(detail, through),
@@ -246,17 +311,16 @@ export function WinProbabilityChart({
 	const clock = playClock(play, true);
 	const score = `${away} ${state.away} – ${home} ${state.home}`;
 	const final = state.final;
-	const value =
-		final || !play.prediction
-			? null
-			: `${(play.prediction.away_win_probability * 100).toFixed(1)}%`;
+	const overview = final && activeIndex === null;
+	const forecast = chartForecast(state, activeIndex !== null);
+	const value = final ? null : forecast.away;
 	const change = final ? null : playChange(play, detail.trajectory[index - 1]);
 	const shot =
 		shotMap && activeIndex !== null ? shotForPlay(game, play, index) : null;
 	const title =
 		shot && shot.outcome !== "Goal"
 			? `${play.shooterName ?? "Unknown shooter"} · ${shot.outcome}`
-			: final && activeIndex === null
+			: overview
 				? score
 				: playTitle(play, game);
 	const shotInfo =
@@ -273,7 +337,10 @@ export function WinProbabilityChart({
 		]
 			.filter(Boolean)
 			.join(" · ");
-	const readout = `Play ${index + 1}. ${clock}, ${score}, ${play.description}. ${shotInfo ? `${shotInfo}. ` : ""}${final ? "Final" : `${away} win probability ${value ?? ""} ${probabilityLabel(play)}`}${change ? `. Change of ${change.delta.toFixed(1)} percentage points` : ""}`;
+	const chances = forecast.away
+		? `${forecast.label}. Win probability: ${away} ${forecast.away}, ${home} ${forecast.home}`
+		: forecast.label;
+	const readout = `Play ${index + 1}. ${clock}, ${score}, ${play.description}. ${shotInfo ? `${shotInfo}. ` : ""}${overview ? "Final. " : ""}${chances}${change ? `. ${away} change of ${change.delta.toFixed(1)} percentage points` : ""}`;
 	const offScale = goals.some((goal) => goal.y == null);
 	const markerTop = (y: number | null) =>
 		y == null ? `calc(100% + ${goalOffset}px)` : `${y}%`;
@@ -281,7 +348,8 @@ export function WinProbabilityChart({
 		({ play }) => play.alignment === "event_count",
 	);
 	const hasUpdates = visible.some(
-		({ play, y }) => y != null && play.probabilityState === "snapshot",
+		({ play, y, winningGoal }) =>
+			!winningGoal && y != null && play.probabilityState === "snapshot",
 	);
 
 	function pick(event: PointerEvent<HTMLDivElement>) {
@@ -297,14 +365,37 @@ export function WinProbabilityChart({
 	}
 
 	const summary = (
-		<div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-3 border-t py-4 @lg:grid-cols-[1fr_auto_auto] @lg:gap-3">
+		<div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-3 border-t py-3 @lg:grid-cols-[1fr_auto_auto] @lg:gap-3 @lg:py-4">
 			<div
-				className={shotMap ? "min-h-20 @sm:min-h-16 @xl:min-h-12" : undefined}
+				className={
+					shotMap
+						? "min-h-20 @sm:min-h-16 @xl:min-h-12"
+						: "@max-lg:flex @max-lg:min-h-10 @max-lg:flex-col @max-lg:justify-center"
+				}
 			>
 				<p className="text-sm font-medium text-balance @lg:text-base">
-					{title}
+					{isTimeline && overview ? (
+						<>
+							<span className="@lg:hidden">
+								Tap or drag the chart to see each play
+							</span>
+							<span className="hidden @lg:inline">{title}</span>
+						</>
+					) : (
+						title
+					)}
 				</p>
-				<p className="mt-0.5 text-xs text-muted-foreground">
+				{isTimeline && !(forecast.pregame && forecast.away) && (
+					<p className="mt-0.5 text-xs text-muted-foreground @lg:hidden">
+						{final && !overview ? clock : forecast.label}
+					</p>
+				)}
+				<p
+					className={cn(
+						"mt-0.5 text-xs text-muted-foreground",
+						isTimeline && "@max-lg:hidden",
+					)}
+				>
 					{activeIndex !== null ? (
 						<>
 							{clock}
@@ -321,7 +412,9 @@ export function WinProbabilityChart({
 					)}
 				</p>
 			</div>
-			<div className="text-right">
+			<div
+				className={cn("text-right", isTimeline && !change && "@max-lg:hidden")}
+			>
 				<p
 					className="text-sm font-medium @lg:text-base"
 					style={{ color: "var(--away)" }}
@@ -361,7 +454,12 @@ export function WinProbabilityChart({
 	return (
 		<section>
 			{shotMap && summary}
-			<div className="flex items-center justify-between gap-1 border-t pt-2">
+			<div
+				className={cn(
+					"flex items-center justify-between gap-1 border-t pt-2",
+					isTimeline && "@max-lg:pt-0",
+				)}
+			>
 				<h2 className="font-serif text-xl italic @lg:text-2xl">
 					Win probability
 				</h2>
@@ -380,11 +478,14 @@ export function WinProbabilityChart({
 					</span>
 				</button>
 			</div>
+			{isTimeline && (
+				<TeamChance team={game.away} side="away" forecast={forecast} />
+			)}
 			{/* Only the paths scale. Axis text, targets and the cursor stay in CSS pixels. */}
 			<div
 				role="slider"
 				tabIndex={0}
-				aria-label={`${away} win probability by play`}
+				aria-label={`${away} and ${home} win probability by play`}
 				aria-valuemin={1}
 				aria-valuemax={points.length}
 				onFocus={() => setFocused(true)}
@@ -394,7 +495,9 @@ export function WinProbabilityChart({
 				aria-describedby={helpId}
 				className={cn(
 					"relative mt-1 mb-4 cursor-crosshair touch-pan-y select-none rounded-sm pt-[18px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+					isTimeline && "@max-lg:my-0 @max-lg:pt-3",
 					offScale ? "pb-13" : "pb-9",
+					isTimeline && (offScale ? "@max-lg:pb-12" : "@max-lg:pb-8"),
 				)}
 				onKeyDown={(event) => {
 					if (event.key === "Escape") {
@@ -456,9 +559,20 @@ export function WinProbabilityChart({
 				<div
 					ref={plot}
 					aria-hidden="true"
-					className="pointer-events-none relative mr-2.5 ml-10 h-[164px] text-xs text-muted-foreground @md:mr-3.5 @md:ml-13 @4xl:h-[202px]"
+					className={cn(
+						"pointer-events-none relative mr-2.5 ml-10 h-[164px] text-xs text-muted-foreground @4xl:h-[202px]",
+						isTimeline
+							? "@max-lg:mr-10 @max-lg:ml-1 @max-lg:h-[clamp(172px,25svh,232px)] @lg:mr-3.5 @lg:ml-13"
+							: "@md:mr-3.5 @md:ml-13",
+					)}
 				>
-					<Axes away={away} home={home} periods={periods} offScale={offScale} />
+					<Axes
+						away={away}
+						home={home}
+						periods={periods}
+						offScale={offScale}
+						mirrored={isTimeline}
+					/>
 					{curve && <StepLine curve={curve} />}
 					{!hasUpdates && activeIndex === null && (
 						<span
@@ -505,7 +619,12 @@ export function WinProbabilityChart({
 									style={{ left: `${x}%`, top: markerTop(y) }}
 								>
 									<span
-										className="block size-full rounded-full bg-primary"
+										className={cn(
+											"block size-full bg-primary",
+											current.winningGoal
+												? "rotate-45 scale-75"
+												: "rounded-full",
+										)}
 										style={{
 											backgroundColor:
 												play.event_type === "GOAL" && play.owner
@@ -518,6 +637,7 @@ export function WinProbabilityChart({
 							<span
 								className={cn(
 									"absolute -translate-1/2 rounded-sm bg-foreground px-2 py-1.5 whitespace-nowrap text-card",
+									isTimeline && "@max-lg:hidden",
 									value && "font-mono",
 								)}
 								style={{
@@ -541,7 +661,12 @@ export function WinProbabilityChart({
 					)}
 				</div>
 			</div>
-			{view === "timeline" && summary}
+			{isTimeline && (
+				<>
+					<TeamChance team={game.home} side="home" forecast={forecast} />
+					{summary}
+				</>
+			)}
 			<div role="status" className="sr-only">
 				{!focused && activeIndex !== null && clickedIndex === activeIndex
 					? readout
@@ -551,7 +676,15 @@ export function WinProbabilityChart({
 				id={helpId}
 				className="pb-3 text-xs leading-relaxed text-muted-foreground"
 			>
-				{away} win chance. {goals.length > 0 && "Dots mark goals. "}
+				<span className={isTimeline ? "@max-lg:hidden" : undefined}>
+					{away} win chance.{" "}
+				</span>
+				{isTimeline && (
+					<span className="sr-only">
+						Above 50% favors {away}. Below favors {home}.{" "}
+					</span>
+				)}
+				{goals.length > 0 && "Dots mark goals. "}
 				{offScale && "Goals below the chart have no estimate. "}
 				{goals.some((goal) => goal.winningGoal) &&
 					"The diamond marks the winning goal. "}
