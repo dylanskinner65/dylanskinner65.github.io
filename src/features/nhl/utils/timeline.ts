@@ -1,5 +1,39 @@
 import type { GameDetail, PlayEvent } from "@/features/nhl/types";
-import { isResult, periodLabel } from "@/features/nhl/utils/plays";
+import {
+	isResult,
+	periodLabel,
+	type scoreboardState,
+} from "@/features/nhl/utils/plays";
+
+// A completed game's overview can show its pregame forecast. A selected
+// deciding play is a result, with no forecast at the cursor.
+export function chartForecast(
+	state: ReturnType<typeof scoreboardState>,
+	selected: boolean,
+) {
+	const result = state.final && selected;
+	const prediction = result ? null : state.prediction;
+	const pregame = !result && state.pregame;
+	return {
+		away: prediction && formatChance(prediction.away_win_probability),
+		home: prediction && formatChance(prediction.home_win_probability),
+		pregame,
+		label: result
+			? "Final"
+			: pregame
+				? prediction
+					? "Pregame"
+					: "Pregame estimate unavailable"
+				: state.label,
+	};
+}
+
+function formatChance(value: number) {
+	const percent = (value * 100).toFixed(1);
+	if (value > 0 && percent === "0.0") return "<0.1%";
+	if (value < 1 && percent === "100.0") return ">99.9%";
+	return `${percent}%`;
+}
 
 export function eventIndex(plays: PlayEvent[], id: number | null) {
 	if (id == null) return null;

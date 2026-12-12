@@ -25,8 +25,14 @@ const {
 	scoreboardState,
 } = await import("../src/features/nhl/utils/plays.ts");
 const { selectOdds } = await import("../src/features/nhl/utils/predictions.ts");
-const { timeline, forecastPath, nearestPlay, playChange, eventIndex } =
-	await import("../src/features/nhl/utils/timeline.ts");
+const {
+	chartForecast,
+	timeline,
+	forecastPath,
+	nearestPlay,
+	playChange,
+	eventIndex,
+} = await import("../src/features/nhl/utils/timeline.ts");
 const { biggestSwings, momentIndex, nextGoal, replayTitle, situation } =
 	await import("../src/features/nhl/utils/replay.ts");
 hook.deregister();
@@ -281,6 +287,70 @@ test("scheduled, live and carried estimates stay distinct", () => {
 		scoreboardState(liveGame, data, 1, true).label,
 		"Update · Approximate · 2 plays",
 	);
+});
+
+test("the chart separates a final game's pregame comparison from a selected result", () => {
+	const pregame = row(0, 0.52, { prediction_stage: "pregame" });
+	const end = {
+		eventId: 999,
+		typeDescKey: "game-end",
+		periodDescriptor: { number: 3, periodType: "REG" },
+	};
+	const data = detail([pregame, row(4, 0.26), row(5, 0)], [...feed.plays, end]);
+	const read = (index) =>
+		chartForecast(scoreboardState(game, data, index, false), index !== null);
+	assert.deepEqual(read(null), {
+		away: "48.0%",
+		home: "52.0%",
+		label: "Pregame",
+		pregame: true,
+	});
+	assert.deepEqual(read(0), read(null));
+	assert.deepEqual(read(3), {
+		away: "74.0%",
+		home: "26.0%",
+		label: "Update · Approximate · 4 plays",
+		pregame: false,
+	});
+	assert.deepEqual(read(4), {
+		away: null,
+		home: null,
+		label: "Final",
+		pregame: false,
+	});
+	const withoutOpening = scoreboardState(
+		game,
+		detail([row(4, 0.26)]),
+		null,
+		false,
+	);
+	assert.deepEqual(chartForecast(withoutOpening, false), {
+		away: null,
+		home: null,
+		label: "Pregame estimate unavailable",
+		pregame: true,
+	});
+});
+
+test("chart readouts preserve missing, carried and near-certain estimates without rounding to a result", () => {
+	const live = { ...game, status: "live" };
+	const data = detail([row(2, 0.0002), row(4, 0.9998)]);
+	const read = (index) =>
+		chartForecast(scoreboardState(live, data, index, true), index !== null);
+	assert.deepEqual(read(0), {
+		away: null,
+		home: null,
+		label: "Unavailable",
+		pregame: false,
+	});
+	assert.deepEqual(read(2), {
+		away: ">99.9%",
+		home: "<0.1%",
+		label: "Carried forward · Approximate",
+		pregame: false,
+	});
+	assert.equal(read(null).away, "<0.1%");
+	assert.equal(read(null).home, ">99.9%");
 });
 
 test("the away step starts at the first actual estimate, holds through gaps and stops at the last play", () => {

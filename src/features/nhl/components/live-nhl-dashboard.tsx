@@ -293,6 +293,7 @@ export function LiveNhlDashboard() {
 
 	const colors = selectedGame && matchupColors(selectedGame, resolvedTheme);
 	const hasPlays = Boolean(gameDetail?.trajectory.length);
+	const compactTimeline = view === "timeline" && hasPlays;
 	const upcoming = selectedGame && isPregame(selectedGame) && !hasPlays;
 	const unverified =
 		gameDetail &&
@@ -312,12 +313,12 @@ export function LiveNhlDashboard() {
 			{redirect && (
 				<Navigate to={redirect + location.hash} state={gameState} replace />
 			)}
-			<header className="mb-4 flex flex-wrap items-center justify-between gap-1">
+			<header className="-mt-5 mb-2 flex flex-wrap items-center justify-between gap-1 sm:mt-0 sm:mb-4">
 				<h1 className="font-serif text-3xl italic tracking-tight sm:text-4xl">
 					Live NHL
 				</h1>
 				{hasPlays && (
-					<fieldset className="order-last mt-2 flex w-full rounded-lg bg-muted p-1 md:order-none md:mt-0 md:w-auto lg:ml-4">
+					<fieldset className="order-last flex w-full rounded-lg bg-muted p-1 sm:mt-2 md:order-none md:mt-0 md:w-auto lg:ml-4">
 						<legend className="sr-only">Game view</legend>
 						{(["timeline", "replay", "shots"] as const).map((option) => (
 							<button
@@ -500,9 +501,14 @@ export function LiveNhlDashboard() {
 			{gameDetail && selectedGame && !unavailable && (
 				<Card
 					size="flush"
-					className="@container px-2 min-[376px]:px-3 sm:px-4 lg:px-6 xl:px-8"
+					className={
+						compactTimeline
+							? "@container -mx-2 px-2 sm:mx-0 sm:px-4 lg:px-6 xl:px-8"
+							: "@container px-2 min-[376px]:px-3 sm:px-4 lg:px-6 xl:px-8"
+					}
 				>
 					<Scoreboard
+						compact={compactTimeline}
 						gameDetail={gameDetail}
 						selectedGame={selectedGame}
 						activeIndex={activeIndex}
