@@ -27,6 +27,8 @@ const {
 const { selectOdds } = await import("../src/features/nhl/utils/predictions.ts");
 const { timeline, forecastPath, nearestPlay, playChange, eventIndex } =
 	await import("../src/features/nhl/utils/timeline.ts");
+const { biggestSwings, momentIndex, nextGoal, replayTitle, situation } =
+	await import("../src/features/nhl/utils/replay.ts");
 hook.deregister();
 
 const { game, feed } = normalizeGame({
@@ -423,4 +425,96 @@ test("a hidden overtime winner does not change the visible timeline or become a 
 		[first, { ...otGoal, periodDescriptor: { number: 5, periodType: "SO" } }],
 	);
 	assert.deepEqual(timeline(so, 0).periods, visible.periods);
+});
+
+test("Replay opens on the first goal, honors other plays and fails closed for missing hidden moments", () => {
+	const { trajectory } = detail();
+	const goal = trajectory[3];
+	assert.equal(momentIndex(trajectory, null, "replay", false), 3);
+	assert.equal(momentIndex(trajectory.slice(0, 3), null, "replay", false), 0);
+	assert.equal(momentIndex([], 448, "replay", true), null);
+	for (const view of ["timeline", "shots", "replay"]) {
+		assert.equal(momentIndex(trajectory, trajectory[1].eventId, view, true), 1);
+		assert.equal(momentIndex(trajectory, 9999, view, true), 0);
+		assert.equal(momentIndex(trajectory, null, view, true), 0);
+		assert.equal(
+			momentIndex(trajectory.slice(2), goal.eventId, view, false),
+			1,
+		);
+	}
+	assert.equal(nextGoal(trajectory, 0), 3);
+	assert.equal(nextGoal(trajectory.slice(0, 3), 0), 2);
+	assert.equal(nextGoal(trajectory, 3), 3);
+	for (const name of ["New York Rangers", "New York Islanders"]) {
+		assert.equal(
+			replayTitle({ ...game, away: { ...game.away, name } }, goal),
+			`Leonard opens the scoring for ${name}`,
+		);
+	}
+	assert.equal(
+		replayTitle(game, goal),
+		"Leonard opens the scoring for Washington",
+	);
+	assert.equal(
+		replayTitle(game, { ...goal, home_score: 2 }),
+		"Leonard puts Washington on the board",
+	);
+	assert.equal(
+		replayTitle(game, { ...goal, home_score: 1 }),
+		"Leonard ties it for Washington",
+	);
+	assert.equal(
+		replayTitle(game, {
+			...goal,
+			scorerId: null,
+			scorerName: null,
+			scorerLastName: null,
+		}),
+		"Goal for Washington Capitals",
+	);
+	assert.equal(situation(goal), "Power play");
+	assert.equal(situation({ ...goal, situationCode: "1551" }), "Even strength");
+	assert.equal(situation({ ...goal, situationCode: "1560" }), "Empty net");
+	assert.equal(situation({ ...goal, situationCode: null }), null);
+});
+
+test("Replay ranks observed percentage point swings and skips gaps, results and mismatched models", () => {
+	const rows = [0.5, 0.6, 0.25, 0.25].map((prob, i) =>
+		row(i + 1, prob, {
+			event_id: feed.plays[i].eventId,
+			prediction_source: "live",
+		}),
+	);
+	const plays = detail(rows).trajectory;
+	assert.deepEqual(biggestSwings(plays), [
+		{ index: 2, delta: 35 },
+		{ index: 1, delta: -10 },
+	]);
+	assert.deepEqual(biggestSwings(plays.slice(0, 2)), [
+		{ index: 1, delta: -10 },
+	]);
+	for (const override of [
+		{ event_id: null },
+		{ event_id: 999 },
+		{ event_count: 12 },
+		{ prediction_source: null },
+		{ prediction_source: "reconstructed" },
+		{ model_version: "v2" },
+	]) {
+		const revised = rows.map((r, i) => (i === 1 ? { ...r, ...override } : r));
+		assert.deepEqual(biggestSwings(detail(revised).trajectory), []);
+	}
+	for (const model of ["", "reconstructed-v1"]) {
+		assert.deepEqual(
+			biggestSwings(
+				detail(rows.map((r) => ({ ...r, model_version: model }))).trajectory,
+			),
+			[],
+		);
+	}
+	assert.deepEqual(
+		biggestSwings([plays[0], { ...plays[1], event_type: "GAME-END" }]),
+		[],
+	);
+	assert.deepEqual(biggestSwings(detail().trajectory), []);
 });

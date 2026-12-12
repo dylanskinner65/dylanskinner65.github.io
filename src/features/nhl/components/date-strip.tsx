@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { type Ref, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { dateLabel, nearbyDays } from "@/features/nhl/utils/dates";
 import { isNhlDate, nhlDate, shiftNhlDate } from "@/features/nhl/utils/links";
@@ -78,14 +78,17 @@ export function DateStrip({
 }
 
 export function EmptyDay({
+	search,
 	onNavigate,
 	selectedDate,
 	availableDates,
 }: {
 	selectedDate: string;
 	availableDates: string[];
+	search: string;
 	onNavigate: () => void;
 }) {
+	const location = useLocation();
 	const { previous, next } = nearbyDays(availableDates, selectedDate);
 	return (
 		<div className="mb-4 text-sm">
@@ -106,7 +109,12 @@ export function EmptyDay({
 										onNavigate();
 								}}
 								className="inline-flex min-h-10 items-center text-primary underline underline-offset-4"
-								to={`/live-nhl/${day}`}
+								to={{
+									pathname: `/live-nhl/${day}`,
+									search,
+									hash: location.hash,
+								}}
+								state={{ ...location.state, scheduleDate: day }}
 							>
 								{i === 0 ? "Previous" : "Next"} games · {dateLabel(day)}
 							</Link>

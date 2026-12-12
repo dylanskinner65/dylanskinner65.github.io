@@ -83,3 +83,24 @@ test("polling status accepts casing and in-progress spellings", () => {
 	for (const status of ["final", "scheduled", ""])
 		assert.equal(links.isLiveStatus(status), false);
 });
+
+test("moment shares carry Replay and spoiler settings without unrelated page state", () => {
+	assert.equal(
+		links.gamePath(2026020485, "WSH", "VAN", 862, "replay", true),
+		"/live-nhl/game/2026020485/wsh-van?t=e862&view=replay&hide=1",
+	);
+	const original = new URLSearchParams("foo=a&t=e448&view=replay&hide=1");
+	assert.equal(
+		links.gameSearch("shots", 862, true, original),
+		"?foo=a&t=e862&view=shots&hide=1",
+	);
+	assert.equal(
+		links.gameSearch("timeline", 862, true, original),
+		"?foo=a&t=e862&hide=1",
+	);
+	assert.equal(
+		links.gameSearch("replay", undefined, false, original),
+		"?foo=a&view=replay",
+	);
+	assert.equal(original.get("t"), "e448");
+});

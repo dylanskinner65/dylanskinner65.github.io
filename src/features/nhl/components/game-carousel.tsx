@@ -11,6 +11,7 @@ import {
 
 interface GameCarouselProps {
 	games: Game[];
+	hideFuture: boolean;
 	selectedGameId: number | null;
 	onSelectGame: (gameId: number) => void;
 }
@@ -31,6 +32,7 @@ function gameLabel(game: Game) {
 
 export function GameCarousel({
 	games,
+	hideFuture,
 	selectedGameId,
 	onSelectGame,
 }: GameCarouselProps) {
@@ -67,7 +69,9 @@ export function GameCarousel({
 				)}
 				{games.map((game) => (
 					<option key={game.game_id} value={game.game_id}>
-						{gameLabel(game)}
+						{hideFuture
+							? `${game.away.abbrev} at ${game.home.abbrev} · Score hidden`
+							: gameLabel(game)}
 					</option>
 				))}
 			</select>

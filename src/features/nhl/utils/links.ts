@@ -64,7 +64,24 @@ export function gameSlug(away: string, home: string): string {
 	return `${away}-${home}`.toLowerCase();
 }
 
-export type GameView = "timeline" | "shots";
+export type GameView = "timeline" | "replay" | "shots";
+
+export function gameSearch(
+	view: GameView,
+	eventId: number | undefined,
+	hideFuture: boolean,
+	current?: URLSearchParams,
+) {
+	const params = new URLSearchParams(current);
+	if (eventId === undefined) params.delete("t");
+	else params.set("t", `e${eventId}`);
+	if (view === "timeline") params.delete("view");
+	else params.set("view", view);
+	if (hideFuture) params.set("hide", "1");
+	else params.delete("hide");
+	const query = params.toString();
+	return query ? `?${query}` : "";
+}
 
 export function gamePath(
 	id: string | number,
@@ -72,12 +89,9 @@ export function gamePath(
 	home: string,
 	eventId?: number,
 	view: GameView = "timeline",
+	hideFuture = false,
 ): string {
-	const params = new URLSearchParams();
-	if (eventId !== undefined) params.set("t", `e${eventId}`);
-	if (view !== "timeline") params.set("view", view);
-	const query = params.toString();
-	return `/live-nhl/game/${encodeURIComponent(id)}/${gameSlug(away, home)}${query ? `?${query}` : ""}`;
+	return `/live-nhl/game/${encodeURIComponent(id)}/${gameSlug(away, home)}${gameSearch(view, eventId, hideFuture)}`;
 }
 
 export function parseMoment(value: string | null): number | null {

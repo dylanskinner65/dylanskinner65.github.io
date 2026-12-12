@@ -127,6 +127,11 @@ function observation(play: PlayEvent) {
 		play.alignment !== "event_id" ||
 		prediction?.event_id !== play.eventId ||
 		prediction.prediction_source !== "live" ||
+		prediction.prediction_stage !== "in_game" ||
+		!prediction.model_version?.trim() ||
+		/reconstruct/i.test(prediction.model_version) ||
+		!Number.isSafeInteger(prediction.event_count) ||
+		prediction.event_count < 1 ||
 		isResult(play)
 	)
 		return null;
