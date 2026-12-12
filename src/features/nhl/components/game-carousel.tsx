@@ -43,9 +43,12 @@ export function GameCarousel({
 			<Button
 				variant="ghost"
 				size="icon-lg"
-				disabled={!previous}
+				aria-disabled={!previous}
+				className="aria-disabled:opacity-50 aria-disabled:pointer-events-none"
 				aria-label="Previous game"
-				onClick={() => onSelectGame(previous.game_id)}
+				onClick={() => {
+					if (previous) onSelectGame(previous.game_id);
+				}}
 			>
 				<ChevronLeft />
 			</Button>
@@ -71,9 +74,12 @@ export function GameCarousel({
 			<Button
 				variant="ghost"
 				size="icon-lg"
-				disabled={!next}
+				aria-disabled={!next}
+				className="aria-disabled:opacity-50 aria-disabled:pointer-events-none"
 				aria-label="Next game"
-				onClick={() => onSelectGame(next.game_id)}
+				onClick={() => {
+					if (next) onSelectGame(next.game_id);
+				}}
 			>
 				<ChevronRight />
 			</Button>

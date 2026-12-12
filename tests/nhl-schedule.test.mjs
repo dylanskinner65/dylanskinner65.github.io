@@ -61,6 +61,11 @@ test("pregame polling approaches puck drop, follows late starts and stops at fin
 	assert.equal(pollInterval(scheduled, start - 3600000), 300000);
 	assert.equal(pollInterval(scheduled, start - 25000), 25000);
 	assert.equal(pollInterval(scheduled, start + 60000), 15000);
+	assert.equal(pollInterval(scheduled, start + 7 * 3600000), false);
+	assert.equal(
+		pollInterval({ ...scheduled, status: "live" }, start + 7 * 3600000),
+		15000,
+	);
 	for (const status of ["FUT", "PRE", "live", "CRIT", "in_progress"])
 		assert.equal(pollInterval({ ...scheduled, status }, start), 15000);
 	for (const status of ["OFF", "final", "cancelled", "postponed"])

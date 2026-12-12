@@ -1,16 +1,21 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useState } from "react";
+import { type Ref, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { dateLabel, nearbyDays } from "@/features/nhl/utils/dates";
 import { isNhlDate, nhlDate, shiftNhlDate } from "@/features/nhl/utils/links";
 
 interface DateStripProps {
+	calendar: Ref<HTMLInputElement>;
 	selectedDate: string;
 	onSelectDate: (dateStr: string) => void;
 }
 
-export function DateStrip({ selectedDate, onSelectDate }: DateStripProps) {
+export function DateStrip({
+	calendar,
+	selectedDate,
+	onSelectDate,
+}: DateStripProps) {
 	const today = nhlDate();
 	// Native date fields emit a change for each digit, including partial years.
 	// Apply calendar picks directly, and commit typed dates on Enter or blur.
@@ -30,6 +35,7 @@ export function DateStrip({ selectedDate, onSelectDate }: DateStripProps) {
 				<ChevronLeft />
 			</Button>
 			<input
+				ref={calendar}
 				type="date"
 				aria-label="Game date (Eastern time)"
 				value={draft ?? selectedDate}
@@ -59,8 +65,11 @@ export function DateStrip({ selectedDate, onSelectDate }: DateStripProps) {
 			<Button
 				variant="link"
 				size="sm"
-				disabled={selectedDate === today}
-				onClick={() => onSelectDate(today)}
+				aria-disabled={selectedDate === today}
+				className="aria-disabled:opacity-50 aria-disabled:hover:no-underline"
+				onClick={() => {
+					if (selectedDate !== today) onSelectDate(today);
+				}}
 			>
 				Today
 			</Button>
@@ -69,32 +78,39 @@ export function DateStrip({ selectedDate, onSelectDate }: DateStripProps) {
 }
 
 export function EmptyDay({
+	onNavigate,
 	selectedDate,
 	availableDates,
 }: {
 	selectedDate: string;
 	availableDates: string[];
+	onNavigate: () => void;
 }) {
 	const { previous, next } = nearbyDays(availableDates, selectedDate);
 	return (
 		<div className="mb-4 text-sm">
 			<p role="status">No games scheduled for {dateLabel(selectedDate)}.</p>
 			<div className="flex flex-wrap gap-x-6">
-				{previous && (
-					<Link
-						className="inline-flex min-h-10 items-center text-primary underline underline-offset-4"
-						to={`/live-nhl/${previous}`}
-					>
-						Previous games · {dateLabel(previous)}
-					</Link>
-				)}
-				{next && (
-					<Link
-						className="inline-flex min-h-10 items-center text-primary underline underline-offset-4"
-						to={`/live-nhl/${next}`}
-					>
-						Next games · {dateLabel(next)}
-					</Link>
+				{[previous, next].map(
+					(day, i) =>
+						day && (
+							<Link
+								key={day}
+								onClick={(event) => {
+									if (
+										!event.metaKey &&
+										!event.ctrlKey &&
+										!event.shiftKey &&
+										!event.altKey
+									)
+										onNavigate();
+								}}
+								className="inline-flex min-h-10 items-center text-primary underline underline-offset-4"
+								to={`/live-nhl/${day}`}
+							>
+								{i === 0 ? "Previous" : "Next"} games · {dateLabel(day)}
+							</Link>
+						),
 				)}
 			</div>
 		</div>

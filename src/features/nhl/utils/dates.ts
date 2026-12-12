@@ -26,6 +26,8 @@ export function pollInterval(game: Game, now = Date.now()): number | false {
 	if (isLiveStatus(game.status)) return LIVE_INTERVAL;
 	if (!isPregame(game)) return false;
 	const untilStart = Date.parse(game.start_time) - now;
-	if (!Number.isFinite(untilStart)) return LIVE_INTERVAL;
+	// Avoid polling stale scheduled games indefinitely. Live games keep updating through overtime.
+	if (!Number.isFinite(untilStart) || untilStart < -6 * 60 * 60_000)
+		return false;
 	return Math.max(LIVE_INTERVAL, Math.min(5 * 60_000, untilStart));
 }

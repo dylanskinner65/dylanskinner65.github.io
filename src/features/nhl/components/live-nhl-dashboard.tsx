@@ -58,6 +58,7 @@ export function LiveNhlDashboard() {
 
 	const { resolvedTheme } = useTheme();
 	const [showGames, setShowGames] = useState<boolean | null>(null);
+	const calendar = useRef<HTMLInputElement>(null);
 	const [isPolling, setIsPolling] = useState(true);
 	// Periods are open unless the reader collapsed them.
 	const [expandedPeriods, setExpandedPeriods] = useState<
@@ -152,7 +153,11 @@ export function LiveNhlDashboard() {
 				search: params.toString(),
 				hash: location.hash,
 			},
-			{ replace: true, preventScrollReset: true },
+			{
+				replace: true,
+				preventScrollReset: true,
+				state: date ? { scheduleDate: selectedDate } : location.state,
+			},
 		);
 	};
 
@@ -272,7 +277,13 @@ export function LiveNhlDashboard() {
 				{ "--away": colors?.away, "--home": colors?.home } as CSSProperties
 			}
 		>
-			{redirect && <Navigate to={redirect + location.hash} replace />}
+			{redirect && (
+				<Navigate
+					to={redirect + location.hash}
+					state={location.state}
+					replace
+				/>
+			)}
 			<header className="mb-4 flex flex-wrap items-center justify-between gap-1">
 				<h1 className="font-serif text-3xl italic tracking-tight sm:text-4xl">
 					Live NHL
@@ -356,6 +367,15 @@ export function LiveNhlDashboard() {
 						<p>
 							{errorMsg} {selectedGame && "Showing the last available score."}
 						</p>
+						{waitingForLink && (
+							<Button
+								size="sm"
+								variant="link"
+								onClick={() => handleDateChange(selectedDate)}
+							>
+								Today’s games
+							</Button>
+						)}
 						{!offline && (
 							<Button
 								size="sm"
@@ -385,6 +405,7 @@ export function LiveNhlDashboard() {
 			>
 				<div className="mb-4 grid grid-cols-1 items-center gap-2 border-y py-2 lg:flex lg:justify-between">
 					<DateStrip
+						calendar={calendar}
 						selectedDate={selectedDate}
 						onSelectDate={handleDateChange}
 					/>
@@ -401,7 +422,11 @@ export function LiveNhlDashboard() {
 				</div>
 			</nav>
 			{empty && (
-				<EmptyDay selectedDate={selectedDate} availableDates={availableDates} />
+				<EmptyDay
+					onNavigate={() => calendar.current?.focus({ preventScroll: true })}
+					selectedDate={selectedDate}
+					availableDates={availableDates}
+				/>
 			)}
 
 			{(isGameLoading || (isScheduleLoading && !selectedGame)) && (
