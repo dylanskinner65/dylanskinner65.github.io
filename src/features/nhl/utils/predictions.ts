@@ -10,6 +10,7 @@ export function selectOdds(rows: GameOdds[]) {
 		rows
 			.filter(
 				(row) =>
+					row.is_placeholder !== true &&
 					row.bookmaker?.trim() &&
 					!/defaultbookmaker|fallback|mock|placeholder/i.test(row.bookmaker) &&
 					typeof row.is_closing === "boolean" &&

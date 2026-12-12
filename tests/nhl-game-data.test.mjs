@@ -213,6 +213,10 @@ test("prefer real closing lines, then most recent opening. Reject tracker placeh
 		"DraftKings (Fallback)",
 	].map((bookmaker) => ({ ...closing, bookmaker }));
 	assert.equal(selectOdds(mocks), null);
+	assert.equal(
+		selectOdds([{ ...closing, is_placeholder: true }, opening]),
+		opening,
+	);
 	assert.equal(selectOdds([...mocks, later, opening]), later);
 	assert.equal(selectOdds([later, closing]), closing);
 });

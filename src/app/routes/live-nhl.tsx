@@ -30,7 +30,7 @@ export function LiveNhl() {
 	return (
 		<>
 			{isSupabaseConfigured() ? <LiveNhlDashboard /> : <DashboardUnavailable />}
-			<footer className="mt-8 border-t pt-4 text-sm leading-relaxed text-muted-foreground">
+			<footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t pt-4 text-sm leading-relaxed text-muted-foreground">
 				<p className="max-w-prose">
 					I trained an XGBoost model on NHL play-by-play data to estimate each
 					team’s chance of winning. It runs on my home server and builds on{" "}
@@ -42,6 +42,12 @@ export function LiveNhl() {
 					</Link>
 					.
 				</p>
+				<Link
+					className="text-primary underline underline-offset-4"
+					to="/live-nhl/performance"
+				>
+					Model performance and methodology
+				</Link>
 			</footer>
 		</>
 	);

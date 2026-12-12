@@ -95,6 +95,7 @@ export interface GameDetail {
 }
 
 export interface GameOdds {
+	is_placeholder?: boolean | null;
 	id: number;
 	captured_at: string | null;
 	bookmaker: string;

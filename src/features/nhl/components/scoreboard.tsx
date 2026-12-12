@@ -154,7 +154,9 @@ export function PregameComparison({
 	detail: GameDetail;
 	odds: GameOdds | null;
 }) {
-	const model = detail.pregame;
+	const closing =
+		odds?.is_closing && detail.closing?.prediction_source === "live";
+	const model = closing ? detail.closing : detail.pregame;
 	// Divide each implied probability by their sum to remove the bookmaker's margin.
 	const away = odds
 		? odds.home_moneyline / (odds.home_moneyline + odds.away_moneyline)
@@ -175,7 +177,9 @@ export function PregameComparison({
 				<tbody className="font-mono tabular-nums">
 					<tr className="border-t">
 						<td>{model ? percentage(model.away_win_probability) : "—"}</td>
-						<th className="py-2 font-sans font-normal">Model</th>
+						<th className="py-2 font-sans font-normal">
+							{closing ? "Closing model" : "Pregame model"}
+						</th>
 						<td>{model ? percentage(model.home_win_probability) : "—"}</td>
 					</tr>
 					<tr className="border-t">
@@ -194,6 +198,7 @@ export function PregameComparison({
 						{odds.over_under != null && ` · O/U ${odds.over_under}`}
 						<br />
 						Market probabilities exclude the bookmaker’s margin.
+						{odds.is_placeholder == null && " Historical odds are unverified."}
 					</>
 				) : (
 					"Market odds unavailable."

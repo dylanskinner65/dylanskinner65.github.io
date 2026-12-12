@@ -80,9 +80,8 @@ export async function loadGame(
 	if (error) throw error;
 	const { data: lines } = await supabase
 		.from("game_odds")
-		.select(
-			"id, captured_at, bookmaker, home_moneyline, away_moneyline, over_under, is_closing",
-		)
+		// is_placeholder is only available after the evaluation migration.
+		.select("*")
 		.eq("game_id", String(gameId));
 	const { game, feed } = normalizeGame(gameRow);
 	const date =
