@@ -79,6 +79,7 @@ const STATIC_ROUTES = [
 	{ path: "/talks", priority: "0.8" },
 	{ path: "/search", priority: "0.5" },
 	{ path: "/live-nhl", priority: "0.5" },
+	{ path: "/live-nhl/performance", priority: "0.5" },
 ];
 
 function buildSitemapXml(

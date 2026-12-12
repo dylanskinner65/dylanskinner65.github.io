@@ -28,6 +28,11 @@ const Talk = lazy(() =>
 const LiveNhl = lazy(() =>
 	import("@/app/routes/live-nhl").then((m) => ({ default: m.LiveNhl })),
 );
+const NhlPerformance = lazy(() =>
+	import("@/app/routes/nhl-performance").then((m) => ({
+		default: m.NhlPerformance,
+	})),
+);
 const LatentLab = lazy(() =>
 	import("@/app/routes/latent-lab").then((m) => ({ default: m.LatentLab })),
 );
@@ -51,6 +56,7 @@ export function AppRouter() {
 					<Route path="talks" element={<Talks />} />
 					<Route path="talks/:slug" element={<Talk />} />
 					<Route path="live-nhl" element={<LiveNhl />} />
+					<Route path="live-nhl/performance" element={<NhlPerformance />} />
 					<Route path="live-nhl/:date" element={<LiveNhl />} />
 					<Route path="live-nhl/game/:gameId/:slug?" element={<LiveNhl />} />
 					<Route path="search" element={<Search />} />
