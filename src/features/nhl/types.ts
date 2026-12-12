@@ -63,6 +63,8 @@ export interface PlayEvent {
 	shooterName: string | null;
 	scorerId: number | null;
 	scorerName: string | null;
+	scorerLastName: string | null;
+	situationCode: string | null;
 	assists: { id: number; name: string | null }[];
 	shotType: string | null;
 	xCoord: number | null;

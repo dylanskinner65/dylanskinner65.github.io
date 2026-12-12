@@ -1,11 +1,13 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { type PointerEvent, useId, useMemo, useRef, useState } from "react";
 import type { Game, GameDetail, PlayEvent } from "@/features/nhl/types";
+import type { GameView } from "@/features/nhl/utils/links";
 import {
 	playClock,
 	probabilityLabel,
 	scoreboardState,
 } from "@/features/nhl/utils/plays";
+import { nextGoal } from "@/features/nhl/utils/replay";
 import { shotForPlay } from "@/features/nhl/utils/shots";
 import {
 	forecastPath,
@@ -17,7 +19,7 @@ import {
 import { cn } from "@/lib/utils";
 
 interface WinProbabilityChartProps {
-	shotMap?: boolean;
+	view: GameView;
 	gameDetail: GameDetail;
 	selectedGame: Game;
 	activeIndex: number | null;
@@ -198,7 +200,7 @@ function GoalButtons({
 }
 
 export function WinProbabilityChart({
-	shotMap = false,
+	view,
 	gameDetail: detail,
 	selectedGame: game,
 	activeIndex,
@@ -209,6 +211,7 @@ export function WinProbabilityChart({
 	onHoverPlay,
 	onSelectPlay,
 }: WinProbabilityChartProps) {
+	const shotMap = view === "shots";
 	const through = hideFuture ? clickedIndex : null;
 	const { points, periods, goals } = useMemo(
 		() => timeline(detail, through),
@@ -346,14 +349,10 @@ export function WinProbabilityChart({
 				</p>
 			</div>
 			<GoalButtons
-				goals={
-					hideFuture
-						? detail.trajectory.flatMap((play, index) =>
-								play.event_type === "GOAL" ? [{ index }] : [],
-							)
-						: goals
+				goals={goals}
+				revealThrough={
+					through === null ? null : nextGoal(detail.trajectory, through)
 				}
-				revealThrough={hideFuture ? last : null}
 				position={clickedIndex ?? points.length}
 				onSelectPlay={onSelectPlay}
 			/>
@@ -409,7 +408,7 @@ export function WinProbabilityChart({
 						ArrowRight: pinned + 1,
 						ArrowUp: pinned + 1,
 						Home: 0,
-						End: last,
+						End: through ?? last,
 					};
 					const target = keys[event.key];
 					if (typeof target !== "number") return;
@@ -542,7 +541,7 @@ export function WinProbabilityChart({
 					)}
 				</div>
 			</div>
-			{!shotMap && summary}
+			{view === "timeline" && summary}
 			<div role="status" className="sr-only">
 				{!focused && activeIndex !== null && clickedIndex === activeIndex
 					? readout
@@ -561,8 +560,10 @@ export function WinProbabilityChart({
 				{approximate &&
 					"Updates matched by play count have approximate timing. "}
 				<span className="sr-only">
-					Use arrow keys to move by play, Home or End to jump, and Escape to
-					clear.
+					Use arrow keys to move by play, Home to jump to the start
+					{hideFuture
+						? ", or End to return to the selected play."
+						: ", End to jump to the last play, and Escape to clear."}
 				</span>
 			</p>
 		</section>

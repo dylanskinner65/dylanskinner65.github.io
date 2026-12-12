@@ -28,6 +28,7 @@ export interface FeedPlay {
 	typeDescKey: string;
 	periodDescriptor?: Period;
 	timeInPeriod?: string;
+	situationCode?: string;
 	timeRemaining?: string;
 	homeTeamDefendingSide?: "left" | "right";
 	details?: {
@@ -127,10 +128,12 @@ export function normalizeDetail(
 	rows: Prediction[],
 ): GameDetail {
 	const names: Record<number, string> = {};
+	const surnames: Record<number, string> = {};
 	const teams = new Map<number, number>();
 	for (const spot of feed.rosterSpots ?? []) {
 		names[spot.playerId] =
 			`${spot.firstName?.default ?? ""} ${spot.lastName?.default ?? ""}`.trim();
+		if (spot.lastName?.default) surnames[spot.playerId] = spot.lastName.default;
 		teams.set(spot.playerId, spot.teamId);
 	}
 	const plays = feed.plays ?? [];
@@ -245,6 +248,8 @@ export function normalizeDetail(
 			blockingTeamId,
 			blockerId,
 			scorerId,
+			scorerLastName: scorerId ? (surnames[scorerId] ?? null) : null,
+			situationCode: play.situationCode ?? null,
 			shooterId,
 			shooterName: shooterId ? names[shooterId] || null : null,
 			assists: [d.assist1PlayerId, d.assist2PlayerId].flatMap((id) =>

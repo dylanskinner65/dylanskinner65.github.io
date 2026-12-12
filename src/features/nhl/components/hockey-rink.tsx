@@ -3,9 +3,11 @@ import { type ReactNode, useId } from "react";
 /** One unit per foot. Children use center ice as (0, 0). */
 export function HockeyRink({
 	label,
+	end,
 	children,
 }: {
 	label: string;
+	end?: "away" | "home";
 	children: ReactNode;
 }) {
 	const clip = useId();
@@ -14,8 +16,11 @@ export function HockeyRink({
 		<svg
 			role="img"
 			aria-label={label}
-			viewBox="-101 -43.5 202 87"
-			className="block w-full overflow-visible [--ice:color-mix(in_srgb,var(--card),var(--chart-6)_3%)] dark:[--ice:color-mix(in_srgb,var(--card),var(--primary)_8%)] [--blue:color-mix(in_srgb,var(--ice),var(--primary)_48%)] [--red:color-mix(in_srgb,var(--ice),var(--destructive)_52%)] dark:[--red:color-mix(in_srgb,var(--ice),var(--destructive)_66%)]"
+			viewBox={
+				end ? `${end === "home" ? 10 : -101} -43.5 91 87` : "-101 -43.5 202 87"
+			}
+			overflow={end ? "hidden" : "visible"}
+			className="block w-full [--ice:color-mix(in_srgb,var(--card),var(--chart-6)_3%)] dark:[--ice:color-mix(in_srgb,var(--card),var(--primary)_8%)] [--blue:color-mix(in_srgb,var(--ice),var(--primary)_48%)] [--red:color-mix(in_srgb,var(--ice),var(--destructive)_52%)] dark:[--red:color-mix(in_srgb,var(--ice),var(--destructive)_66%)]"
 		>
 			<title>{label}</title>
 			<defs>

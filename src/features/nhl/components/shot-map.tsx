@@ -14,6 +14,7 @@ export interface ShotMapProps {
 	game: Game;
 	trajectory: PlayEvent[];
 	activeIndex: number | null;
+	previewIndex: number | null;
 	onSelectPlay: (index: number | null) => void;
 	allowFullGame?: boolean;
 }
@@ -85,6 +86,7 @@ function GameShots({
 	game,
 	trajectory,
 	activeIndex,
+	previewIndex,
 	onSelectPlay,
 	allowFullGame = true,
 }: ShotMapProps) {
@@ -122,7 +124,10 @@ function GameShots({
 			(!selectedPeriod || periodLabel(shot.play) === selectedPeriod) &&
 			(!selectedType || (shot.play.shotType ?? "Unspecified") === selectedType),
 	);
-	const selected = matches.find((shot) => shot.index === activeIndex);
+	// Preview a mark without changing the pinned filters or moving the chart.
+	const selected = matches.find(
+		(shot) => shot.index === (previewIndex ?? activeIndex),
+	);
 	const points = matches.filter((shot) => shot.point);
 	// Paint goals above other marks and the selected play last.
 	const layer = (shot: Shot) =>

@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 
 interface PlayFeedProps {
 	hideFuture: boolean;
+	replay: boolean;
 	trajectory: PlayEvent[];
 	selectedGame: Game;
 	activeIndex: number | null;
@@ -182,6 +183,7 @@ function moveFocus(
 
 export function PlayFeed({
 	hideFuture,
+	replay,
 	trajectory,
 	selectedGame,
 	activeIndex,
@@ -278,7 +280,7 @@ export function PlayFeed({
 				}}
 				onClick={() => {
 					onHoverPlay(null);
-					onSelectPlay(pressed ? null : index);
+					onSelectPlay(pressed && !hideFuture ? null : index);
 				}}
 				className={cn(
 					"group grid min-h-12 w-full grid-cols-[auto_1fr_auto] items-center gap-x-2 gap-y-1 border-b px-1 py-2 text-left text-sm hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-pressed:bg-accent aria-pressed:text-accent-foreground @md:grid-cols-[5rem_3rem_1fr_4.5rem] @md:px-2",
@@ -334,7 +336,11 @@ export function PlayFeed({
 						{pinned ? (
 							<span className="ml-auto text-xs font-normal text-muted-foreground">
 								Selected play
-								<span className="sr-only">. Clear selection to collapse.</span>
+								{!hideFuture && (
+									<span className="sr-only">
+										. Clear selection to collapse.
+									</span>
+								)}
 							</span>
 						) : (
 							<ChevronDown
@@ -372,6 +378,7 @@ export function PlayFeed({
 							onClick={() => {
 								if (
 									!hideFuture &&
+									!replay &&
 									goalsOnly &&
 									selected &&
 									selected.event_type !== "GOAL"
@@ -413,7 +420,7 @@ export function PlayFeed({
 			</div>
 			<p id={`${id}-keys`} className="sr-only">
 				Use the up and down arrow keys to browse plays within a period. Press
-				Enter to select or Escape to clear.
+				Enter to select{!hideFuture && " or Escape to clear"}.
 			</p>
 			<div
 				ref={scroller}
