@@ -462,23 +462,27 @@ export function LiveNhlDashboard() {
 				)}
 				{split && updates}
 				{!showSchedule && (
-					<Link
-						{...openSchedule}
-						ref={gamesRef}
-						className="flex min-h-11 w-38 items-center gap-1 rounded-md border bg-card px-2 text-sm font-medium text-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+					<Button
+						asChild
+						variant="ghost"
+						className="h-11 w-38 justify-start px-2"
 					>
-						<ArrowLeft className="size-4" aria-hidden="true" />
-						Games
-						{!waitingForLink && (
-							<>
-								{" "}
-								·{" "}
-								<time dateTime={selectedDate}>
-									{scheduleLabel(selectedDate, false)}
-								</time>
-							</>
-						)}
-					</Link>
+						<Link {...openSchedule} ref={gamesRef}>
+							<span className="flex items-center gap-1 text-primary">
+								<ArrowLeft className="size-4" aria-hidden="true" />
+								Games
+								{!waitingForLink && (
+									<>
+										{" "}
+										·{" "}
+										<time dateTime={selectedDate}>
+											{scheduleLabel(selectedDate, false)}
+										</time>
+									</>
+								)}
+							</span>
+						</Link>
+					</Button>
 				)}
 			</header>
 
