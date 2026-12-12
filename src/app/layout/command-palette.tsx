@@ -12,12 +12,12 @@ import {
 	Sparkles,
 	Sun,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useSiteSearch } from "@/app/use-site-search";
 import { useTheme } from "@/components/theme-provider";
 import {
 	Command,
-	CommandEmpty,
 	CommandGroup,
 	CommandInput,
 	CommandItem,
@@ -34,13 +34,6 @@ import {
 } from "@/components/ui/dialog";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { Spinner } from "@/components/ui/spinner";
-import {
-	type LatentLayout,
-	type LatentSearch,
-	loadLayout,
-	loadSearch,
-} from "@/features/latent/api/data";
-import { type SearchItem, useSearch } from "@/features/search/hooks/use-search";
 
 const EMAIL = "DylanSkinner65@gmail.com";
 const RESUME = "/resume.pdf";
@@ -49,8 +42,8 @@ const OPEN_EVENT = "command-palette:open";
 const RESULT = "result:";
 
 /** Open the palette from anywhere, e.g. the header's search button. */
-export function openCommandPalette() {
-	window.dispatchEvent(new Event(OPEN_EVENT));
+export function openCommandPalette(trigger: HTMLElement) {
+	window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: trigger }));
 }
 
 function isEditableElement(element: Element | null): boolean {
@@ -61,77 +54,9 @@ function isEditableElement(element: Element | null): boolean {
 	return element instanceof HTMLElement && element.isContentEditable;
 }
 
-const ROUTE: Record<SearchItem["type"], string> = {
-	blog: "blog",
-	talk: "talks",
-	project: "projects",
-};
-
-interface Hit {
-	href: string;
-	title: string;
-	meta: string;
-	kind: "blog" | "talk" | "project";
-}
-
-/** The search model is ~4 MB, so it loads only once the palette opens. */
-function useSemanticSearch(query: string, enabled: boolean) {
-	const [engine, setEngine] = useState<{
-		search: LatentSearch;
-		layout: LatentLayout;
-	} | null>(null);
-	const [state, setState] = useState<"idle" | "loading" | "ready" | "failed">(
-		"idle",
-	);
-	const [hits, setHits] = useState<Hit[]>([]);
-
-	useEffect(() => {
-		if (!enabled || state !== "idle") return;
-		setState("loading");
-		Promise.all([loadSearch(), loadLayout()])
-			.then(([search, layout]) => {
-				setEngine({ search, layout });
-				setState("ready");
-			})
-			.catch(() => setState("failed"));
-	}, [enabled, state]);
-
-	useEffect(() => {
-		const q = query.trim();
-		if (!engine || !q) {
-			setHits([]);
-			return;
-		}
-		const t = window.setTimeout(() => {
-			const result = engine.search.search(q, 6);
-			setHits(
-				(result?.docs ?? []).map((hit) => {
-					const doc = engine.layout.docs[hit.doc];
-					const heading = engine.layout.chunks[hit.chunk].heading;
-					const kind =
-						doc.kind === "blog"
-							? "blog"
-							: doc.kind === "talks"
-								? "talk"
-								: "project";
-					return {
-						href: doc.href,
-						title: doc.title,
-						meta: heading ? `§ ${heading}` : kind,
-						kind,
-					};
-				}),
-			);
-		}, 90);
-		return () => window.clearTimeout(t);
-	}, [engine, query]);
-
-	return { hits, loading: state === "loading" };
-}
-
-function HitIcon({ kind }: { kind: Hit["kind"] }) {
+function HitIcon({ kind }: { kind: "blog" | "projects" | "talks" }) {
 	if (kind === "blog") return <BookOpen />;
-	if (kind === "talk") return <Mic />;
+	if (kind === "talks") return <Mic />;
 	return <Code />;
 }
 
@@ -140,16 +65,31 @@ export function CommandPalette() {
 	const [query, setQuery] = useState("");
 	const navigate = useNavigate();
 	const { setTheme, resolvedTheme } = useTheme();
-	// Only build the (full-corpus) keyword index once the palette first opens.
-	const { results, ready, failed } = useSearch(query, open);
-	const semantic = useSemanticSearch(query, open);
+	const { groups, count, busy, status } = useSiteSearch(query);
+	const trigger = useRef<HTMLElement | null>(null);
+	const [selected, setSelected] = useState("");
+	const close = useCallback(() => {
+		setOpen(false);
+		setQuery("");
+		setSelected("");
+	}, []);
 
 	useEffect(() => {
-		const onOpen = () => setOpen(true);
+		const onOpen = (event: Event) => {
+			trigger.current = (event as CustomEvent<HTMLElement>).detail;
+			setOpen(true);
+		};
 		const down = (e: KeyboardEvent) => {
 			if (e.key === "k" && (e.metaKey || e.ctrlKey)) {
 				e.preventDefault();
-				setOpen((o) => !o);
+				if (open) close();
+				else {
+					trigger.current =
+						document.activeElement instanceof HTMLElement
+							? document.activeElement
+							: null;
+					setOpen(true);
+				}
 				return;
 			}
 			if (open || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -164,56 +104,43 @@ export function CommandPalette() {
 			document.removeEventListener("keydown", down);
 			window.removeEventListener(OPEN_EVENT, onOpen);
 		};
-	}, [open, resolvedTheme, setTheme]);
+	}, [close, open, resolvedTheme, setTheme]);
 
-	// Meaning first; keyword matches fill in what the model missed (and stand
-	// in for it while it loads).
-	const keywordHits = useMemo(() => {
-		const seen = new Set(semantic.hits.map((h) => h.href));
-		return results
-			.map(({ item }) => ({
-				href: `/${ROUTE[item.type]}/${item.slug}`,
-				title: item.title,
-				meta: `${item.type} · ${item.date}`,
-				kind: item.type,
-			}))
-			.filter((h) => !seen.has(h.href))
-			.slice(0, semantic.hits.length ? 4 : 8);
-	}, [results, semantic.hits]);
-
-	// Results arrive after cmdk has already picked an item, so point it at the
-	// best hit whenever the hits change.
-	const [selected, setSelected] = useState("");
-	const firstHit = semantic.hits[0]?.href ?? keywordHits[0]?.href;
+	// cmdk selects a command while the lazy indexes are still loading.
+	const firstHit = groups[0]?.hits[0].href;
 	useEffect(() => {
-		if (!firstHit) return;
-		setSelected(
-			semantic.hits.length ? `${RESULT}${firstHit}` : `${RESULT}kw:${firstHit}`,
-		);
-	}, [firstHit, semantic.hits.length]);
+		if (firstHit) setSelected(RESULT + firstHit);
+	}, [firstHit]);
 
 	const run = (command: () => void) => {
-		setOpen(false);
+		close();
 		command();
 	};
-
 	const go = (to: string) => () => run(() => navigate(to));
 
 	return (
 		<Dialog
 			open={open}
 			onOpenChange={(o) => {
-				setOpen(o);
-				if (!o) setQuery("");
+				if (!o) close();
 			}}
 		>
-			<DialogHeader className="sr-only">
-				<DialogTitle>Command palette</DialogTitle>
-				<DialogDescription>
-					Search the site by meaning or keyword, or run a command.
-				</DialogDescription>
-			</DialogHeader>
-			<DialogContent className="overflow-hidden p-0" showCloseButton={false}>
+			<DialogContent
+				className="overflow-hidden p-0"
+				showCloseButton={false}
+				onCloseAutoFocus={(event) => {
+					if (trigger.current?.isConnected) {
+						event.preventDefault();
+						trigger.current.focus({ preventScroll: true });
+					}
+				}}
+			>
+				<DialogHeader className="sr-only">
+					<DialogTitle>Command palette</DialogTitle>
+					<DialogDescription>
+						Search the site by meaning or keyword, or run a command.
+					</DialogDescription>
+				</DialogHeader>
 				<Command
 					value={selected}
 					onValueChange={setSelected}
@@ -230,57 +157,38 @@ export function CommandPalette() {
 						onValueChange={setQuery}
 					/>
 					<CommandList className="max-h-[min(420px,60vh)]">
-						<CommandEmpty>
-							{failed
-								? "Search is unavailable right now."
-								: ready || semantic.hits.length
-									? `No results found for "${query}"`
-									: "Loading search index…"}
-						</CommandEmpty>
-
-						{query && semantic.hits.length > 0 && (
-							<CommandGroup heading="By meaning">
-								{semantic.hits.map((h) => (
-									<CommandItem
-										key={h.href}
-										value={`${RESULT}${h.href}`}
-										onSelect={go(h.href)}
-									>
-										<HitIcon kind={h.kind} />
-										<span className="truncate">{h.title}</span>
-										<CommandShortcut className="max-w-[40%] truncate font-mono tracking-normal">
-											{h.meta}
-										</CommandShortcut>
-									</CommandItem>
-								))}
-							</CommandGroup>
-						)}
-
-						{query && keywordHits.length > 0 && (
-							<CommandGroup heading="Keyword matches">
-								{keywordHits.map((h) => (
-									<CommandItem
-										key={h.href}
-										value={`${RESULT}kw:${h.href}`}
-										onSelect={go(h.href)}
-									>
-										<HitIcon kind={h.kind} />
-										<span className="truncate">{h.title}</span>
-										<CommandShortcut className="font-mono tracking-normal">
-											{h.meta}
-										</CommandShortcut>
-									</CommandItem>
-								))}
-							</CommandGroup>
-						)}
-
-						{query && semantic.loading && (
-							<div className="flex items-center gap-2 px-4 py-2 text-xs text-muted-foreground">
-								<Spinner className="size-3" />
-								Loading the search model…
-							</div>
-						)}
-
+						<div
+							role="status"
+							className={
+								count || !status
+									? "sr-only"
+									: "flex items-center gap-2 px-4 py-3 text-sm text-muted-foreground"
+							}
+						>
+							{busy && <Spinner className="size-3" />}
+							{status}
+						</div>
+						{groups.map(({ label, hits }, index) => {
+							const limit = 8 - (index ? groups[0].hits.length : 0);
+							if (limit <= 0) return null;
+							return (
+								<CommandGroup heading={label} key={label}>
+									{hits.slice(0, limit).map((hit) => (
+										<CommandItem
+											key={hit.href}
+											value={RESULT + hit.href}
+											onSelect={go(hit.href)}
+										>
+											<HitIcon kind={hit.kind} />
+											<span className="truncate">{hit.title}</span>
+											<CommandShortcut className="hidden shrink-0 font-mono tracking-normal sm:block">
+												{hit.date}
+											</CommandShortcut>
+										</CommandItem>
+									))}
+								</CommandGroup>
+							);
+						})}
 						<CommandSeparator />
 						<CommandGroup heading="Navigation">
 							<CommandItem onSelect={go("/")}>
@@ -307,13 +215,15 @@ export function CommandPalette() {
 								<Orbit />
 								Latent space map
 							</CommandItem>
-							{query && (
+							{query.trim() && (
 								<CommandItem
 									value={`search all ${query}`}
 									onSelect={go(`/search?q=${encodeURIComponent(query)}`)}
 								>
 									<Sparkles />
-									Search everything for “{query}”
+									<span className="truncate">
+										Search everything for “{query}”
+									</span>
 								</CommandItem>
 							)}
 						</CommandGroup>

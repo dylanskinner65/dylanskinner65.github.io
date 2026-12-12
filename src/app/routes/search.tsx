@@ -1,8 +1,9 @@
 import { SearchIcon } from "lucide-react";
-import { useSearchParams } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
+import { useNavigationType, useSearchParams } from "react-router-dom";
+import { useSiteSearch } from "@/app/use-site-search";
 import {
 	Empty,
-	EmptyDescription,
 	EmptyHeader,
 	EmptyMedia,
 	EmptyTitle,
@@ -13,24 +14,41 @@ import {
 	InputGroupInput,
 } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
-import { useSearch } from "@/features/search/hooks/use-search";
 import { useDocumentMeta } from "@/hooks/use-document-meta";
 import { fmtDate } from "@/lib/format";
 import { PageHeader } from "@/registry/page-header";
 import { RowList } from "@/registry/row-list";
 
-const ROUTE = { blog: "blog", talk: "talks", project: "projects" } as const;
-const KIND = { blog: "Post", talk: "Talk", project: "Project" } as const;
+const KIND = { blog: "Post", talks: "Talk", projects: "Project" } as const;
 
-function Message({
-	title,
-	busy,
-	children,
-}: {
-	title: string;
-	busy?: boolean;
-	children?: string;
-}) {
+// Keep typing synchronous even when the router commits a transition later.
+function useSearchField() {
+	const [params, setParams] = useSearchParams();
+	const urlQuery = params.get("q") ?? "";
+	const navigation = useNavigationType();
+	const [query, setQuery] = useState(urlQuery);
+	// Only edits in this field replace history. Back, Forward and palette
+	// searches are separate navigations and should restore the URL's value.
+	useEffect(() => {
+		if (navigation !== "REPLACE") setQuery(urlQuery);
+	}, [navigation, urlQuery]);
+
+	const flush = useCallback(() => {
+		if (query === urlQuery) return;
+		const next = new URLSearchParams(params);
+		if (query) next.set("q", query);
+		else next.delete("q");
+		setParams(next, { replace: true });
+	}, [query, urlQuery, params, setParams]);
+	useEffect(() => {
+		if (query === urlQuery) return;
+		const timer = window.setTimeout(flush, 150);
+		return () => window.clearTimeout(timer);
+	}, [flush, query, urlQuery]);
+	return { query, change: setQuery, flush };
+}
+
+function Message({ title, busy }: { title: string; busy: boolean }) {
 	return (
 		<Empty className="border">
 			<EmptyHeader>
@@ -38,7 +56,6 @@ function Message({
 					{busy ? <Spinner /> : <SearchIcon />}
 				</EmptyMedia>
 				<EmptyTitle>{title}</EmptyTitle>
-				{children && <EmptyDescription>{children}</EmptyDescription>}
 			</EmptyHeader>
 		</Empty>
 	);
@@ -47,16 +64,15 @@ function Message({
 export function Search() {
 	useDocumentMeta({
 		title: "Search | Dylan Skinner",
-		description: "Search Dylan Skinner's blog posts and projects.",
+		description: "Search Dylan Skinner's posts, projects, and talks.",
 	});
 
-	const [searchParams, setSearchParams] = useSearchParams();
-	const query = searchParams.get("q") || "";
-	const { results, ready, failed } = useSearch(query);
+	const { query, change, flush } = useSearchField();
+	const { groups, count, busy, status } = useSiteSearch(query);
 
 	return (
-		<div className="space-y-10">
-			<PageHeader title="Search Results">
+		<div className="space-y-6">
+			<PageHeader title="Search">
 				<InputGroup className="mt-6 h-12 max-w-2xl">
 					<InputGroupAddon>
 						<SearchIcon />
@@ -64,40 +80,45 @@ export function Search() {
 					<InputGroupInput
 						type="search"
 						value={query}
-						onChange={(e) =>
-							setSearchParams(e.target.value ? { q: e.target.value } : {}, {
-								replace: true,
-							})
-						}
-						placeholder="Search blog & projects..."
+						onChange={(e) => change(e.target.value)}
+						onBlur={flush}
+						placeholder="Search posts, projects, and talks…"
 						aria-label="Search"
 						className="text-base"
 					/>
 				</InputGroup>
 			</PageHeader>
 
-			{results.length > 0 ? (
-				<RowList
-					entries={results.map(({ item }) => ({
-						key: `${item.type}-${item.slug}`,
-						to: `/${ROUTE[item.type]}/${item.slug}`,
-						title: item.title,
-						description: item.description,
-						date: fmtDate(item.date),
-						meta: KIND[item.type],
-					}))}
-				/>
-			) : query && failed ? (
-				<Message title="Search is unavailable right now.">
-					Reload the page to try again.
-				</Message>
-			) : query && !ready ? (
-				<Message title="Searching…" busy />
-			) : query ? (
-				<Message title={`No results found for "${query}"`} />
-			) : (
-				<Message title="Enter a search term to find blog posts and projects." />
-			)}
+			<div
+				role="status"
+				className={count ? "text-sm text-muted-foreground" : undefined}
+			>
+				{count ? (
+					status
+				) : (
+					<Message
+						busy={busy}
+						title={
+							status || "Enter a term to search posts, projects, and talks."
+						}
+					/>
+				)}
+			</div>
+			{groups.map(({ label, hits }) => (
+				<section key={label} aria-label={label} className="space-y-2">
+					<h2 className="text-sm font-medium text-muted-foreground">{label}</h2>
+					<RowList
+						entries={hits.map((item) => ({
+							key: item.href,
+							to: item.href,
+							title: item.title,
+							description: item.description,
+							date: fmtDate(item.date),
+							meta: KIND[item.kind],
+						}))}
+					/>
+				</section>
+			))}
 		</div>
 	);
 }
