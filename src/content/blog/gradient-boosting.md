@@ -10,9 +10,9 @@ category: "Math & ML"
 
 Gradient Boosting, a powerful ensemble learning technique, is an important topic in machine learning and is the foundation of several powerful models. This sophisticated method combines the strengths of decision trees with a meticulous optimization process, leveraging the principles of boosting to sequentially improve the accuracy of weak learners. In this blog post, we'll discuss the math of gradient boosting, exploring its inner workings and understanding how it stands out among ensemble methods. We'll also shed light on AdaBoost, a version of gradient boosting, and draw comparisons between gradient boosting and random forests through a practical Python example. By the end of this journey, you'll gain a deeper insight into the mechanics of gradient boosting and its practical implications.
 
-<figure class="flex flex-col items-center my-12">
-    <img src="/media/blog/gradient-boosting/agif13.gif" alt="Vector field fun." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
-    <figcaption class="mt-4 text-center italic opacity-60">Gif acquired from <a href="https://necessarydisorder.wordpress.com/2017/09/04/animated-gifs-from-vector-fields-as-force-fields/">necessary-disorder tutorials</a>. Vector fields are a great way to visualize gradients, but I mainly just think this gif is cool.</figcaption>
+<figure>
+    <img src="/media/blog/gradient-boosting/agif13.gif" alt="Vector field fun." />
+    <figcaption>Gif acquired from <a href="https://necessarydisorder.wordpress.com/2017/09/04/animated-gifs-from-vector-fields-as-force-fields/">necessary-disorder tutorials</a>. Vector fields are a great way to visualize gradients, but I mainly just think this gif is cool.</figcaption>
 </figure>
 
 ### Why Boosting
@@ -107,9 +107,9 @@ plt.show()
 ```
 :::
 
-<figure class="flex flex-col items-center my-12">
-    <img src="/media/blog/gradient-boosting/few-faces.png" alt="The first 4 faces in the Olivetti faces dataset." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
-    <figcaption class="mt-4 text-center italic opacity-60">The first 4 faces in our shuffled Olivetti faces dataset.</figcaption>
+<figure>
+    <img src="/media/blog/gradient-boosting/few-faces.png" alt="The first 4 faces in the Olivetti faces dataset." />
+    <figcaption>The first 4 faces in our shuffled Olivetti faces dataset.</figcaption>
 </figure>
 
 Now that we have our data loaded in, let's split it into training and testing sets.

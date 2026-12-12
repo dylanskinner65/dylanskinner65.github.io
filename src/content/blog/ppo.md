@@ -10,9 +10,9 @@ category: "Math & ML"
 
 Proximal policy optimization (PPO) is a deep reinforcement learning (rl) algorithm that is *quite* good. In this blog post, we will dive into PPO, specifically breaking down the cost function (which is rather hairy).
 
-<figure class="flex flex-col items-center my-12">
-    <img src="/media/blog/ppo/river-intro.webp" alt="A river." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
-    <figcaption class="mt-4 text-center italic opacity-60">Photo by <a href="https://unsplash.com/@martinsanchez?utm_content=creditCopyText&utm_medium=referral&utm_source=unsplash">Martin Sanchez</a> on <a href="https://unsplash.com/photos/landscape-photography-of-river-between-green-mountains-ycG0A6DlvOk?utm_content=creditCopyText&utm_medium=referral&utm_source=unsplash">Unsplash</a></figcaption>
+<figure>
+    <img src="/media/blog/ppo/river-intro.webp" alt="A river." />
+    <figcaption>Photo by <a href="https://unsplash.com/@martinsanchez?utm_content=creditCopyText&utm_medium=referral&utm_source=unsplash">Martin Sanchez</a> on <a href="https://unsplash.com/photos/landscape-photography-of-river-between-green-mountains-ycG0A6DlvOk?utm_content=creditCopyText&utm_medium=referral&utm_source=unsplash">Unsplash</a></figcaption>
 </figure>
 
 ### What is PPO?
@@ -47,9 +47,9 @@ Once $r_t(\theta)$ and $clip(r_t(\theta), 1-\epsilon, 1+\epsilon)$ are calculate
 
 Let's now discuss how PPO works. The algorithm is quite simple, and can be broken down into the following steps:
 
-<figure class="flex flex-col items-center my-12">
-    <img src="/media/blog/ppo/ppo-algorithm.png" alt="The pseudocode for the PPO algorithm." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
-    <figcaption class="mt-4 text-center italic opacity-60">The pseudocode for the PPO algorithm.</figcaption>
+<figure>
+    <img src="/media/blog/ppo/ppo-algorithm.png" alt="The pseudocode for the PPO algorithm." />
+    <figcaption>The pseudocode for the PPO algorithm.</figcaption>
 </figure>
 
 When the PPO runs, it starts off by running the old policy $\pi_{\theta_{k}}$, $N$ times for $T$ time steps. For each $n \in N$ iterations, the advantage $\hat{A_{t}}$ is calculated for each $t \in T$. Once the $N$ iterations are over, $L^{CLIP}$ is optimized with respect to $\theta$, and then $\pi_{\theta_{k}} \leftarrow \pi_{\theta}$.

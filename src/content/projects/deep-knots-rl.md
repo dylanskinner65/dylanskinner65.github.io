@@ -19,8 +19,8 @@ Ultimately, we used PPO to try and find the minimal slice genus of a knot. You c
 
 To see the code used in this project, visit my [Github](https://github.com/dylanskinner65/DeepRLKnots).
 
-<figure class="flex flex-col items-center my-8">
-    <img src="/media/projects/deep-knots-rl/intro-knots.png" alt="Some knots." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/projects/deep-knots-rl/intro-knots.png" alt="Some knots." />
 </figure>
 
 #### Technologies & Tools Used
@@ -113,38 +113,38 @@ For these graphs, we used a smoothing factor of `α = 0.01`. In the initial trai
 
 ##### Training Graphs
 
-<figure class="flex flex-col items-center my-8">
-    <img src="/media/projects/deep-knots-rl/2-5.png" alt="Training Results for Range 2-5" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/projects/deep-knots-rl/2-5.png" alt="Training Results for Range 2-5" />
 </figure>
-<figure class="flex flex-col items-center my-8">
-    <img src="/media/projects/deep-knots-rl/3-6.png" alt="Training Results for Range 3-6" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/projects/deep-knots-rl/3-6.png" alt="Training Results for Range 3-6" />
 </figure>
-<figure class="flex flex-col items-center my-8">
-    <img src="/media/projects/deep-knots-rl/4-7.png" alt="Training Results for Range 4-7" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/projects/deep-knots-rl/4-7.png" alt="Training Results for Range 4-7" />
 </figure>
-<figure class="flex flex-col items-center my-8">
-    <img src="/media/projects/deep-knots-rl/5-8.png" alt="Training Results for Range 5-8" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/projects/deep-knots-rl/5-8.png" alt="Training Results for Range 5-8" />
 </figure>
-<figure class="flex flex-col items-center my-8">
-    <img src="/media/projects/deep-knots-rl/6-9.png" alt="Training Results for Range 6-9" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/projects/deep-knots-rl/6-9.png" alt="Training Results for Range 6-9" />
 </figure>
-<figure class="flex flex-col items-center my-8">
-    <img src="/media/projects/deep-knots-rl/6-10.png" alt="Training Results for Range 6-10" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/projects/deep-knots-rl/6-10.png" alt="Training Results for Range 6-10" />
 </figure>
-<figure class="flex flex-col items-center my-8">
-    <img src="/media/projects/deep-knots-rl/7-11.png" alt="Training Results for Range 7-11" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/projects/deep-knots-rl/7-11.png" alt="Training Results for Range 7-11" />
 </figure>
-<figure class="flex flex-col items-center my-8">
-    <img src="/media/projects/deep-knots-rl/6-11.png" alt="Training Results for Range 6-11" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/projects/deep-knots-rl/6-11.png" alt="Training Results for Range 6-11" />
 </figure>
-<figure class="flex flex-col items-center my-8">
-    <img src="/media/projects/deep-knots-rl/7-12.png" alt="Training Results for Range 7-12" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/projects/deep-knots-rl/7-12.png" alt="Training Results for Range 7-12" />
 </figure>
-<figure class="flex flex-col items-center my-8">
-    <img src="/media/projects/deep-knots-rl/8-13.png" alt="Training Results for Range 8-13" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/projects/deep-knots-rl/8-13.png" alt="Training Results for Range 8-13" />
 </figure>
-<figure class="flex flex-col items-center my-8">
-    <img src="/media/projects/deep-knots-rl/8-14.png" alt="Training Results for Range 8-14" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/projects/deep-knots-rl/8-14.png" alt="Training Results for Range 8-14" />
 </figure>
 
 As you can see, the model eventually died...
@@ -169,20 +169,20 @@ For this knot, our algorithm received a reward of `0.7` by performing the moves:
 
 Here is a visualization of these moves being applied to the prescribed knot:
 
-<figure class="flex flex-col items-center my-8">
-    <img src="/media/projects/deep-knots-rl/result-moves1.png" alt="Move Sequence Step 1" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/projects/deep-knots-rl/result-moves1.png" alt="Move Sequence Step 1" />
 </figure>
-<figure class="flex flex-col items-center my-8">
-    <img src="/media/projects/deep-knots-rl/result-moves2.png" alt="Move Sequence Step 2" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/projects/deep-knots-rl/result-moves2.png" alt="Move Sequence Step 2" />
 </figure>
-<figure class="flex flex-col items-center my-8">
-    <img src="/media/projects/deep-knots-rl/result-moves3.1.png" alt="Move Sequence Step 3.1" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/projects/deep-knots-rl/result-moves3.1.png" alt="Move Sequence Step 3.1" />
 </figure>
-<figure class="flex flex-col items-center my-8">
-    <img src="/media/projects/deep-knots-rl/result-moves3.2.png" alt="Move Sequence Step 3.2" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/projects/deep-knots-rl/result-moves3.2.png" alt="Move Sequence Step 3.2" />
 </figure>
-<figure class="flex flex-col items-center my-8">
-    <img src="/media/projects/deep-knots-rl/result-moves4.png" alt="Move Sequence Step 4" class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/projects/deep-knots-rl/result-moves4.png" alt="Move Sequence Step 4" />
 </figure>
 
 #### Future Work

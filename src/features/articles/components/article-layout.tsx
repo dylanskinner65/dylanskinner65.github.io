@@ -33,40 +33,38 @@ export function BlogPostLayout({
 	backLabel = "Back to Blog",
 }: BlogPostLayoutProps) {
 	return (
-		<article className="mx-auto max-w-4xl space-y-16 pb-24 sm:space-y-20 sm:pb-32">
-			<header className="space-y-8">
+		<article className="mx-auto max-w-4xl space-y-10 pb-24 text-base leading-relaxed md:text-lg md:leading-relaxed">
+			<header className="mx-auto max-w-[64ch] space-y-5">
 				<div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
 					<time dateTime={date} className="font-mono text-xs tabular-nums">
 						{fmtDate(date)}
 					</time>
 					<Badge variant="outline">{category}</Badge>
 				</div>
-				<h1 className="animate-in fade-in slide-in-from-bottom-2 font-serif text-4xl italic leading-[0.95] tracking-tight duration-500 sm:text-6xl md:text-7xl">
+				<h1 className="font-serif text-4xl italic leading-[1.15] tracking-tight sm:text-5xl">
 					<MarkdownText content={title} />
 				</h1>
-				<div className="max-w-3xl text-lg font-light italic leading-relaxed text-muted-foreground sm:text-xl md:text-2xl">
+				<div className="text-lg italic text-muted-foreground sm:text-xl sm:leading-relaxed">
 					<MarkdownText content={excerpt} />
 				</div>
 			</header>
 
 			{quote && (
-				<figure className="border-l-4 border-primary bg-accent px-8 py-8 sm:px-12">
-					<blockquote className="text-xl italic leading-snug tracking-tight sm:text-2xl md:text-3xl">
-						"{quote}"
+				<figure className="mx-auto max-w-[64ch] space-y-2">
+					<blockquote className="font-serif text-xl italic leading-snug">
+						“{quote}”
 					</blockquote>
 					{quoteAuthor && (
-						<figcaption className="mt-4 text-sm text-muted-foreground">
+						<figcaption className="text-sm text-muted-foreground">
 							— {quoteAuthor}
 						</figcaption>
 					)}
 				</figure>
 			)}
 
-			<div className="prose max-w-none space-y-6 font-sans leading-[1.8] text-foreground sm:space-y-8 md:space-y-12">
-				{children}
-			</div>
+			<div className="space-y-8">{children}</div>
 
-			<footer className="space-y-6">
+			<footer className="mx-auto max-w-[64ch] space-y-6">
 				<Separator />
 				<Button asChild variant="ghost" className="-ml-3">
 					<Link to={backLink} state={{ returnRow }}>

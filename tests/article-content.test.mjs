@@ -1,0 +1,51 @@
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import test from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import Markdown from "react-markdown";
+import { visit } from "unist-util-visit";
+import { runnerImport } from "vite";
+
+test("articles leave styling to the renderer, including raw HTML figures", () => {
+	const paths = readdirSync("src/content", { recursive: true }).filter((path) =>
+		path.endsWith(".md"),
+	);
+	assert.ok(paths.length > 0);
+	for (const path of paths) {
+		const source = readFileSync(resolve("src/content", path), "utf8");
+		// Inspect HTML nodes only. Code samples can still show CSS and class names.
+		function checkHtml() {
+			return (tree) => {
+				visit(tree, "html", (node) => {
+					assert.doesNotMatch(
+						node.value,
+						/<style\b|\s(?:style|class)\s*=/i,
+						path,
+					);
+				});
+			};
+		}
+		renderToStaticMarkup(
+			createElement(Markdown, { remarkPlugins: [checkHtml] }, source),
+		);
+	}
+});
+
+test("a figure preserves the image anchor and renders its linked caption once", async () => {
+	const {
+		module: { Prose },
+	} = await runnerImport("./src/registry/prose.tsx", {
+		resolve: { alias: { "@": resolve("src") } },
+	});
+	const content =
+		'<figure><img id="diagram" src="/graph.png" alt="Graph" /><figcaption>From <a href="https://example.com">source</a></figcaption></figure>';
+	const html = renderToStaticMarkup(createElement(Prose, { content }));
+	assert.equal(html.match(/<figcaption\b/g)?.length, 1);
+	assert.match(html, /<img[^>]+id="diagram"/);
+	assert.match(
+		html,
+		/<figcaption[^>]*>From <a[^>]*href="https:\/\/example.com"/,
+	);
+});

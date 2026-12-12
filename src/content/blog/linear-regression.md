@@ -108,8 +108,8 @@ y = 2 + 3*X + epsilon  # Generate y coordinates
 
 This code produces the following graph
 
-<figure class="flex flex-col items-center my-12">
-    <img src="/media/blog/linear-regression/scatter.png" alt="Scatter plot of generated data." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/blog/linear-regression/scatter.png" alt="Scatter plot of generated data." />
 </figure>
 
 It is pretty easy to see the linear relationship between this data, but there is no clear linear line that best fits this.
@@ -143,8 +143,8 @@ def OLS(X, y):
 
 Running this code on our generated data, calculating the RSS, and plotting our results, we can visualize how well our OLS line fits the data.
 
-<figure class="flex flex-col items-center my-12">
-    <img src="/media/blog/linear-regression/scatter-ols.png" alt="Scatter plot with OLS line." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/blog/linear-regression/scatter-ols.png" alt="Scatter plot with OLS line." />
 </figure>
 
 Pretty good!
@@ -184,8 +184,8 @@ def SVD_OLS(X, y):
 
 Running this code on our generated data, calculating the RSS, and plotting our results (along with the results from the OLS method), we can visualize how well our SVD line fits the data.
 
-<figure class="flex flex-col items-center my-12">
-    <img src="/media/blog/linear-regression/scatter-ols-svd.png" alt="Scatter plot with OLS and SVD lines." class="w-full max-w-3xl h-auto rounded-none shadow-2xl border border-foreground/5" />
+<figure>
+    <img src="/media/blog/linear-regression/scatter-ols-svd.png" alt="Scatter plot with OLS and SVD lines." />
 </figure>
 
 As you can see, the lines are exactly the same with the exact same RSS score. Thus, either option is viable for our randomly generated data!
