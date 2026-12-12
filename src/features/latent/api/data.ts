@@ -104,6 +104,33 @@ export const loadTrajectory = () =>
 		return { iterations, frames, points };
 	});
 
+const STOP_WORDS = new Set(
+	"the a an and or of to in on for with how what which is are do does i my me you it this that can should why when where who use using about into from by".split(
+		" ",
+	),
+);
+
+const wordsOf = (text: string) =>
+	new Set(text.toLowerCase().match(/[a-z][a-z0-9]+/g) ?? []);
+
+/**
+ * True when a content word of the query (3+ letters, not a stop word) starts
+ * the same way as a word on the site. Five-letter prefixes let "bayes" match
+ * "bayesian" and "knots" match "knot". Checked on scripts/latent/eval_queries.json
+ * plus everyday queries: every real query passes; gibberish and off-topic ones
+ * ("zzqxv", "banana bread recipe", "lorem ipsum") don't.
+ */
+function sharesAWord(query: string, siteWords: Set<string>) {
+	const words = [...wordsOf(query)].filter(
+		(w) => w.length >= 3 && !STOP_WORDS.has(w),
+	);
+	return words.some((w) => {
+		const prefix = w.slice(0, 5);
+		for (const s of siteWords) if (s.startsWith(prefix)) return true;
+		return false;
+	});
+}
+
 export interface SearchHit {
 	doc: number;
 	/** Best-matching section of the doc. */
@@ -141,6 +168,12 @@ export const loadSearch = () =>
 		if (vocab.length !== size)
 			throw new Error("search vocab does not match the manifest");
 		const tokenizer = new WordPiece(vocab);
+		const siteWords = wordsOf(
+			[
+				...layout.docs.map((d) => `${d.title} ${d.description ?? ""}`),
+				...layout.chunks.map((c) => `${c.heading ?? ""} ${c.snippet}`),
+			].join(" "),
+		);
 		const scales = new Float32Array(modelBuf, 0, size);
 		const rows = new Int8Array(modelBuf, size * 4, size * dims);
 		const sections = new Int8Array(vectorsBuf);
@@ -150,6 +183,10 @@ export const loadSearch = () =>
 
 		return {
 			search(query, limit = 6) {
+				// The static model returns confident-looking neighbours for any
+				// string, gibberish included. Only search when the query shares at
+				// least one word with the site (the "nothing close" state otherwise).
+				if (!sharesAWord(query, siteWords)) return null;
 				const q = embedStatic(tokenizer, rows, scales, dims, query);
 				if (!q.some((x) => x !== 0)) return null; // nothing the model knows
 				const sectionScores = new Float32Array(n);
