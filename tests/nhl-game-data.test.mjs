@@ -14,6 +14,7 @@ const hook = registerHooks({
 		return next(specifier, context);
 	},
 });
+const { teamLogoSources } = await import("../src/features/nhl/utils/logos.ts");
 const { normalizeDetail, normalizeGame } = await import(
 	"../src/features/nhl/utils/normalize.ts"
 );
@@ -55,6 +56,43 @@ const row = (count, prob, extra = {}) => ({
 	away_win_probability: 1 - prob,
 	model_version: "v1",
 	...extra,
+});
+
+const logos = "https://assets.nhle.com/logos/nhl/svg/";
+
+test("pregame teams use the right logo in each theme without repeating failed URLs", () => {
+	const { game } = normalizeGame({
+		status: "scheduled",
+		home_team: "Dallas Stars",
+		away_team: "St. Louis Blues",
+		play_by_play: null,
+	});
+	for (const team of [game.away, game.home]) {
+		const base = logos + team.abbrev;
+		assert.equal(team.logo, `${base}_light.svg`);
+		assert.equal(team.darkLogo, `${base}_dark.svg`);
+		for (const theme of ["light", "dark"]) {
+			assert.deepEqual(teamLogoSources(team, theme), [
+				`${base}_${theme}.svg`,
+				`${base}.svg`,
+			]);
+		}
+	}
+});
+
+test("a single NHL logo preserves alternate artwork before falling back to the team mark", () => {
+	assert.equal(game.away.darkLogo, fixture.awayTeam.darkLogo);
+	assert.equal(game.away.logo, `${logos}WSH_secondary_light.svg`);
+	const team = { ...game.away, darkLogo: null };
+	assert.deepEqual(teamLogoSources(team, "dark"), [
+		fixture.awayTeam.darkLogo,
+		`${logos}WSH_dark.svg`,
+		`${logos}WSH.svg`,
+	]);
+	assert.equal(
+		teamLogoSources({ ...team, darkLogo: "special.svg" }, "dark")[0],
+		"special.svg",
+	);
 });
 
 test("NHL 2026020485 excerpt preserves shots and counts saves plus goals, independently of descriptions", () => {
