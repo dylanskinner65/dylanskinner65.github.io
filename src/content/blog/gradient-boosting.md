@@ -43,7 +43,7 @@ $$
 f^* \approx \text{argmin}_{f\in\mathscr{F}}T(f) = \text{argmin}_{f\in\mathscr{F}}\frac{1}{N}\sum_{i=1}^{N}\mathscr{L}(f(\textbf{x}_i), y_i).
 $$
 
-With gradient boosting, what gradient descent does it it takes our current $f_k\in\mathscr{F}$ that tries to approximate $f^*$, and finds the next $f_{k+1}$ by
+With gradient boosting, what gradient descent does is it takes our current $f_k\in\mathscr{F}$ that tries to approximate $f^*$, and finds the next $f_{k+1}$ by
 
 $$
 f_{k+1} = f_k - \alpha_k DT(f_k)^T,
