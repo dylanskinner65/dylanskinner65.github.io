@@ -216,6 +216,7 @@ export function LiveNhlDashboard() {
 		canonicalUrl = "/live-nhl";
 	} else if (routeGameId && linked && gameDetail) {
 		const params = new URLSearchParams(searchParams);
+		if (view === "timeline") params.delete("view");
 		if (params.has("t") && clickedIndex === null) params.delete("t");
 		const query = params.toString();
 		canonicalUrl =

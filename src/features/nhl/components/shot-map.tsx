@@ -88,18 +88,24 @@ function GameShots({
 	onSelectPlay,
 	allowFullGame = true,
 }: ShotMapProps) {
-	const [mode, setMode] = useState(() => {
-		const initial =
-			activeIndex === null ? null : trajectory[activeIndex]?.event_type;
-		return initial === "BLOCKED-SHOT" || initial === "MISSED-SHOT"
+	// Follow selected attempts until the reader chooses an explicit filter.
+	const [outcomeFilter, setMode] = useState<string | null>(null);
+	const activeType =
+		activeIndex === null ? null : trajectory[activeIndex]?.event_type;
+	const mode =
+		outcomeFilter ??
+		(activeType === "BLOCKED-SHOT" || activeType === "MISSED-SHOT"
 			? "All attempts"
-			: "On target";
-	});
+			: "On target");
 	const [expanded, setExpanded] = useState(false);
 	const [team, setTeam] = useState("");
 	const [period, setPeriod] = useState("");
 	const [type, setType] = useState("");
-	const shots = shotsThrough(game, trajectory, activeIndex);
+	const shots = shotsThrough(
+		game,
+		trajectory,
+		allowFullGame ? null : activeIndex,
+	);
 	const periods = [...new Set(shots.map((shot) => periodLabel(shot.play)))];
 	const types = [
 		...new Set(shots.map((shot) => shot.play.shotType ?? "Unspecified")),
@@ -204,7 +210,7 @@ function GameShots({
 							setTeam("");
 							setType("");
 							setPeriod("");
-							setMode("On target");
+							setMode(null);
 						}}
 					>
 						Reset
@@ -231,7 +237,7 @@ function GameShots({
 											r="3"
 											fill="transparent"
 											stroke="transparent"
-											strokeWidth="6"
+											strokeWidth="12"
 											vectorEffect="non-scaling-stroke"
 										/>
 										<circle
@@ -300,7 +306,7 @@ function GameShots({
 					<select
 						aria-label="Inspect attempt"
 						className={`${control} w-0 flex-1 truncate @3xl:w-48`}
-						value=""
+						value={selected?.index ?? ""}
 						onChange={(event) => onSelectPlay(Number(event.target.value))}
 					>
 						<option disabled value="">
@@ -325,10 +331,10 @@ function GameShots({
 						type="button"
 						variant="link"
 						className="min-h-11 px-1"
-						aria-label="Show all plays"
+						aria-label="Clear selected attempt"
 						onClick={() => onSelectPlay(null)}
 					>
-						All plays
+						Clear
 					</Button>
 				)}
 			</div>

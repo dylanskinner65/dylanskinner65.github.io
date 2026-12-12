@@ -76,7 +76,8 @@ export function gamePath(
 	const params = new URLSearchParams();
 	if (eventId !== undefined) params.set("t", `e${eventId}`);
 	if (view !== "timeline") params.set("view", view);
-	return `/live-nhl/game/${encodeURIComponent(id)}/${gameSlug(away, home)}${params.size ? `?${params}` : ""}`;
+	const query = params.toString();
+	return `/live-nhl/game/${encodeURIComponent(id)}/${gameSlug(away, home)}${query ? `?${query}` : ""}`;
 }
 
 export function parseMoment(value: string | null): number | null {
