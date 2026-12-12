@@ -209,6 +209,7 @@ export function MonthlyTrend({
 							<TableRow
 								key={row.month}
 								data-state={row.month === month ? "selected" : undefined}
+								aria-current={row.month === month ? "true" : undefined}
 							>
 								<TableHead
 									scope="row"

@@ -35,6 +35,7 @@ function Results({ rows }: { rows: PerformanceRow[] }) {
 	const {
 		version,
 		versions,
+		available,
 		firstAvailable,
 		month,
 		months,
@@ -87,6 +88,7 @@ function Results({ rows }: { rows: PerformanceRow[] }) {
 							{checkpoints.map((c) => (
 								<option value={c.id} key={c.id}>
 									{c.label}
+									{!available.has(c.id) && " (no data)"}
 								</option>
 							))}
 						</select>
@@ -160,9 +162,7 @@ function Results({ rows }: { rows: PerformanceRow[] }) {
 					{firstAvailable && (
 						<Button
 							variant="outline"
-							onClick={() =>
-								changeFilter({ checkpoint: firstAvailable.id, month: "all" })
-							}
+							onClick={() => changeFilter({ checkpoint: firstAvailable.id })}
 						>
 							Show results for this version
 						</Button>

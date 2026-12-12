@@ -85,6 +85,9 @@ test("monthly results keep their own sample, exclude pooled rows, and sort by UT
 });
 
 test("missing checkpoints or months never borrow another sample", () => {
+	const december = select("month=2025-12&checkpoint=closing");
+	assert.deepEqual([...december.available], ["pregame"]);
+	assert.equal(december.firstAvailable.id, "pregame");
 	for (const search of [
 		"checkpoint=intermission_1",
 		"month=2025-12&checkpoint=closing",
@@ -155,6 +158,21 @@ test("a successful empty refresh is distinct from missing deployment and incompl
 	);
 });
 
+test("a nightly refresh between pages never mixes results", async () => {
+	let offset = 0;
+	await assert.rejects(
+		query(async () => {
+			const item = offset
+				? { ...later, updated_at: "2026-03-01T12:00:00Z" }
+				: pooled;
+			const range = `${offset}-${offset}/2`;
+			offset++;
+			return Response.json([item], { headers: { "content-range": range } });
+		}),
+		/refreshed/,
+	);
+});
+
 test("incompatible JSON and mismatched pairs become fetch errors", async () => {
 	const paired = {
 		...pooled,
@@ -166,6 +184,7 @@ test("incompatible JSON and mismatched pairs become fetch errors", async () => {
 		{ ...paired, bookmaker: null },
 		{ ...paired, bookmaker: { ...paired.bookmaker, n: 2 } },
 		{ ...paired, model: { ...paired.model, log_loss: null } },
+		{ ...paired, calibration: [] },
 		{ ...paired, calibration: [{ ...paired.calibration[0], observed: 100 }] },
 	]) {
 		await assert.rejects(

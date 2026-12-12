@@ -4,7 +4,7 @@ export const checkpoints = [
 	{
 		id: "pregame",
 		label: "Pregame",
-		detail: "The first prediction from daily setup.",
+		detail: "The first prediction from daily setup before the scheduled start.",
 	},
 	{
 		id: "closing",
@@ -77,14 +77,17 @@ export function selectResults(rows: PerformanceRow[], params: URLSearchParams) {
 	);
 	const version = params.get("version") ?? versions[0];
 	const versionRows = rows.filter((row) => row.model_version === version);
-	const firstAvailable = checkpoints.find((c) =>
-		versionRows.some((row) => row.checkpoint === c.id && row.month === "all"),
+	const month = params.get("month") ?? "all";
+	const available = new Set(
+		versionRows
+			.filter((row) => row.month === month)
+			.map((row) => row.checkpoint),
 	);
+	const firstAvailable = checkpoints.find((c) => available.has(c.id));
 	const checkpoint =
 		checkpoints.find((c) => c.id === params.get("checkpoint")) ??
 		firstAvailable ??
 		checkpoints[0];
-	const month = params.get("month") ?? "all";
 	const months = [
 		...new Set(versionRows.map((row) => row.month).filter((m) => m !== "all")),
 	]
@@ -94,6 +97,7 @@ export function selectResults(rows: PerformanceRow[], params: URLSearchParams) {
 	return {
 		version,
 		versions,
+		available,
 		firstAvailable,
 		checkpoint,
 		month,
@@ -149,6 +153,7 @@ function validRow(row: PerformanceRow) {
 				paired_model.n === bookmaker.n &&
 				paired_model.n <= model.n)) &&
 		Array.isArray(calibration) &&
+		calibration.reduce((sum, bin) => sum + bin.n, 0) === model.n &&
 		calibration.every(
 			(bin) =>
 				Number.isInteger(bin.bin) &&
@@ -182,6 +187,10 @@ export async function loadPerformance(
 		if (!data || (!data.length && count && count > rows.length))
 			throw new Error("Incomplete performance results");
 		if (!data.every(validRow)) throw new Error("Invalid performance results");
+		// A nightly refresh replaces every row in one transaction. Never mix
+		// pages from different refreshes when reading past the API row cap.
+		if (rows.length && rows[0].updated_at !== data[0]?.updated_at)
+			throw new Error("Performance results refreshed while reading");
 		rows.push(...data);
 		if (count === null || rows.length >= count) return rows;
 	}
