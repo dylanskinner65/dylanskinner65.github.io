@@ -65,7 +65,7 @@ export function Project() {
 			contentError={error}
 			onRetryContent={retry}
 			fallbackExcerpt="Project exploration."
-			backLink={`/projects${pageSearch(projectPages.pageOf(project.slug))}#${project.slug}`}
+			backLink={`/projects${pageSearch(projectPages.pageOf(project.slug))}`}
 			backLabel="Back to Projects"
 			beforeArticle={project.slug === "nhl-predictor" && <NhlPredictorCta />}
 		/>

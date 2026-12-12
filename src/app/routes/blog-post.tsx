@@ -16,7 +16,7 @@ export function BlogPost() {
 	return (
 		<MarkdownPage
 			item={post}
-			backLink={`/blog${pageSearch(blogPages.pageOf(post.slug))}#${post.slug}`}
+			backLink={`/blog${pageSearch(blogPages.pageOf(post.slug))}`}
 			content={content}
 			contentError={error}
 			onRetryContent={retry}

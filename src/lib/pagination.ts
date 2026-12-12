@@ -27,5 +27,6 @@ export function pageSearch(page: number, search = "") {
 	const params = new URLSearchParams(search);
 	if (page === 1) params.delete("page");
 	else params.set("page", String(page));
-	return params.size ? `?${params}` : "";
+	const query = params.toString();
+	return query ? `?${query}` : "";
 }

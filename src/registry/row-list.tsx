@@ -41,8 +41,9 @@ export function RowList({ entries }: { entries: RowEntry[] }) {
 		previous.current = location;
 		// Search results have no row anchors. Keep focus in the search field.
 		if (!firstRow.current?.id) return;
-		if (location.hash) {
-			const row = document.getElementById(location.hash.slice(1));
+		// A URL fragment would also jump back to this row on later Back visits.
+		if (navigation === "PUSH" && location.state?.returnRow) {
+			const row = document.getElementById(location.state.returnRow);
 			row?.focus({ preventScroll: true });
 			row?.scrollIntoView({ block: "center" });
 		} else if (navigation === "PUSH") {
