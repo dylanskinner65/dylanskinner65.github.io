@@ -78,6 +78,8 @@ export interface LatentSpaceProps {
 	/** Allow wheel/pinch zoom (off where the map sits in a scrolling page). */
 	zoom?: boolean;
 	onSelect?: (chunk: number) => void;
+	/** Last line of the hover card: what a click on a dot does. */
+	selectHint?: string;
 	/** Called when WebGL is unavailable, so the page can show a list instead. */
 	onUnsupported?: () => void;
 	className?: string;
@@ -97,6 +99,7 @@ export function LatentSpace({
 	replayKey = 0,
 	zoom = false,
 	onSelect,
+	selectHint = "click to open",
 	onUnsupported,
 	className,
 }: LatentSpaceProps) {
@@ -129,7 +132,6 @@ export function LatentSpace({
 		renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 		renderer.setClearColor(0x000000, 0);
 		mount.appendChild(renderer.domElement);
-		renderer.domElement.style.touchAction = "pan-y";
 
 		const { chunks, edges } = layout;
 		const n = chunks.length;
@@ -151,6 +153,10 @@ export function LatentSpace({
 		controls.maxDistance = 6;
 		controls.autoRotate = !reduceMotion;
 		controls.autoRotateSpeed = 0.45;
+		// OrbitControls sets touch-action: none on the canvas, which stops a
+		// vertical swipe that starts on the map from scrolling the page. Let the
+		// browser keep vertical pans; a sideways drag still turns the map.
+		renderer.domElement.style.touchAction = "pan-y";
 		let resumeTimer = 0;
 		controls.addEventListener("start", () => {
 			controls.autoRotate = false;
@@ -491,7 +497,12 @@ export function LatentSpace({
 	const doc = chunk ? layout.docs[chunk.doc] : null;
 
 	return (
-		<div ref={mountRef} className={cn("relative overflow-hidden", className)}>
+		<div
+			ref={mountRef}
+			role="img"
+			aria-label={`Map of ${layout.chunks.length} sections of ${layout.docs.length} posts, projects and talks, placed so that similar sections sit close together.`}
+			className={cn("relative overflow-hidden", className)}
+		>
 			<span
 				ref={statusRef}
 				aria-hidden="true"
@@ -520,7 +531,7 @@ export function LatentSpace({
 							§ <MarkdownText content={chunk.heading} />
 						</div>
 					)}
-					<div className="mt-1 text-muted-foreground">click to open</div>
+					<div className="mt-1 text-muted-foreground">{selectHint}</div>
 				</div>
 			)}
 		</div>
