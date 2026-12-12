@@ -128,6 +128,8 @@ function matches(
 	const number = (id: number | null, teamId: number) =>
 		roster.find((p) => p.teamId === teamId && p.id === id)?.number;
 	const team = game[side].abbrev;
+	if (play.event_type === "DELAYED-PENALTY" && description === team)
+		return true;
 	if (!description.startsWith(`${team} `)) return false;
 	if (play.event_type === "FACEOFF") {
 		const opponent = side === "home" ? game.away : game.home;
@@ -215,13 +217,13 @@ function onIce(
 	return players;
 }
 
-function time(
+function applyIceTimes(
 	players: IcePlayer[],
 	shifts: IceReports[Side],
 	seconds: number,
 	play?: PlayEvent,
 ) {
-	if (!shifts || shifts.through < seconds) return;
+	if (!shifts || shifts.through < seconds) return true;
 	// The horn, whistle and goal belong to the departing shift. The drop
 	// of the puck at the same instant belongs to the arriving shift.
 	const restart =
@@ -236,13 +238,15 @@ function time(
 			if (play && (restart ? seconds < end : start < seconds && seconds <= end))
 				p.shift = seconds - start;
 		}
-		if (
-			!play ||
-			p.shift != null ||
-			spans.some((s) => s.start === seconds || s.end === seconds)
-		)
-			p.toi = total;
+		if (play && p.shift === null) {
+			// A change can coincide with a recorded hit or shot. If neither
+			// shift touches this second, the two reports contradict each other.
+			if (spans.some((s) => s.start === seconds)) p.shift = 0;
+			else if (!spans.some((s) => s.end === seconds)) return false;
+		}
+		p.toi = total;
 	}
+	return true;
 }
 
 // Only attribute a power play when ordinary minors fully explain the
@@ -360,8 +364,11 @@ export function lineup(
 		!play && isFinal(game)
 			? Math.max(seconds, data?.[side]?.through ?? 0)
 			: seconds;
-	time(away, data?.away, end("away"), play);
-	time(home, data?.home, end("home"), play);
+	if (
+		!applyIceTimes(away, data?.away, end("away"), play) ||
+		!applyIceTimes(home, data?.home, end("home"), play)
+	)
+		return unavailable;
 	const result: IceLineup = {
 		mode: play ? "play" : "box",
 		away: { players: away, penalties: [] },

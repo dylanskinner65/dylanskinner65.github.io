@@ -227,6 +227,28 @@ test("e151 at the same clock uses the new skaters, faceoff result and continuing
 	assert.deepEqual(away.penalties, []);
 });
 
+test("a player can arrive at the play but a contradictory shift rules out the lineup", async (t) => {
+	const reports = await load(t);
+	const shifts = reports.home.byNumber[73];
+	shifts[1] = { start: 439, end: 470 };
+	const arriving = lineup(game, detail, reports, goalIndex);
+	assert.equal(find(arriving.home, 73).shift, 0);
+	shifts[1] = { start: 440, end: 470 };
+	assert.equal(lineup(game, detail, reports, goalIndex).mode, "unavailable");
+	// An incomplete report supplies no contradictory evidence.
+	reports.home.through = 438;
+	assert.equal(lineup(game, detail, reports, goalIndex).mode, "play");
+});
+
+test("delayed penalties can name only the team in the play report", async (t) => {
+	const plays = [
+		play(148, "delayed-penalty", "07:19", { eventOwnerTeamId: 1 }, "1351"),
+	];
+	const data = normalizeDetail(game, { ...feed, plays }, []);
+	const reports = await load(t, { PL: row(32, "DELPEN", "NJD", goal, bruins) });
+	assert.equal(lineup(game, data, reports, 0).mode, "play");
+});
+
 test("no selection keeps the whole roster and ignores shootout scoring, even without PL", async (t) => {
 	const reports = await load(t, { PL: null, TV: null });
 	const shootout = {
