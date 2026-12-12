@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { GameSchedule } from "@/features/nhl/components/game-schedule";
+import { OnTheIce } from "@/features/nhl/components/on-the-ice";
 import { PlayFeed } from "@/features/nhl/components/play-feed";
 import { Replay } from "@/features/nhl/components/replay";
 import {
@@ -80,9 +81,11 @@ export function LiveNhlDashboard() {
 	const [expandedPeriods, setExpandedPeriods] = useState<
 		Record<number, boolean>
 	>({});
+	const ice = useRef<HTMLDivElement>(null);
 	const [hovered, setHovered] = useState<{
 		gameId: number;
 		eventId: number;
+		iceHeight?: number;
 	} | null>(null);
 	const [shareFeedback, setShareFeedback] = useState("");
 	const shareTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -143,12 +146,20 @@ export function LiveNhlDashboard() {
 			? eventIndex(plays, hovered.eventId)
 			: null;
 	const activeIndex = hoveredIndex ?? clickedIndex;
-	const setHoveredIndex = (index: number | null) => {
+	const setHoveredIndex = (index: number | null, fromFeed = false) => {
 		const play = index === null ? null : plays[index];
 		if (!play || selectedGameId === null) {
 			setHovered(null);
 		} else if (hoveredIndex !== index) {
-			setHovered({ gameId: selectedGameId, eventId: play.eventId });
+			// A shorter preview (especially a missing lineup) must not move
+			// the feed out from under the pointer that triggered it.
+			setHovered({
+				gameId: selectedGameId,
+				eventId: play.eventId,
+				iceHeight: fromFeed
+					? ice.current?.getBoundingClientRect().height
+					: undefined,
+			});
 		}
 	};
 	const setSelection = (index: number | null, nextView: GameView) => {
@@ -610,6 +621,25 @@ export function LiveNhlDashboard() {
 										onSelectPlay={setClickedIndex}
 									/>
 								)}
+								{hasPlays && !isPregame(selectedGame) && (
+									<div
+										ref={ice}
+										style={{
+											height:
+												hoveredIndex !== null ? hovered?.iceHeight : undefined,
+										}}
+										className="overflow-y-auto"
+									>
+										<OnTheIce
+											key={`ice-${selectedGame.game_id}`}
+											game={selectedGame}
+											detail={gameDetail}
+											activeIndex={activeIndex}
+											isPolling={isPolling}
+											offline={offline}
+										/>
+									</div>
+								)}
 								{unverified && (
 									<p className="border-t py-3 text-xs leading-relaxed text-muted-foreground">
 										{upcoming
@@ -692,7 +722,7 @@ export function LiveNhlDashboard() {
 											onTogglePeriod={togglePeriod}
 											onExpandAll={() => setExpandedPeriods({})}
 											onCollapseAll={collapseAllPeriods}
-											onHoverPlay={setHoveredIndex}
+											onHoverPlay={(index) => setHoveredIndex(index, true)}
 											onSelectPlay={setClickedIndex}
 										/>
 										<TeamStats

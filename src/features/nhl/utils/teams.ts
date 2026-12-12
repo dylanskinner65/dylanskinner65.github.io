@@ -82,6 +82,14 @@ export const getTeamAbbreviation = (teamName: string): string => {
 	return TEAM_ABBREVIATIONS[teamName] || teamName.substring(0, 3).toUpperCase();
 };
 
+export function teamNickname(team: Team) {
+	return (
+		team.name.match(
+			/(?:Red Wings|Maple Leafs|Golden Knights|Blue Jackets|Hockey Club|\S+)$/,
+		)?.[0] ?? team.abbrev
+	);
+}
+
 const luminance = (hex: string): number => {
 	const [r, g, b] = [1, 3, 5].map((i) => {
 		const v = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
@@ -124,6 +132,19 @@ export const readableTeamColor = (
 
 function palette(team: Team) {
 	return TEAM_COLORS[team.abbrev] ?? TEAM_COLORS[TEAM_ABBREVIATIONS[team.name]];
+}
+
+// Credits appear in separate team tables, so keep the primary kit even
+// when the chart needs an alternate colour to distinguish the two sides.
+export function creditColors(team: Team, theme: "dark" | "light") {
+	const colors = palette(team);
+	if (!colors) return { mark: "var(--primary)", ink: "var(--primary)" };
+	const dark = theme === "dark";
+	const mark = dark ? (colors.dark ?? colors.main) : colors.main;
+	return {
+		mark,
+		ink: readableTeamColor(mark, dark ? "#141821" : "#ffffff", 6),
+	};
 }
 
 // Check the colours after contrast adjustment. Two different navies, for

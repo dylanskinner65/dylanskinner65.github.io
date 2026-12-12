@@ -5,6 +5,7 @@ import {
 	scoreboardState,
 	startTime,
 } from "@/features/nhl/utils/plays";
+import { teamNickname } from "@/features/nhl/utils/teams";
 import { cn } from "@/lib/utils";
 
 function percentage(value: number) {
@@ -24,10 +25,7 @@ function TeamLine({
 	pregame: boolean;
 	score?: number;
 }) {
-	const nickname =
-		team.name.match(
-			/(?:Red Wings|Maple Leafs|Golden Knights|Blue Jackets|Hockey Club|\S+)$/,
-		)?.[0] ?? team.abbrev;
+	const nickname = teamNickname(team);
 	return (
 		<div
 			className={cn(
