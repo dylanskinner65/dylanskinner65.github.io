@@ -590,9 +590,11 @@ export function LiveNhlDashboard() {
 					{hasPlays && (
 						<div className="mt-5 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] xl:gap-14">
 							<PlayFeed
+								hideFuture={hideFuture}
 								trajectory={
 									hideFuture ? plays.slice(0, clickedIndex + 1) : plays
 								}
+								key={selectedGame.game_id}
 								selectedGame={selectedGame}
 								activeIndex={activeIndex}
 								clickedIndex={clickedIndex}

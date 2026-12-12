@@ -1,7 +1,10 @@
 import { StatRow } from "@/features/nhl/components/stat-row";
-import { TeamLogo } from "@/features/nhl/components/team-logo";
 import type { Game, GameDetail } from "@/features/nhl/types";
-import { getAggregatedStats, playClock } from "@/features/nhl/utils/plays";
+import { isLiveStatus } from "@/features/nhl/utils/links";
+import {
+	getAggregatedStats,
+	scoreboardState,
+} from "@/features/nhl/utils/plays";
 
 interface TeamStatsProps {
 	gameDetail: GameDetail;
@@ -27,36 +30,80 @@ export function TeamStats({
 	activeIndex,
 }: TeamStatsProps) {
 	const stats = getAggregatedStats(gameDetail, selectedGame, activeIndex);
-	const play =
-		activeIndex === null ? undefined : gameDetail.trajectory[activeIndex];
+	const { clock, live } = scoreboardState(
+		selectedGame,
+		gameDetail,
+		activeIndex,
+		isLiveStatus(selectedGame.status),
+	);
+	const date = new Date(selectedGame.start_time).toLocaleDateString("en-US", {
+		timeZone: "America/New_York",
+		month: "short",
+		day: "numeric",
+		year: "numeric",
+	});
 	return (
-		<section>
-			<div className="mb-3 flex items-center justify-between">
-				<h2 className="font-serif text-xl italic tracking-tight sm:text-2xl">
+		<section aria-labelledby="team-stats">
+			<div className="flex min-h-12 items-center justify-between gap-2 border-b">
+				<h2
+					id="team-stats"
+					className="font-serif text-xl italic tracking-tight sm:text-2xl"
+				>
 					Team stats
 				</h2>
-				<span className="text-xs text-muted-foreground">
-					{play ? `Through ${playClock(play)}` : "Game totals"}
+				<span className="text-right text-xs text-muted-foreground">
+					{live
+						? "Live · "
+						: activeIndex !== null && !clock.startsWith("Final")
+							? "Through "
+							: ""}
+					<span className={clock.includes("·") ? "font-mono" : undefined}>
+						{clock}
+					</span>
 				</span>
 			</div>
-			<div className="flex items-center justify-between border-y py-2 text-sm font-medium">
-				<span className="flex items-center gap-2">
-					<TeamLogo team={selectedGame.away} className="size-6" />
-					{selectedGame.away.abbrev}
-				</span>
-				<span className="flex items-center gap-2">
-					{selectedGame.home.abbrev}
-					<TeamLogo team={selectedGame.home} className="size-6" />
-				</span>
-			</div>
-			{rows.map(([key, label]) => (
-				<StatRow
-					key={key}
-					label={label}
-					awayVal={stats.away[key]}
-					homeVal={stats.home[key]}
-				/>
-			))}
+			<table aria-labelledby="team-stats" className="w-full table-fixed">
+				<thead>
+					<tr className="h-11 border-b text-xs">
+						<th
+							scope="col"
+							className="w-1/5 text-left font-medium"
+							style={{ color: "var(--away)" }}
+						>
+							<span className="sr-only">Away team </span>
+							{selectedGame.away.abbrev}
+						</th>
+						<th scope="col" className="font-normal text-muted-foreground">
+							<span className="sr-only">Statistic</span>
+							<time
+								aria-hidden="true"
+								className="font-mono"
+								dateTime={selectedGame.start_time}
+							>
+								{date}
+							</time>
+						</th>
+						<th
+							scope="col"
+							className="w-1/5 text-right font-medium"
+							style={{ color: "var(--home)" }}
+						>
+							<span className="sr-only">Home team </span>
+							{selectedGame.home.abbrev}
+						</th>
+					</tr>
+				</thead>
+				<tbody>
+					{rows.map(([key, label]) => (
+						<StatRow
+							key={key}
+							label={label}
+							awayVal={stats.away[key]}
+							homeVal={stats.home[key]}
+						/>
+					))}
+				</tbody>
+			</table>
 		</section>
 	);
 }

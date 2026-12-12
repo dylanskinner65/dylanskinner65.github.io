@@ -247,7 +247,7 @@ export function WinProbabilityChart({
 		final || !play.prediction
 			? null
 			: `${(play.prediction.away_win_probability * 100).toFixed(1)}%`;
-	const change = final ? null : playChange(detail, index);
+	const change = final ? null : playChange(play, detail.trajectory[index - 1]);
 	const shot =
 		shotMap && activeIndex !== null ? shotForPlay(game, play, index) : null;
 	const title =
