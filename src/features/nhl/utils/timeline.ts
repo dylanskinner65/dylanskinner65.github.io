@@ -120,20 +120,33 @@ export function nearestPlay(
 	return goal ?? nearest;
 }
 
-export function playChange(detail: GameDetail, index: number) {
-	const play = detail.trajectory[index];
-	const previous = detail.trajectory[index - 1];
-	const before = previous ? previous.prediction : detail.pregame;
+function observation(play: PlayEvent) {
+	const { prediction } = play;
+	if (
+		play.probabilityState !== "snapshot" ||
+		play.alignment !== "event_id" ||
+		prediction?.event_id !== play.eventId ||
+		prediction.prediction_source !== "live" ||
+		isResult(play)
+	)
+		return null;
+	return prediction;
+}
+
+/** A feed revision can remove a play between two otherwise aligned IDs.
+ * Require adjacent observations both here and in the tracker's feed. */
+export function playChange(play: PlayEvent, previous?: PlayEvent) {
+	if (!previous || play.snapshotSpan !== 1) return null;
+	const before = observation(previous);
+	const after = observation(play);
 	if (
 		!before ||
-		!play.prediction ||
-		isResult(play) ||
-		play.snapshotSpan !== 1 ||
-		play.alignment !== "event_id" ||
-		previous?.alignment === "event_count"
+		!after ||
+		after.event_count !== before.event_count + 1 ||
+		after.model_version !== before.model_version
 	)
 		return null;
 	const from = before.away_win_probability * 100;
-	const to = play.prediction.away_win_probability * 100;
-	return { from, to, delta: Math.round((to - from) * 10) / 10 };
+	const to = after.away_win_probability * 100;
+	return { from, to, delta: Number((to - from).toFixed(1)) };
 }

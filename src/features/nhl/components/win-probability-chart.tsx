@@ -244,7 +244,7 @@ export function WinProbabilityChart({
 		final || !play.prediction
 			? null
 			: `${(play.prediction.away_win_probability * 100).toFixed(1)}%`;
-	const change = final ? null : playChange(detail, index);
+	const change = final ? null : playChange(play, detail.trajectory[index - 1]);
 	const title = final && activeIndex === null ? score : playTitle(play, game);
 	const readout = `Play ${index + 1}. ${clock}, ${score}, ${play.description}. ${final ? "Final" : `${away} win probability ${value ?? ""} ${probabilityLabel(play)}`}${change ? `. Change of ${change.delta.toFixed(1)} percentage points` : ""}`;
 	const offScale = goals.some((goal) => goal.y == null);
