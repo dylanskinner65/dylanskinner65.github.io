@@ -58,6 +58,14 @@ test("canonical game and stable event links", () => {
 		links.gamePath(2026020485, "COL", "DAL", 52),
 		"/live-nhl/game/2026020485/col-dal?t=e52",
 	);
+	assert.equal(
+		links.gamePath(2026020485, "COL", "DAL", 52, "shots"),
+		"/live-nhl/game/2026020485/col-dal?t=e52&view=shots",
+	);
+	assert.equal(
+		links.gamePath(2026020485, "COL", "DAL", undefined, "shots"),
+		"/live-nhl/game/2026020485/col-dal?view=shots",
+	);
 	assert.equal(links.parseMoment("e52"), 52);
 	for (const value of [null, "52", "e-1", "e1.2", "e9007199254740992"])
 		assert.equal(links.parseMoment(value), null);

@@ -31,10 +31,12 @@ import {
 	PregameComparison,
 	Scoreboard,
 } from "@/features/nhl/components/scoreboard";
+import { ShotMap } from "@/features/nhl/components/shot-map";
 import { TeamStats } from "@/features/nhl/components/team-stats";
 import { WinProbabilityChart } from "@/features/nhl/components/win-probability-chart";
 import { useLiveNhl } from "@/features/nhl/hooks/use-live-nhl";
 import {
+	type GameView,
 	gamePath,
 	isNhlDate,
 	NHL_SITE_URL,
@@ -92,6 +94,8 @@ export function LiveNhlDashboard() {
 	} = useLiveNhl({ date, routeGameId, isPolling });
 
 	// Chart and play-log selection. The clicked play lives in the URL (?t=e<eventId>).
+	const view: GameView =
+		searchParams.get("view") === "shots" ? "shots" : "timeline";
 	const momentId = parseMoment(searchParams.get("t"));
 	const plays = gameDetail?.trajectory ?? [];
 	const clickedIndex = eventIndex(plays, momentId);
@@ -118,10 +122,12 @@ export function LiveNhlDashboard() {
 			setHovered({ gameId: selectedGameId, eventId: play.eventId });
 		}
 	};
-	const setClickedIndex = (index: number | null) => {
+	const setSelection = (index: number | null, nextView: GameView) => {
 		if (!selectedGame) return;
 		setHovered(null);
 		const params = new URLSearchParams(searchParams);
+		if (nextView === "timeline") params.delete("view");
+		else params.set("view", nextView);
 		if (index === null) {
 			params.delete("t");
 			setHiddenGame(null);
@@ -145,6 +151,7 @@ export function LiveNhlDashboard() {
 		);
 	};
 
+	const setClickedIndex = (index: number | null) => setSelection(index, view);
 	const clearMoment = useEffectEvent((event: KeyboardEvent) => {
 		if (event.key !== "Escape" || event.defaultPrevented) return;
 		if (clickedIndex !== null) setClickedIndex(null);
@@ -224,6 +231,7 @@ export function LiveNhlDashboard() {
 				selectedGame.away.abbrev,
 				selectedGame.home.abbrev,
 				event?.eventId,
+				view,
 			);
 		const text = state.upcoming
 			? `${selectedGame.away.abbrev} at ${selectedGame.home.abbrev}, ${startTime(selectedGame)}`
@@ -269,6 +277,22 @@ export function LiveNhlDashboard() {
 				<h1 className="font-serif text-3xl italic tracking-tight sm:text-4xl">
 					Live NHL
 				</h1>
+				{hasPlays && (
+					<fieldset className="order-last mt-2 flex w-full rounded-lg bg-muted p-1 sm:order-none sm:mt-0 sm:w-auto">
+						<legend className="sr-only">Game view</legend>
+						{(["timeline", "shots"] as const).map((option) => (
+							<button
+								key={option}
+								type="button"
+								aria-pressed={view === option}
+								onClick={() => setSelection(clickedIndex, option)}
+								className="min-h-11 flex-1 rounded-md px-4 text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-pressed:bg-card aria-pressed:text-foreground"
+							>
+								{option === "timeline" ? "Timeline" : "Shot map"}
+							</button>
+						))}
+					</fieldset>
+				)}
 				<div className="text-right">
 					<button
 						type="button"
@@ -353,6 +377,15 @@ export function LiveNhlDashboard() {
 						activeIndex={activeIndex}
 						isGameLive={isGameLive}
 					/>
+					{view === "shots" && hasPlays && (
+						<ShotMap
+							game={selectedGame}
+							trajectory={plays}
+							activeIndex={clickedIndex}
+							onSelectPlay={setClickedIndex}
+							allowFullGame={!hideFuture}
+						/>
+					)}
 					{upcoming ? (
 						<div className="border-t">
 							<PregameComparison
@@ -363,6 +396,7 @@ export function LiveNhlDashboard() {
 						</div>
 					) : (
 						<WinProbabilityChart
+							shotMap={view === "shots"}
 							gameDetail={gameDetail}
 							selectedGame={selectedGame}
 							activeIndex={activeIndex}

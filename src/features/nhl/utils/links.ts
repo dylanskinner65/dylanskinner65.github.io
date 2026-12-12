@@ -62,13 +62,19 @@ export function gameSlug(away: string, home: string): string {
 	return `${away}-${home}`.toLowerCase();
 }
 
+export type GameView = "timeline" | "shots";
+
 export function gamePath(
 	id: string | number,
 	away: string,
 	home: string,
 	eventId?: number,
+	view: GameView = "timeline",
 ): string {
-	return `/live-nhl/game/${encodeURIComponent(id)}/${gameSlug(away, home)}${eventId === undefined ? "" : `?t=e${eventId}`}`;
+	const params = new URLSearchParams();
+	if (eventId !== undefined) params.set("t", `e${eventId}`);
+	if (view !== "timeline") params.set("view", view);
+	return `/live-nhl/game/${encodeURIComponent(id)}/${gameSlug(away, home)}${params.size ? `?${params}` : ""}`;
 }
 
 export function parseMoment(value: string | null): number | null {
