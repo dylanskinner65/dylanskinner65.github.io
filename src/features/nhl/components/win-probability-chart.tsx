@@ -1,25 +1,18 @@
-import { Clock } from "lucide-react";
 import type React from "react";
 import { useRef } from "react";
-import {
-	Empty,
-	EmptyDescription,
-	EmptyHeader,
-	EmptyMedia,
-	EmptyTitle,
-} from "@/components/ui/empty";
 import type { Game, GameDetail } from "@/features/nhl/types";
 import {
 	getCoordinates,
+	isResult,
 	playClock,
 	probabilityLabel,
 } from "@/features/nhl/utils/plays";
-import { getTeamColor, teamInkVars } from "@/features/nhl/utils/teams";
 
 interface WinProbabilityChartProps {
 	gameDetail: GameDetail;
 	selectedGame: Game;
 	activeIndex: number | null;
+	readoutIndex: number | null;
 	onHoverPlay: (index: number | null) => void;
 	onSelectPlay: (index: number | null) => void;
 }
@@ -28,6 +21,7 @@ export function WinProbabilityChart({
 	gameDetail,
 	selectedGame,
 	activeIndex,
+	readoutIndex,
 	onHoverPlay,
 	onSelectPlay,
 }: WinProbabilityChartProps) {
@@ -59,6 +53,10 @@ export function WinProbabilityChart({
 		activeIndex !== null
 			? coords.find((point) => point.idx === activeIndex)
 			: null;
+
+	// Moving over the feed must not insert or resize content above the hovered row.
+	const readout =
+		readoutIndex === null ? undefined : gameDetail.trajectory[readoutIndex];
 
 	// Handle chart pointer interactions
 	const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
@@ -128,11 +126,14 @@ export function WinProbabilityChart({
 	};
 
 	return (
-		<div className="bg-foreground/[0.01] border border-foreground/5 rounded-2xl p-4 md:p-6 relative">
-			<h3 className="mb-4 font-serif text-lg italic">Win Probability</h3>
+		<div className="relative border-t py-4">
+			<h2 className="mb-2 font-serif text-xl italic tracking-tight sm:text-2xl">
+				Win probability
+			</h2>
 			{hasCurve && (
 				<p className="text-xs text-muted-foreground mb-2">
-					Dots mark goals. Estimates can span multiple plays.{" "}
+					{selectedGame.home.abbrev} win chance by play. Dots mark goals.
+					Estimates can span multiple plays.{" "}
 					{coords.some((c) => c.pt.alignment === "event_count") &&
 						"Play timing is approximate where only a play count was recorded."}
 				</p>
@@ -316,211 +317,111 @@ export function WinProbabilityChart({
 								);
 							})()}
 
-							{/* Home Area Fill (Top Half - y < 125) using solid home team color */}
-							{coords.length > 0 &&
-								(() => {
-									const homeColor = getTeamColor(
-										selectedGame.home.name,
-										selectedGame.home.abbrev,
-									);
-									return (
-										<path
-											d={area}
-											fill={homeColor}
-											fillOpacity="0.5"
-											clipPath="url(#top-clip)"
-											className="transition-all duration-300"
-										/>
-									);
-								})()}
-
-							{/* Away Area Fill (Bottom Half - y > 125) using solid away team color */}
-							{coords.length > 0 &&
-								(() => {
-									const awayColor = getTeamColor(
-										selectedGame.away.name,
-										selectedGame.away.abbrev,
-									);
-									return (
-										<path
-											d={area}
-											fill={awayColor}
-											fillOpacity="0.5"
-											clipPath="url(#bottom-clip)"
-											className="transition-all duration-300"
-										/>
-									);
-								})()}
-
-							{/* The Win Probability Line Curve (Single Solid White Line, matching the original black line style) */}
-							{coords.length > 0 && (
-								<path
-									d={path}
-									fill="none"
-									stroke="currentColor"
-									strokeWidth="3"
-									className="text-foreground transition-all duration-300"
-								/>
-							)}
-
-							{/* Goal Milestones Markers with Team Color styling */}
-							{(() => {
-								const homeColor = getTeamColor(
-									selectedGame.home.name,
-									selectedGame.home.abbrev,
-								);
-								const awayColor = getTeamColor(
-									selectedGame.away.name,
-									selectedGame.away.abbrev,
-								);
-
-								return goalEvents.map((goal) => {
-									const scorerColor =
-										goal.pt.owner === "home" ? homeColor : awayColor;
-									return (
-										<g key={`goal-${goal.idx}`}>
-											{/* biome-ignore lint/a11y/useSemanticElements: circle is a valid interactive SVG sub-element */}
-											<circle
-												cx={goal.x}
-												cy={230}
-												r="6"
-												fill={scorerColor}
-												className="stroke-background stroke-2 hover:scale-125 cursor-pointer transition-all outline-none"
-												role="button"
-												tabIndex={0}
-												onClick={(e) => {
+							<path
+								d={area}
+								fill="var(--home)"
+								fillOpacity="0.15"
+								clipPath="url(#top-clip)"
+							/>
+							<path
+								d={area}
+								fill="var(--away)"
+								fillOpacity="0.15"
+								clipPath="url(#bottom-clip)"
+							/>
+							<path
+								d={path}
+								fill="none"
+								stroke="var(--home)"
+								strokeWidth="2"
+								clipPath="url(#top-clip)"
+							/>
+							<path
+								d={path}
+								fill="none"
+								stroke="var(--away)"
+								strokeWidth="2"
+								clipPath="url(#bottom-clip)"
+							/>
+							{goalEvents.map((goal) => {
+								const scorerColor =
+									goal.pt.owner === "home" ? "var(--home)" : "var(--away)";
+								return (
+									<g key={`goal-${goal.idx}`}>
+										{/* biome-ignore lint/a11y/useSemanticElements: circle is a valid interactive SVG sub-element */}
+										<circle
+											cx={goal.x}
+											cy={230}
+											r="6"
+											fill={scorerColor}
+											className="stroke-card stroke-2 cursor-pointer focus-visible:stroke-ring"
+											role="button"
+											tabIndex={0}
+											onClick={(e) => {
+												e.stopPropagation();
+												onSelectPlay(goal.idx);
+											}}
+											onKeyDown={(e) => {
+												if (e.key === "Enter" || e.key === " ") {
 													e.stopPropagation();
 													onSelectPlay(goal.idx);
-												}}
-												onKeyDown={(e) => {
-													if (e.key === "Enter" || e.key === " ") {
-														e.stopPropagation();
-														onSelectPlay(goal.idx);
-													}
-												}}
-												aria-label={`Goal scored at ${Math.round(goal.pt.seconds_elapsed / 60)} minutes`}
-											/>
-											<circle
-												cx={goal.x}
-												cy={230}
-												r="12"
-												fill={scorerColor}
-												fillOpacity={0.2}
-												className="pointer-events-none"
-											/>
-										</g>
-									);
-								});
-							})()}
-
-							{/* Scrubber tracker lines & glowing cursor focus circle */}
-							{activeCoord &&
-								(() => {
-									const homeColor = getTeamColor(
-										selectedGame.home.name,
-										selectedGame.home.abbrev,
-									);
-									const awayColor = getTeamColor(
-										selectedGame.away.name,
-										selectedGame.away.abbrev,
-									);
-									const activeProb = activeCoord.probability;
-									const activeColor = activeProb >= 0.5 ? homeColor : awayColor;
-
-									return (
-										<g>
-											{/* Vertical Tracker Line */}
-											<line
-												x1={activeCoord.x}
-												y1="20"
-												x2={activeCoord.x}
-												y2="230"
-												stroke="currentColor"
-												strokeOpacity="0.2"
-												strokeDasharray="2"
-											/>
-											{/* Glowing Scrubber Core Pin with dynamic team coloring */}
-											<circle
-												cx={activeCoord.x}
-												cy={activeCoord.y}
-												r="7"
-												fill="var(--background)"
-												stroke={activeColor}
-												strokeWidth="3"
-											/>
-										</g>
-									);
-								})()}
+												}
+											}}
+											aria-label={`Goal scored at ${Math.round(goal.pt.seconds_elapsed / 60)} minutes`}
+										/>
+										<circle
+											cx={goal.x}
+											cy={230}
+											r="12"
+											fill={scorerColor}
+											fillOpacity={0.2}
+											className="pointer-events-none"
+										/>
+									</g>
+								);
+							})}
+							{activeCoord && (
+								<g>
+									<line
+										x1={activeCoord.x}
+										y1="20"
+										x2={activeCoord.x}
+										y2="230"
+										stroke="var(--primary)"
+										strokeDasharray="3"
+									/>
+									<circle
+										cx={activeCoord.x}
+										cy={activeCoord.y}
+										r="7"
+										fill="var(--card)"
+										stroke="var(--primary)"
+										strokeWidth="3"
+									/>
+								</g>
+							)}
 						</svg>
 					</div>
-
-					{/* Dynamic Glassmorphic Floating Tooltip Card */}
-					{activeCoord && (
-						<div className="animate-in fade-in zoom-in-95 mt-4 p-3 md:p-4 rounded-xl bg-foreground/[0.02] border border-foreground/10 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs md:text-sm">
-							<div className="space-y-1 select-none">
-								<div className="flex items-center gap-2">
-									<span className="px-2 py-0.5 rounded bg-primary/15 text-primary font-semibold text-xs">
-										{playClock(activeCoord.pt)} ·{" "}
-										{probabilityLabel(activeCoord.pt)}
-									</span>
-									<span className="text-xs md:text-sm font-semibold">
-										Score: {activeCoord.pt.home_score} -{" "}
-										{activeCoord.pt.away_score}
-									</span>
-								</div>
-								<p className="text-xs md:text-sm opacity-80 leading-relaxed font-semibold">
-									"{activeCoord.pt.description}"
-								</p>
+					{readout && (
+						<div className="mt-2 space-y-1 border-t pt-3 text-sm">
+							<div className="flex flex-wrap items-center justify-between gap-x-3 text-xs text-muted-foreground">
+								<span>
+									{playClock(readout)} ·{" "}
+									{isResult(readout) ? "Final" : probabilityLabel(readout)}
+								</span>
+								<span className="tabular-nums">
+									{selectedGame.away.abbrev} {readout.away_score} –{" "}
+									{selectedGame.home.abbrev} {readout.home_score}
+								</span>
 							</div>
-
-							{(() => {
-								const prob = activeCoord.probability;
-								const isHomeFavored = prob >= 0.5;
-								const displayProb = isHomeFavored ? prob : 1 - prob;
-								const displayTeamAbbrev = isHomeFavored
-									? selectedGame.home.abbrev
-									: selectedGame.away.abbrev;
-								const displayTeamColor = isHomeFavored
-									? getTeamColor(
-											selectedGame.home.name,
-											selectedGame.home.abbrev,
-										)
-									: getTeamColor(
-											selectedGame.away.name,
-											selectedGame.away.abbrev,
-										);
-
-								return (
-									<div className="shrink-0 flex items-center gap-3 bg-background/40 border border-foreground/5 p-1.5 px-3 md:p-2 md:px-4 rounded-lg">
-										<span className="text-xs text-muted-foreground font-bold">
-											{displayTeamAbbrev} chance to win:
-										</span>
-										<span
-											className="text-lg md:text-xl font-semibold text-(color:--team-ink) dark:text-(color:--team-ink-dark)"
-											style={
-												teamInkVars(displayTeamColor) as React.CSSProperties
-											}
-										>
-											{Math.round(displayProb * 100)}%
-										</span>
-									</div>
-								);
-							})()}
+							<p>{readout.description}</p>
 						</div>
 					)}
 				</>
 			) : (
-				<Empty className="my-4 border">
-					<EmptyHeader>
-						<EmptyMedia variant="icon">
-							<Clock className="animate-pulse text-primary" />
-						</EmptyMedia>
-						<EmptyTitle>No win probability curve available.</EmptyTitle>
-						<EmptyDescription>
-							There are too few in-game estimates to draw a curve.
-						</EmptyDescription>
-					</EmptyHeader>
-				</Empty>
+				<p className="text-sm text-muted-foreground">
+					There are too few in-game estimates to draw a curve.
+				</p>
 			)}
 		</div>
 	);

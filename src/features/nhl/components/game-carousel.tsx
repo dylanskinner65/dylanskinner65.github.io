@@ -1,8 +1,13 @@
-import { Empty } from "@/components/ui/empty";
+import { TeamLogo } from "@/features/nhl/components/team-logo";
 import type { Game } from "@/features/nhl/types";
 import { parseLocalDateString } from "@/features/nhl/utils/dates";
-import { nhlDate, shiftNhlDate } from "@/features/nhl/utils/links";
-import { periodLabel } from "@/features/nhl/utils/plays";
+import { isLiveStatus } from "@/features/nhl/utils/links";
+import {
+	isFinal,
+	isPregame,
+	periodLabel,
+	startTime,
+} from "@/features/nhl/utils/plays";
 
 interface GameCarouselProps {
 	games: Game[];
@@ -12,6 +17,13 @@ interface GameCarouselProps {
 	onSelectGame: (gameId: number) => void;
 }
 
+function gameLabel(game: Game) {
+	if (isLiveStatus(game.status)) return `Live · ${periodLabel(game)}`;
+	if (isFinal(game))
+		return game.period > 3 ? `Final / ${periodLabel(game)}` : "Final";
+	return isPregame(game) ? startTime(game) : game.status;
+}
+
 export function GameCarousel({
 	games,
 	selectedDate,
@@ -19,117 +31,48 @@ export function GameCarousel({
 	isScheduleLoading,
 	onSelectGame,
 }: GameCarouselProps) {
+	if (!games.length) {
+		const date = parseLocalDateString(selectedDate).toLocaleDateString([], {
+			weekday: "long",
+			month: "short",
+			day: "numeric",
+		});
+		return (
+			<p role="status" className="mb-4 py-3 text-sm text-muted-foreground">
+				{isScheduleLoading
+					? "Loading schedule…"
+					: `No games scheduled for ${date}.`}
+			</p>
+		);
+	}
 	return (
-		<div className="mb-8 w-full overflow-hidden">
-			<h3 className="mb-3 font-serif text-lg italic">
-				{(() => {
-					const todayStr = nhlDate(new Date());
-					const yesterdayStr = shiftNhlDate(nhlDate(), -1);
-					const tomorrowStr = shiftNhlDate(nhlDate(), 1);
-
-					if (selectedDate === todayStr) return "Today's NHL Matchups";
-					if (selectedDate === yesterdayStr) return "Yesterday's NHL Matchups";
-					if (selectedDate === tomorrowStr) return "Tomorrow's NHL Matchups";
-
-					const d = parseLocalDateString(selectedDate);
-					return `${d.toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" })}'s NHL Matchups`;
-				})()}
-			</h3>
-			{games.length === 0 ? (
-				<Empty className="border text-muted-foreground">
-					{isScheduleLoading
-						? "Loading schedule..."
-						: (() => {
-								const todayStr = nhlDate(new Date());
-								const yesterdayStr = shiftNhlDate(nhlDate(), -1);
-								const tomorrowStr = shiftNhlDate(nhlDate(), 1);
-
-								if (selectedDate === todayStr)
-									return "No games scheduled for today.";
-								if (selectedDate === yesterdayStr)
-									return "No games scheduled for yesterday.";
-								if (selectedDate === tomorrowStr)
-									return "No games scheduled for tomorrow.";
-
-								const d = parseLocalDateString(selectedDate);
-								const dateStr = d.toLocaleDateString([], {
-									weekday: "long",
-									month: "short",
-									day: "numeric",
-								});
-								return `No games scheduled for ${dateStr}.`;
-							})()}
-				</Empty>
-			) : (
-				<div className="flex gap-4 overflow-x-auto pb-3 w-full snap-x snap-mandatory scroll-smooth px-2">
-					{games.map((game) => (
-						<button
-							type="button"
-							key={game.game_id}
-							onClick={() => onSelectGame(game.game_id)}
-							className={`p-4 rounded-xl border shrink-0 w-56 md:w-64 text-left transition-all snap-center ${
-								selectedGameId === game.game_id
-									? "bg-primary/10 border-primary"
-									: "bg-foreground/[0.02] border-foreground/5 hover:bg-foreground/[0.04]"
-							}`}
-						>
-							<div className="flex justify-between items-center text-xs text-muted-foreground mb-2 font-bold">
-								<span>
-									{new Date(game.start_time).toLocaleTimeString([], {
-										hour: "2-digit",
-										minute: "2-digit",
-									})}
-								</span>
-								{(() => {
-									const statusLower = (game.status || "").toLowerCase();
-									if (statusLower === "live" || statusLower === "crit") {
-										return (
-											<span className="flex items-center gap-1 text-destructive font-semibold">
-												<span className="h-1.5 w-1.5 bg-destructive rounded-full" />
-												LIVE ({periodLabel(game)})
-											</span>
-										);
-									}
-									if (statusLower === "final" || statusLower === "off") {
-										return (
-											<span className="text-muted-foreground font-semibold">
-												FINAL
-												{game.period > 3 && ` / ${periodLabel(game)}`}
-											</span>
-										);
-									}
-									return <span className="text-primary">Pre-game</span>;
-								})()}
-							</div>
-
-							<div className="space-y-2 font-bold">
-								<div className="flex justify-between items-center text-sm">
-									<span className="flex items-center gap-2 truncate">
-										<img
-											src={game.away.logo}
-											alt=""
-											className="w-5 h-5 shrink-0"
-										/>
-										{game.away.abbrev}
-									</span>
-									<span>{game.away.score}</span>
-								</div>
-								<div className="flex justify-between items-center text-sm">
-									<span className="flex items-center gap-2 truncate">
-										<img
-											src={game.home.logo}
-											alt=""
-											className="w-5 h-5 shrink-0"
-										/>
-										{game.home.abbrev}
-									</span>
-									<span>{game.home.score}</span>
-								</div>
-							</div>
-						</button>
-					))}
-				</div>
-			)}
+		<div className="mb-4 flex snap-x gap-2 overflow-x-auto py-2">
+			{games.map((game) => (
+				<button
+					type="button"
+					key={game.game_id}
+					title={startTime(game)}
+					onClick={() => onSelectGame(game.game_id)}
+					aria-pressed={selectedGameId === game.game_id}
+					className="shrink-0 snap-center rounded-md px-3 py-2 text-sm hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-pressed:bg-accent aria-pressed:text-accent-foreground"
+				>
+					<span className="flex items-center justify-center gap-2 font-medium">
+						<TeamLogo team={game.away} className="size-5" />
+						{game.away.abbrev}
+						<span className="font-mono">
+							{isPregame(game) ? "@" : `${game.away.score}–${game.home.score}`}
+						</span>
+						{game.home.abbrev}
+						<TeamLogo team={game.home} className="size-5" />
+					</span>
+					<span className="text-xs">
+						{isLiveStatus(game.status) && (
+							<span className="mr-1 inline-block size-1.5 rounded-full bg-success" />
+						)}
+						{gameLabel(game)}
+					</span>
+				</button>
+			))}
 		</div>
 	);
 }

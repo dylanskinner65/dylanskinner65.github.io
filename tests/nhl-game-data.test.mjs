@@ -17,8 +17,13 @@ const hook = registerHooks({
 const { normalizeDetail, normalizeGame } = await import(
 	"../src/features/nhl/utils/normalize.ts"
 );
-const { getAggregatedStats, getGameStatusText, getCoordinates, playClock } =
-	await import("../src/features/nhl/utils/plays.ts");
+const {
+	getAggregatedStats,
+	getGameStatusText,
+	getCoordinates,
+	playClock,
+	scoreboardState,
+} = await import("../src/features/nhl/utils/plays.ts");
 const { selectOdds } = await import("../src/features/nhl/utils/predictions.ts");
 hook.deregister();
 
@@ -210,4 +215,60 @@ test("prefer real closing lines, then most recent opening. Reject tracker placeh
 	assert.equal(selectOdds(mocks), null);
 	assert.equal(selectOdds([...mocks, later, opening]), later);
 	assert.equal(selectOdds([later, closing]), closing);
+});
+
+test("a result shows the pregame forecast, while a selected play keeps its own score, clock and provenance", () => {
+	const pregame = row(0, 0.52, { prediction_stage: "pregame" });
+	const goal = row(4, 0.26, { event_id: 448, prediction_source: "live" });
+	const endpoint = {
+		eventId: 999,
+		typeDescKey: "game-end",
+		periodDescriptor: { number: 3, periodType: "REG" },
+	};
+	const data = detail([pregame, goal, row(5, 0)], [...feed.plays, endpoint]);
+	const result = scoreboardState(game, data, null, false);
+	assert.equal(result.clock, "Final");
+	assert.equal(result.pregame, true);
+	assert.equal(result.prediction, pregame);
+	assert.equal(scoreboardState(game, data, 4, false).prediction, pregame);
+	const selected = scoreboardState(game, data, 3, false);
+	assert.equal(selected.clock, playClock(data.trajectory[3]));
+	assert.equal(selected.away, 1);
+	assert.equal(selected.home, 0);
+	assert.equal(selected.prediction, goal);
+	assert.equal(selected.label, "Snapshot · 4 plays");
+	assert.equal(selected.pregame, false);
+	assert.equal(
+		scoreboardState(game, detail([goal]), null, false).prediction,
+		null,
+	);
+});
+
+test("scheduled, live and carried estimates stay distinct", () => {
+	const pregame = row(0, 0.48, { prediction_stage: "pregame" });
+	const upcoming = scoreboardState(
+		{ ...game, status: "scheduled" },
+		detail([pregame], []),
+		null,
+		false,
+	);
+	assert.equal(upcoming.upcoming, true);
+	assert.equal(upcoming.prediction, pregame);
+	const liveGame = {
+		...game,
+		status: "live",
+		period: 2,
+		clock: { timeRemaining: "15:12" },
+	};
+	const data = detail([row(2, 0.6)]);
+	const current = scoreboardState(liveGame, data, null, true);
+	assert.equal(current.live, true);
+	assert.equal(current.clock, "P2 · 15:12");
+	assert.equal(current.label, "Carried forward");
+	assert.equal(current.prediction.home_win_probability, 0.6);
+	assert.equal(scoreboardState(liveGame, data, 0, true).prediction, null);
+	assert.equal(
+		scoreboardState(liveGame, data, 1, true).label,
+		"Approximate · 2 plays",
+	);
 });

@@ -1,12 +1,11 @@
-import type React from "react";
 import { Button } from "@/components/ui/button";
 import type { Game, PlayEvent } from "@/features/nhl/types";
 import {
+	isResult,
 	periodLabel,
 	playClock,
 	probabilityLabel,
 } from "@/features/nhl/utils/plays";
-import { getTeamColor, teamInkVars } from "@/features/nhl/utils/teams";
 
 interface PlayFeedProps {
 	trajectory: PlayEvent[];
@@ -36,19 +35,21 @@ export function PlayFeed({
 	return (
 		<div className="space-y-3">
 			<div className="flex justify-between items-center">
-				<h3 className="font-serif text-lg italic">Play-by-Play Scroller Log</h3>
+				<h2 className="font-serif text-xl italic tracking-tight sm:text-2xl">
+					Plays
+				</h2>
 				<div className="flex items-center gap-1">
 					<Button variant="link" size="xs" onClick={() => onExpandAll()}>
-						Expand All
+						Expand all
 					</Button>
 					<span className="text-muted-foreground">|</span>
 					<Button variant="link" size="xs" onClick={() => onCollapseAll()}>
-						Collapse All
+						Collapse all
 					</Button>
 				</div>
 			</div>
 
-			<div className="max-h-[280px] md:max-h-[350px] overflow-y-auto border border-foreground/5 rounded-2xl p-2 md:p-3 space-y-4 bg-foreground/[0.01] scrollbar-thin">
+			<div className="max-h-80 overflow-y-auto border-y lg:max-h-[480px]">
 				{(() => {
 					// Group events by period chronologically
 					const periods: Record<
@@ -68,7 +69,7 @@ export function PlayFeed({
 							const pEvents = periods[p];
 
 							return (
-								<div key={p} className="space-y-2">
+								<div key={p}>
 									{/* Period Sticky Header */}
 									{/* biome-ignore lint/a11y/useSemanticElements: div acts as an accordion header */}
 									<div
@@ -80,10 +81,9 @@ export function PlayFeed({
 										}}
 										tabIndex={0}
 										role="button"
-										className="flex justify-between items-center p-2.5 md:p-3 rounded-xl bg-background border border-foreground/10 cursor-pointer hover:bg-foreground/[0.03] select-none transition-all sticky top-0 z-10  outline-none text-xs md:text-sm"
+										className="flex justify-between items-center p-2 bg-background border-b cursor-pointer hover:bg-muted sticky top-0 z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring text-sm"
 									>
 										<div className="flex items-center gap-2 font-bold text-xs md:text-sm text-foreground">
-											<span className="h-2 w-2 rounded-full bg-primary shrink-0"></span>
 											{p <= 3 ? `Period ${p}` : periodLabel(pEvents[0].event)}{" "}
 											<span className="text-muted-foreground text-xs font-normal">
 												({pEvents.length} events)
@@ -108,7 +108,7 @@ export function PlayFeed({
 
 									{/* Collapsible event list inside period */}
 									{expandedPeriods[p] !== false && (
-										<div className="space-y-2 mt-2">
+										<div className="divide-y">
 											{pEvents.map(({ event, realIdx }) => {
 												const isSelected = activeIndex === realIdx;
 
@@ -123,10 +123,10 @@ export function PlayFeed({
 																realIdx === clickedIndex ? null : realIdx,
 															)
 														}
-														className={`w-full p-2.5 md:p-3.5 rounded-xl border text-left flex items-start justify-between gap-3 md:gap-4 transition-all duration-200 select-none ${
+														className={`w-full p-2 text-left flex items-start justify-between gap-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
 															isSelected
-																? "bg-primary/15 border-primary/40 scale-[0.995]"
-																: "bg-background/40 border-foreground/5 hover:bg-foreground/[0.02]"
+																? "bg-accent text-accent-foreground"
+																: "hover:bg-muted"
 														}`}
 													>
 														<div className="space-y-1 md:space-y-1.5 min-w-0 flex-1">
@@ -136,23 +136,29 @@ export function PlayFeed({
 																</span>
 
 																{event.event_type === "GOAL" && (
-																	<span className="px-2 py-0.5 rounded bg-success/10 text-success text-xs font-semibold">
+																	<span className="text-xs font-semibold">
 																		Goal
 																	</span>
 																)}
 																{event.event_type === "PENALTY" && (
-																	<span className="px-2 py-0.5 rounded bg-destructive/10 text-destructive text-xs font-semibold">
+																	<span className="text-xs font-semibold">
 																		Penalty
 																	</span>
 																)}
 															</div>
 
-															<p className="text-xs md:text-sm font-semibold leading-relaxed opacity-90 truncate md:whitespace-normal">
-																"{event.description}"
+															<p className="text-sm leading-relaxed">
+																{event.description}
 															</p>
 														</div>
 
 														{(() => {
+															if (isResult(event))
+																return (
+																	<span className="text-xs text-muted-foreground">
+																		Final
+																	</span>
+																);
 															const prob = event.home_win_prob;
 															if (prob === null)
 																return (
@@ -167,16 +173,6 @@ export function PlayFeed({
 															const displayTeamAbbrev = isHomeFavored
 																? selectedGame.home.abbrev
 																: selectedGame.away.abbrev;
-															const displayTeamColor = isHomeFavored
-																? getTeamColor(
-																		selectedGame.home.name,
-																		selectedGame.home.abbrev,
-																	)
-																: getTeamColor(
-																		selectedGame.away.name,
-																		selectedGame.away.abbrev,
-																	);
-
 															return (
 																<div className="max-w-24 text-right space-y-0.5 md:space-y-1 font-bold pl-2">
 																	<span className="text-xs text-muted-foreground">
@@ -185,14 +181,14 @@ export function PlayFeed({
 																		{probabilityLabel(event)}
 																	</span>
 																	<p
-																		className="text-sm md:text-base font-semibold text-(color:--team-ink) dark:text-(color:--team-ink-dark)"
-																		style={
-																			teamInkVars(
-																				displayTeamColor,
-																			) as React.CSSProperties
-																		}
+																		className="font-mono text-sm"
+																		style={{
+																			color: isHomeFavored
+																				? "var(--home)"
+																				: "var(--away)",
+																		}}
 																	>
-																		{Math.round(displayProb * 100)}%
+																		{(displayProb * 100).toFixed(1)}%
 																	</p>
 																</div>
 															);

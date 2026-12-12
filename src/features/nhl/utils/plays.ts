@@ -254,10 +254,7 @@ export function getGameStatusText(
 	if (!game || !detail) return "VS";
 	const event = detail.trajectory[index ?? detail.trajectory.length - 1];
 	const latest = index == null || index === detail.trajectory.length - 1;
-	if (
-		event?.event_type === "GAME-END" ||
-		(latest && /^(final|off)$/i.test(game.status))
-	) {
+	if ((event && isResult(event)) || (latest && isFinal(game))) {
 		const end = game.period >= 4 ? game : (event ?? game);
 		return end.period <= 3 ? "FINAL" : `FINAL / ${periodLabel(end)}`;
 	}
@@ -295,3 +292,83 @@ export const getCoordinates = (traj: PlayEvent[]): CoordinatePoint[] => {
 		return [{ x, y, pt, idx: i, probability: pt.home_win_prob }];
 	});
 };
+
+/** A completed game may have a result row, or end at the last horn. */
+export function isResult(play: PlayEvent) {
+	return (
+		play.event_type === "GAME-END" ||
+		(play.event_type === "GOAL" && play.period_type === "OT") ||
+		(play.event_type === "PERIOD-END" &&
+			play.period >= 3 &&
+			play.away_score !== play.home_score)
+	);
+}
+
+export function isFinal(game: Game) {
+	return /^(final|off)$/i.test(game.status);
+}
+
+export function isPregame(game: Game) {
+	return /^(pre|fut|future|scheduled|pregame|pre-game|upcoming)$/i.test(
+		game.status,
+	);
+}
+
+export function startTime(game: Game) {
+	return new Date(game.start_time).toLocaleTimeString("en-US", {
+		hour: "numeric",
+		minute: "2-digit",
+		timeZone: "America/New_York",
+		timeZoneName: "short",
+	});
+}
+
+// A result is known, so the only forecast shown beside it is the pregame one.
+// Keep a selected event independent of the current score and live clock.
+export function scoreboardState(
+	game: Game,
+	detail: GameDetail,
+	index: number | null,
+	live: boolean,
+) {
+	const selected = index === null ? undefined : detail.trajectory[index];
+	const play = selected ?? detail.trajectory.at(-1);
+	const final =
+		Boolean(play && isResult(play)) ||
+		(isFinal(game) &&
+			(!selected ||
+				(play?.period_type === "SO" && play === detail.trajectory.at(-1))));
+	const prediction = final || !play ? detail.pregame : play.prediction;
+	let clock: string;
+	let remaining = false;
+	if (final) {
+		clock = getGameStatusText(detail, game, index, live).replace(
+			"FINAL",
+			"Final",
+		);
+	} else if (selected) {
+		clock = playClock(selected);
+	} else if (!live) {
+		clock = play ? playClock(play) : game.status;
+	} else if (game.clock?.inIntermission) {
+		clock = "Intermission";
+	} else if (play?.event_type === "PERIOD-END") {
+		clock = getGameStatusText(detail, game, index, live);
+	} else if (game.period_type !== "SO" && game.clock?.timeRemaining) {
+		remaining = true;
+		clock = `${periodLabel(game)} · ${game.clock.timeRemaining}`;
+	} else {
+		clock = play ? playClock(play) : periodLabel(game);
+	}
+	return {
+		away: selected?.away_score ?? game.away.score,
+		home: selected?.home_score ?? game.home.score,
+		prediction,
+		pregame: final || !play || play.alignment === "pregame",
+		label: play && !final ? probabilityLabel(play) : null,
+		clock,
+		remaining,
+		live: live && !selected && !final,
+		upcoming: !play && isPregame(game),
+	};
+}
