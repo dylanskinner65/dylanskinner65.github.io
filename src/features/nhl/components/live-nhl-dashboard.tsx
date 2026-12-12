@@ -1,6 +1,6 @@
 import {
 	AlertTriangle,
-	CalendarDays,
+	ArrowLeft,
 	ChevronDown,
 	RefreshCw,
 	Share2,
@@ -13,6 +13,7 @@ import {
 	useState,
 } from "react";
 import {
+	Link,
 	Navigate,
 	useLocation,
 	useNavigate,
@@ -23,8 +24,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { DateStrip, EmptyDay } from "@/features/nhl/components/date-strip";
-import { GameCarousel } from "@/features/nhl/components/game-carousel";
+import { GameSchedule } from "@/features/nhl/components/game-schedule";
 import { PlayFeed } from "@/features/nhl/components/play-feed";
 import { Replay } from "@/features/nhl/components/replay";
 import {
@@ -35,8 +35,11 @@ import { ShotMap } from "@/features/nhl/components/shot-map";
 import { TeamStats } from "@/features/nhl/components/team-stats";
 import { WinProbabilityChart } from "@/features/nhl/components/win-probability-chart";
 import { useLiveNhl } from "@/features/nhl/hooks/use-live-nhl";
-import type { Game } from "@/features/nhl/types";
-import { dateLabel } from "@/features/nhl/utils/dates";
+import {
+	useScheduleFocus,
+	useScheduleLayout,
+} from "@/features/nhl/hooks/use-schedule-layout";
+import { scheduleLabel } from "@/features/nhl/utils/dates";
 import {
 	type GameView,
 	gamePath,
@@ -44,6 +47,7 @@ import {
 	NHL_SITE_URL,
 	nhlDate,
 } from "@/features/nhl/utils/links";
+import { puckDrop } from "@/features/nhl/utils/matchup";
 import {
 	nhlLinks,
 	nhlRoute,
@@ -59,6 +63,7 @@ import { momentIndex, nextGoal } from "@/features/nhl/utils/replay";
 import { matchupColors } from "@/features/nhl/utils/teams";
 import { eventIndex } from "@/features/nhl/utils/timeline";
 import { useDocumentMeta } from "@/hooks/use-document-meta";
+import { cn } from "@/lib/utils";
 
 export function LiveNhlDashboard() {
 	const location = useLocation();
@@ -68,7 +73,7 @@ export function LiveNhlDashboard() {
 	const { view, hideFuture } = route;
 
 	const { resolvedTheme } = useTheme();
-	const calendar = useRef<HTMLInputElement>(null);
+	const { root, split } = useScheduleLayout();
 	const [isPolling, setIsPolling] = useState(true);
 	// Periods are open unless the reader collapsed them.
 	const [expandedPeriods, setExpandedPeriods] = useState<
@@ -83,7 +88,7 @@ export function LiveNhlDashboard() {
 
 	// Data. The URL decides what is selected; TanStack Query loads, caches and
 	// polls it, and drops responses for selections the reader has moved past.
-	const data = useLiveNhl({ ...route, isPolling });
+	const data = useLiveNhl({ ...route, split, isPolling });
 	const links = nhlLinks(location, route, data);
 	const {
 		gameDate,
@@ -92,8 +97,6 @@ export function LiveNhlDashboard() {
 		notFound,
 		waitingForLink,
 		selectedDate,
-		availableDates,
-		games,
 		selectedGameId,
 		gameDetail,
 		gameOdds,
@@ -111,8 +114,17 @@ export function LiveNhlDashboard() {
 		refresh,
 	} = data;
 
+	const scheduleOnly = !split && showSchedule;
+	const { scheduleRef, gamesRef, rememberOpening, locate } = useScheduleFocus(
+		split,
+		showSchedule,
+		selectedGameId,
+		isScheduleLoading,
+	);
+	const openSchedule = links.scheduleLink(selectedDate, true);
+
 	// Chart and play-log selection. The clicked play lives in the URL (?t=e<eventId>).
-	const plays = gameDetail?.trajectory ?? [];
+	const plays = scheduleOnly ? [] : (gameDetail?.trajectory ?? []);
 	const clickedIndex = momentIndex(plays, route.eventId, view, hideFuture);
 	const currentEvent =
 		clickedIndex === null ? undefined : plays[clickedIndex]?.eventId;
@@ -163,7 +175,7 @@ export function LiveNhlDashboard() {
 		navigate(links.gameTarget(selectedGame, nextView, event?.eventId, hidden), {
 			replace: true,
 			preventScrollReset: true,
-			state: links.state,
+			state: { ...links.state, mobileSchedule: false },
 		});
 	};
 
@@ -176,8 +188,37 @@ export function LiveNhlDashboard() {
 	};
 	const clearMoment = useEffectEvent((event: KeyboardEvent) => {
 		if (event.key !== "Escape" || event.defaultPrevented) return;
-		if (clickedIndex !== null && view !== "replay") setClickedIndex(null);
-		else setHovered(null);
+		if (scheduleOnly) {
+			if (data.returnGame) {
+				const { to, ...options } = links.gameLink(data.returnGame);
+				navigate(to, options);
+			}
+			return;
+		}
+		if (
+			split &&
+			gameDate &&
+			gameDate !== selectedDate &&
+			!(
+				event.target instanceof Element &&
+				event.target.closest('[role="slider"]')
+			)
+		) {
+			showInSchedule();
+			return;
+		}
+		if (
+			split &&
+			event.target instanceof Node &&
+			scheduleRef.current?.contains(event.target)
+		)
+			return;
+		if (clickedIndex !== null && view !== "replay" && !hideFuture)
+			setClickedIndex(null);
+		else if (!split && !waitingForLink) {
+			const { to, ...options } = openSchedule;
+			navigate(to, options);
+		} else setHovered(null);
 	});
 	useEffect(() => {
 		document.addEventListener("keydown", clearMoment);
@@ -203,11 +244,11 @@ export function LiveNhlDashboard() {
 		const { to, ...options } = links.scheduleLink(day);
 		navigate(to, options);
 	};
-	const handleSelectGame = (game: Game) => {
-		setHovered(null);
-		const { to, ...options } = links.gameLink(game);
-		navigate(to, options);
-	};
+	function showInSchedule() {
+		if (!gameDate) return;
+		locate.current = true;
+		handleDateChange(gameDate);
+	}
 
 	let redirect = null;
 	if (route.invalidDate) {
@@ -222,7 +263,11 @@ export function LiveNhlDashboard() {
 				replace
 			/>
 		);
-	} else if (selectedGame && (route.linked || clickedIndex !== null)) {
+	} else if (
+		!scheduleOnly &&
+		selectedGame &&
+		(route.linked || clickedIndex !== null)
+	) {
 		const target = links.gameTarget(
 			selectedGame,
 			view,
@@ -235,9 +280,10 @@ export function LiveNhlDashboard() {
 		)
 			redirect = <Navigate to={target} state={links.state} replace />;
 	}
-	const gameTitle = selectedGame
-		? `${selectedGame.away.abbrev} at ${selectedGame.home.abbrev}, ${new Date(`${gameDate}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" })} | Live NHL Predictions`
-		: "Live NHL Predictions | Dylan Skinner";
+	const gameTitle =
+		!scheduleOnly && selectedGame
+			? `${selectedGame.away.abbrev} at ${selectedGame.home.abbrev}, ${gameDate && scheduleLabel(gameDate, false)} | Live NHL Predictions`
+			: "Live NHL Predictions | Dylan Skinner";
 	useDocumentMeta({
 		title: gameTitle,
 		description:
@@ -283,7 +329,7 @@ export function LiveNhlDashboard() {
 	};
 
 	const colors = selectedGame && matchupColors(selectedGame, resolvedTheme);
-	const hasPlays = Boolean(gameDetail?.trajectory.length);
+	const hasPlays = plays.length > 0;
 	const compactTimeline = view === "timeline" && hasPlays;
 	const upcoming = selectedGame && isPregame(selectedGame) && !hasPlays;
 	const unverified =
@@ -295,8 +341,77 @@ export function LiveNhlDashboard() {
 
 	const unavailable = hideFuture && !hasPlays && !upcoming;
 	const refreshedAt = new Date(lastUpdated);
+	const caption = gameDate && selectedGame && (
+		<div
+			className={cn(
+				"flex items-center justify-between gap-2 text-xs text-muted-foreground",
+				split ? "min-h-10" : "h-4 translate-y-1",
+			)}
+		>
+			<time className="shrink-0" dateTime={selectedGame.start_time}>
+				{scheduleLabel(gameDate)} · {puckDrop(selectedGame)}
+			</time>
+			{split && gameDate !== selectedDate ? (
+				<Button variant="link" size="sm" onClick={showInSchedule}>
+					Show in schedule
+				</Button>
+			) : (
+				<span className="truncate">{selectedGame.venue}</span>
+			)}
+		</div>
+	);
+	const updates = (
+		<div className="flex flex-wrap items-center justify-between gap-x-2 text-xs text-muted-foreground">
+			{lastUpdated > 0 && (
+				<span>
+					Updated{" "}
+					<time className="font-mono" dateTime={refreshedAt.toISOString()}>
+						{refreshedAt.toLocaleTimeString("en-US", {
+							timeZone: "America/New_York",
+							timeZoneName: "short",
+							hour: "numeric",
+							minute: "2-digit",
+							second: "2-digit",
+						})}
+					</time>
+				</span>
+			)}
+			{canPoll && (
+				<Button
+					size="sm"
+					variant="muted"
+					className="min-h-11"
+					onClick={() => {
+						if (!isPolling && !offline) refresh();
+						setIsPolling(!isPolling);
+					}}
+				>
+					{isPolling ? "Pause" : "Resume"}
+					<span className="sr-only min-[376px]:not-sr-only"> updates</span>
+				</Button>
+			)}
+		</div>
+	);
+	const refreshButton = !errorMsg &&
+		!isGameLoading &&
+		(selectedGame || empty || data.games.length > 0) && (
+			<Button
+				className="ml-auto min-h-11"
+				size="sm"
+				variant="muted"
+				onClick={refresh}
+				disabled={isRefreshing}
+				aria-label="Refresh"
+				title="Refresh"
+			>
+				<RefreshCw className={isRefreshing ? "motion-safe:animate-spin" : ""} />
+				<span className="hidden sm:inline">Refresh</span>
+			</Button>
+		);
 	return (
 		<div
+			ref={root}
+			className="@container/dashboard"
 			style={
 				{ "--away": colors?.away, "--home": colors?.home } as CSSProperties
 			}
@@ -307,7 +422,7 @@ export function LiveNhlDashboard() {
 					Live NHL
 				</h1>
 				{hasPlays && (
-					<fieldset className="order-last flex w-full rounded-lg bg-muted p-1 sm:mt-2 md:order-none md:mt-0 md:w-auto lg:ml-4">
+					<fieldset className="order-last flex w-full rounded-lg bg-muted p-1 @[41rem]/dashboard:order-none @[41rem]/dashboard:w-auto">
 						<legend className="sr-only">Game view</legend>
 						{(["timeline", "replay", "shots"] as const).map((option) => (
 							<button
@@ -326,82 +441,47 @@ export function LiveNhlDashboard() {
 						))}
 					</fieldset>
 				)}
-				{(selectedGame || canPoll) && (
-					<div className="order-last flex w-full flex-wrap items-center justify-between gap-x-2 lg:order-none lg:w-auto lg:mr-auto lg:ml-4 lg:flex-row">
-						{selectedGame && (
-							<span className="text-xs text-muted-foreground">
-								Updated{" "}
-								<time
-									className="font-mono"
-									dateTime={refreshedAt.toISOString()}
-								>
-									{refreshedAt.toLocaleTimeString("en-US", {
-										timeZone: "America/New_York",
-										timeZoneName: "short",
-										hour: "numeric",
-										minute: "2-digit",
-										second: "2-digit",
-									})}
-								</time>
-							</span>
-						)}
-						{canPoll && (
-							<Button
-								size="sm"
-								variant="muted"
-								onClick={() => {
-									if (!isPolling && !offline) refresh();
-									setIsPolling(!isPolling);
-								}}
-							>
-								{isPolling ? "Pause" : "Resume"}
-								<span className="sr-only min-[376px]:not-sr-only">
-									{" "}
-									updates
-								</span>
-							</Button>
-						)}
+				{split && (
+					<div className="order-last w-full @[56rem]/dashboard:order-none @[56rem]/dashboard:w-auto">
+						{updates}
 					</div>
 				)}
-				<div className="text-right">
+				{showSchedule ? (
 					<button
 						type="button"
-						aria-expanded={showSchedule && !waitingForLink}
-						disabled={waitingForLink}
-						aria-controls="nhl-schedule"
-						onClick={() =>
-							navigate(location, {
-								state: { ...location.state, showGames: !showSchedule },
-								replace: true,
-								preventScrollReset: true,
-							})
-						}
-						className="ml-auto flex min-h-11 sm:min-h-10 items-center justify-end gap-1.5 rounded-md text-xs text-muted-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
+						role="switch"
+						aria-checked={hideFuture}
+						onClick={() => {
+							setHovered(null);
+							const { to, ...options } = links.scoreLink();
+							navigate(to, options);
+						}}
+						className="group flex min-h-11 items-center gap-2 rounded-md text-sm text-muted-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
 					>
-						<CalendarDays className="size-4" aria-hidden="true" />
-						<span className="sr-only md:not-sr-only">Games</span>
-						{waitingForLink ? (
-							isGameLoading ? (
-								"Loading…"
-							) : (
-								"Date unavailable"
-							)
-						) : (
-							<time className="font-mono" dateTime={selectedDate}>
-								{dateLabel(selectedDate)}
-							</time>
-						)}
-						<ChevronDown
-							className={showSchedule ? "size-4 rotate-180" : "size-4"}
-							aria-hidden="true"
-						/>
+						Hide scores
+						<span className="w-8 rounded-full bg-muted-foreground p-1 group-aria-checked:bg-primary">
+							<span className="block size-3 rounded-full bg-card group-aria-checked:translate-x-3" />
+						</span>
 					</button>
-					{selectedGame?.venue && (
-						<p className="hidden text-xs text-muted-foreground md:block">
-							{selectedGame.venue}
-						</p>
-					)}
-				</div>
+				) : (
+					<Link
+						{...openSchedule}
+						ref={gamesRef}
+						className="flex min-h-11 items-center gap-1 rounded-md border bg-card px-2 text-sm font-medium text-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+					>
+						<ArrowLeft className="size-4" aria-hidden="true" />
+						Games
+						{!waitingForLink && (
+							<>
+								{" "}
+								·{" "}
+								<time dateTime={selectedDate}>
+									{scheduleLabel(selectedDate, false)}
+								</time>
+							</>
+						)}
+					</Link>
+				)}
 			</header>
 
 			{errorMsg && (
@@ -409,7 +489,10 @@ export function LiveNhlDashboard() {
 					<AlertTriangle />
 					<AlertDescription>
 						<p>
-							{errorMsg} {selectedGame && "Showing the last available score."}
+							{errorMsg}{" "}
+							{selectedGame &&
+								!scheduleOnly &&
+								"Showing the last available game data."}
 						</p>
 						{waitingForLink && (
 							<Button
@@ -442,260 +525,238 @@ export function LiveNhlDashboard() {
 				</Alert>
 			)}
 
-			<nav
-				id="nhl-schedule"
-				aria-label="NHL schedule"
-				hidden={!showSchedule || waitingForLink}
+			<div
+				className={cn(
+					split &&
+						"grid grid-cols-[clamp(15rem,30%,20rem)_minmax(0,1fr)] items-start gap-5 @[56rem]/dashboard:gap-7",
+				)}
 			>
-				<div className="mb-4 grid grid-cols-1 items-center gap-2 border-y py-2 lg:flex lg:justify-between">
-					<DateStrip
-						calendar={calendar}
-						selectedDate={selectedDate}
-						onSelectDate={handleDateChange}
-					/>
-					{isScheduleLoading && selectedGame && (
-						<span role="status" className="text-sm text-muted-foreground">
-							Loading schedule…
-						</span>
-					)}
-					<GameCarousel
-						games={games}
-						hideFuture={hideFuture}
-						selectedGameId={selectedGameId}
-						onSelectGame={handleSelectGame}
-					/>
-				</div>
-			</nav>
-			{empty && showSchedule && (
-				<EmptyDay
-					search={links.daySearch}
-					onNavigate={(day) => {
-						calendar.current?.focus({ preventScroll: true });
-						handleDateChange(day);
-					}}
-					selectedDate={selectedDate}
-					availableDates={availableDates}
-				/>
-			)}
-
-			{gameDate && selectedGame && gameDate !== selectedDate && (
-				<div className="mb-2 flex flex-wrap items-center justify-between gap-x-2 text-sm">
-					<span>
-						Viewing {selectedGame.away.abbrev} at {selectedGame.home.abbrev} ·{" "}
-						<time dateTime={gameDate}>{dateLabel(gameDate)}</time>
-					</span>
-					<Button
-						variant="link"
-						size="sm"
-						onClick={() => handleDateChange(gameDate)}
-					>
-						Show this game’s day
-					</Button>
-				</div>
-			)}
-
-			{(isGameLoading || (isScheduleLoading && !selectedGame)) && (
-				<div role="status">
-					<span className="sr-only">Loading game…</span>
-					<Skeleton className="h-36 w-full" />
-				</div>
-			)}
-
-			{gameDetail && selectedGame && unavailable && (
-				<div className="flex flex-wrap items-center gap-2 border-y py-4 text-sm">
-					Play-by-play unavailable. The score is hidden.
-					<Button
-						variant="link"
-						onClick={() => setSelection(null, view, false)}
-					>
-						Show game
-					</Button>
-				</div>
-			)}
-			{gameDetail && selectedGame && !unavailable && (
-				<Card
-					size="flush"
-					className={
-						hasPlays
-							? "@container -mx-2 px-2 sm:mx-0 sm:px-4 lg:px-6 xl:px-8"
-							: "@container px-2 min-[376px]:px-3 sm:px-4 lg:px-6 xl:px-8"
-					}
-				>
-					<Scoreboard
-						compact={compactTimeline}
-						gameDetail={gameDetail}
-						selectedGame={selectedGame}
-						activeIndex={activeIndex}
-						isGameLive={isGameLive}
-					/>
-					{view === "replay" && clickedIndex !== null && (
-						<Replay
-							key={`replay-${selectedGame.game_id}`}
-							game={selectedGame}
-							plays={visiblePlays}
-							index={clickedIndex}
-							activeIndex={activeIndex ?? clickedIndex}
+				{showSchedule && !waitingForLink && (
+					<div className={cn("min-w-0", split && "sticky top-4")}>
+						<GameSchedule
+							data={data}
+							links={links}
+							split={split}
 							hideFuture={hideFuture}
-							onSelectPlay={setClickedIndex}
-							reveal={
-								hideFuture && clickedIndex < plays.length - 1
-									? {
-											goal: nextGoal(plays, clickedIndex),
-											play: clickedIndex + 1,
-										}
-									: null
-							}
+							scheduleRef={scheduleRef}
+							onSelectDate={handleDateChange}
+							onOpen={(game) => {
+								setHovered(null);
+								if (
+									split &&
+									root.current &&
+									root.current.getBoundingClientRect().top < 0
+								)
+									root.current.scrollIntoView({ block: "start" });
+								rememberOpening(game);
+							}}
 						/>
-					)}
-					{view === "shots" && hasPlays && (
-						<ShotMap
-							game={selectedGame}
-							trajectory={visiblePlays}
-							activeIndex={clickedIndex}
-							previewIndex={hoveredIndex}
-							onSelectPlay={setClickedIndex}
-							allowFullGame={!hideFuture}
-						/>
-					)}
-					{upcoming ? (
-						<div className="border-t">
-							<PregameComparison
-								game={selectedGame}
-								detail={gameDetail}
-								odds={gameOdds}
-							/>
-						</div>
-					) : (
-						<WinProbabilityChart
-							view={view}
-							gameDetail={gameDetail}
-							selectedGame={selectedGame}
-							activeIndex={activeIndex}
-							key={selectedGame.game_id}
-							clickedIndex={clickedIndex}
-							isGameLive={isGameLive}
-							hideFuture={hideFuture}
-							onToggleFuture={() =>
-								setSelection(clickedIndex, view, !hideFuture)
-							}
-							onHoverPlay={setHoveredIndex}
-							onSelectPlay={setClickedIndex}
-						/>
-					)}
-					{unverified && (
-						<p className="border-t py-3 text-xs leading-relaxed text-muted-foreground">
-							{upcoming
-								? "The source of the pregame estimate is unverified."
-								: isGameLive || hideFuture
-									? "Some predictions have an unverified source."
-									: "Some predictions have an unverified source and may have been reconstructed after the game."}
-						</p>
-					)}
-				</Card>
-			)}
-
-			<div className="flex flex-wrap items-center gap-x-1 gap-y-2 py-2">
-				{gameDetail && selectedGame && !unavailable && (
-					<>
-						{!hideFuture && (
-							<Button
-								size="sm"
-								variant="muted"
-								onClick={() => shareGame(false)}
-							>
-								<Share2 />
-								Share
-							</Button>
+						{(scheduleOnly || !selectedGame) && (
+							<div className="mt-1 flex flex-wrap items-center">
+								{!split && updates}
+								{refreshButton}
+							</div>
 						)}
-						{clickedIndex !== null && (
+					</div>
+				)}
+				{!scheduleOnly && (
+					<div
+						className={cn("@container/detail min-w-0", split && "col-start-2")}
+					>
+						{(isGameLoading || (isScheduleLoading && !selectedGame)) && (
+							<div role="status">
+								<span className="sr-only">Loading game…</span>
+								<Skeleton className="h-36 w-full" />
+							</div>
+						)}
+
+						{gameDetail && selectedGame && unavailable && (
 							<>
-								<Button
-									size="sm"
-									className="min-h-11"
-									variant="muted"
-									onClick={() => shareGame(true)}
-								>
-									Share this moment
-								</Button>
-								{!hideFuture && (
+								{caption}
+								<div className="mt-2 flex flex-wrap items-center gap-2 border-y py-4 text-sm">
+									Play-by-play unavailable. The score is hidden.
 									<Button
-										size="sm"
-										className="min-h-11"
 										variant="link"
-										onClick={() => setClickedIndex(null)}
+										onClick={() => setSelection(null, view, false)}
 									>
-										{isGameLive ? "Return to live" : "Clear selection"}
+										Show game
 									</Button>
+								</div>
+							</>
+						)}
+						{gameDetail && selectedGame && !unavailable && (
+							<Card
+								size="flush"
+								className={
+									hasPlays
+										? "@container -mx-2 px-2 sm:mx-0 sm:px-4 @[36rem]/detail:px-6"
+										: "@container px-2 min-[376px]:px-3 sm:px-4 @[36rem]/detail:px-6"
+								}
+							>
+								{caption}
+								<Scoreboard
+									compact={compactTimeline}
+									gameDetail={gameDetail}
+									selectedGame={selectedGame}
+									activeIndex={activeIndex}
+									isGameLive={isGameLive}
+								/>
+								{view === "replay" && clickedIndex !== null && (
+									<Replay
+										key={`replay-${selectedGame.game_id}`}
+										game={selectedGame}
+										plays={visiblePlays}
+										index={clickedIndex}
+										activeIndex={activeIndex ?? clickedIndex}
+										hideFuture={hideFuture}
+										onSelectPlay={setClickedIndex}
+										reveal={
+											hideFuture && clickedIndex < plays.length - 1
+												? {
+														goal: nextGoal(plays, clickedIndex),
+														play: clickedIndex + 1,
+													}
+												: null
+										}
+									/>
+								)}
+								{view === "shots" && hasPlays && (
+									<ShotMap
+										game={selectedGame}
+										trajectory={visiblePlays}
+										activeIndex={clickedIndex}
+										previewIndex={hoveredIndex}
+										onSelectPlay={setClickedIndex}
+										allowFullGame={!hideFuture}
+									/>
+								)}
+								{upcoming ? (
+									<div className="border-t">
+										<PregameComparison
+											game={selectedGame}
+											detail={gameDetail}
+											odds={gameOdds}
+										/>
+									</div>
+								) : (
+									<WinProbabilityChart
+										view={view}
+										gameDetail={gameDetail}
+										selectedGame={selectedGame}
+										activeIndex={activeIndex}
+										key={selectedGame.game_id}
+										clickedIndex={clickedIndex}
+										isGameLive={isGameLive}
+										hideFuture={hideFuture}
+										onToggleFuture={() =>
+											setSelection(clickedIndex, view, !hideFuture)
+										}
+										onHoverPlay={setHoveredIndex}
+										onSelectPlay={setClickedIndex}
+									/>
+								)}
+								{unverified && (
+									<p className="border-t py-3 text-xs leading-relaxed text-muted-foreground">
+										{upcoming
+											? "The source of the pregame estimate is unverified."
+											: isGameLive || hideFuture
+												? "Some predictions have an unverified source."
+												: "Some predictions have an unverified source and may have been reconstructed after the game."}
+									</p>
+								)}
+							</Card>
+						)}
+
+						<div className="flex flex-wrap items-center gap-x-1 gap-y-2 py-2">
+							{gameDetail && selectedGame && !unavailable && (
+								<>
+									{!hideFuture && (
+										<Button
+											size="sm"
+											variant="muted"
+											onClick={() => shareGame(false)}
+										>
+											<Share2 />
+											Share
+										</Button>
+									)}
+									{clickedIndex !== null && (
+										<>
+											<Button
+												size="sm"
+												className="min-h-11"
+												variant="muted"
+												onClick={() => shareGame(true)}
+											>
+												Share this moment
+											</Button>
+											{!hideFuture && (
+												<Button
+													size="sm"
+													className="min-h-11"
+													variant="link"
+													onClick={() => setClickedIndex(null)}
+												>
+													{isGameLive ? "Return to live" : "Clear selection"}
+												</Button>
+											)}
+										</>
+									)}
+									<span role="status" className="text-xs">
+										{shareFeedback}
+									</span>
+								</>
+							)}
+							{selectedGame && refreshButton}
+						</div>
+						{!split && updates}
+						{gameDetail && selectedGame && !upcoming && !unavailable && (
+							<>
+								{(gameOdds || gameDetail.pregame) && (
+									<details className="group border-t">
+										<summary className="flex min-h-10 w-fit cursor-pointer items-center gap-1 text-xs text-muted-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-ring">
+											Pregame model and odds{" "}
+											<ChevronDown
+												aria-hidden="true"
+												className="size-4 group-open:rotate-180"
+											/>
+										</summary>
+										<PregameComparison
+											game={selectedGame}
+											detail={gameDetail}
+											odds={gameOdds}
+										/>
+									</details>
+								)}
+								{hasPlays && (
+									<div className="mt-5 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:gap-5 @[44rem]/detail:gap-8">
+										<PlayFeed
+											replay={view === "replay"}
+											hideFuture={hideFuture}
+											trajectory={visiblePlays}
+											key={selectedGame.game_id}
+											selectedGame={selectedGame}
+											activeIndex={activeIndex}
+											clickedIndex={clickedIndex}
+											expandedPeriods={expandedPeriods}
+											onTogglePeriod={togglePeriod}
+											onExpandAll={() => setExpandedPeriods({})}
+											onCollapseAll={collapseAllPeriods}
+											onHoverPlay={setHoveredIndex}
+											onSelectPlay={setClickedIndex}
+										/>
+										<TeamStats
+											gameDetail={gameDetail}
+											selectedGame={selectedGame}
+											activeIndex={activeIndex}
+										/>
+									</div>
 								)}
 							</>
 						)}
-						<span role="status" className="text-xs">
-							{shareFeedback}
-						</span>
-					</>
-				)}
-				{!errorMsg && !isGameLoading && (selectedGame || empty) && (
-					<Button
-						className="ml-auto"
-						size="sm"
-						variant="muted"
-						onClick={refresh}
-						disabled={isRefreshing}
-						aria-label="Refresh"
-						title="Refresh"
-					>
-						<RefreshCw
-							className={isRefreshing ? "motion-safe:animate-spin" : ""}
-						/>
-						<span className="hidden sm:inline">Refresh</span>
-					</Button>
+					</div>
 				)}
 			</div>
-
-			{gameDetail && selectedGame && !upcoming && !unavailable && (
-				<>
-					{(gameOdds || gameDetail.pregame) && (
-						<details className="group border-t">
-							<summary className="flex min-h-10 w-fit cursor-pointer items-center gap-1 text-xs text-muted-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-ring">
-								Pregame model and odds{" "}
-								<ChevronDown
-									aria-hidden="true"
-									className="size-4 group-open:rotate-180"
-								/>
-							</summary>
-							<PregameComparison
-								game={selectedGame}
-								detail={gameDetail}
-								odds={gameOdds}
-							/>
-						</details>
-					)}
-					{hasPlays && (
-						<div className="mt-5 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] xl:gap-14">
-							<PlayFeed
-								replay={view === "replay"}
-								hideFuture={hideFuture}
-								trajectory={visiblePlays}
-								key={selectedGame.game_id}
-								selectedGame={selectedGame}
-								activeIndex={activeIndex}
-								clickedIndex={clickedIndex}
-								expandedPeriods={expandedPeriods}
-								onTogglePeriod={togglePeriod}
-								onExpandAll={() => setExpandedPeriods({})}
-								onCollapseAll={collapseAllPeriods}
-								onHoverPlay={setHoveredIndex}
-								onSelectPlay={setClickedIndex}
-							/>
-							<TeamStats
-								gameDetail={gameDetail}
-								selectedGame={selectedGame}
-								activeIndex={activeIndex}
-							/>
-						</div>
-					)}
-				</>
-			)}
 		</div>
 	);
 }

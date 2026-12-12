@@ -218,3 +218,55 @@ test("opening today's games after a load error keeps the permalink in Back histo
 	assert.equal(route().eventId, 448);
 	assert.equal(route().view, "shots");
 });
+
+test("a date-only schedule can switch spoilers without pinning a game or overwriting progress", async (t) => {
+	tabStorage(t);
+	rememberMoment(a.game_id, true, 71);
+	const { route, links, follow, router } = fixture(
+		t,
+		`/live-nhl/${day}?view=replay&src=test#rink`,
+	);
+	assert.equal(route().mobileSchedule, true);
+	await follow(links().scoreLink());
+	await follow(links().scheduleLink("2026-12-12"));
+	assert.equal(route().selectedGameId, null);
+	assert.equal(route().eventId, null);
+	assert.equal(route().hideFuture, true);
+	assert.equal(rememberedMoment(a.game_id, true), 71);
+	await follow(links().gameLink(a));
+	assert.equal(route().eventId, 71);
+	assert.equal(route().mobileSchedule, false);
+	assert.equal(router.state.location.hash, "#rink");
+	assert.equal(route().params.get("src"), "test");
+	await router.navigate(-1);
+	assert.equal(route().mobileSchedule, true);
+	assert.equal(route().selectedGameId, null);
+});
+
+test("switching scores on the return screen keeps the day and restores each mode independently", async (t) => {
+	tabStorage(t);
+	const { route, links, follow, router } = fixture(
+		t,
+		"/live-nhl/game/11/wsh-van?view=shots&t=e448",
+	);
+	rememberMoment(a.game_id, false, 448);
+	rememberMoment(a.game_id, true, 21);
+	await follow(links().scheduleLink("2026-12-12", true));
+	await follow(links().scoreLink());
+	assert.equal(route().mobileSchedule, true);
+	assert.equal(route().eventId, 21);
+	assert.equal(route().view, "shots");
+	assert.equal(route().scheduleDate, "2026-12-12");
+	await follow(links().scoreLink());
+	assert.equal(route().eventId, 448);
+	await router.navigate(-1);
+	assert.equal(route().mobileSchedule, false);
+	assert.equal(route().eventId, 448);
+});
+
+test("a missing game can step through dates on a narrow screen", async (t) => {
+	const { route, links, follow } = fixture(t, "/live-nhl/game/0");
+	await follow(links({ notFound: true }).scheduleLink(day));
+	assert.equal(route().mobileSchedule, true);
+	assert.equal(route().selectedGameId, null);
+});

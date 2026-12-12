@@ -16,9 +16,15 @@ const hook = registerHooks({
 const { loadGameDates, loadSlate, loadGame } = await import(
 	"../src/features/nhl/api/games.ts"
 );
-const { pollInterval, dateLabel, nearbyDays } = await import(
-	"../src/features/nhl/utils/dates.ts"
-);
+const { matchup } = await import("../src/features/nhl/utils/matchup.ts");
+const {
+	pollInterval,
+	dateLabel,
+	nearbyDays,
+	scheduleLabel,
+	weekOf,
+	shiftMonth,
+} = await import("../src/features/nhl/utils/dates.ts");
 hook.deregister();
 
 const signal = new AbortController().signal;
@@ -124,6 +130,8 @@ test("slates keep team, clock and shootout information without downloading full 
 	assert.equal(item.period_type, "SO");
 	assert.equal(item.period, 5);
 	assert.equal(item.home.darkLogo, "dark.svg");
+	assert.match(item.away.logo, /WSH_light.svg$/);
+	assert.match(item.away.darkLogo, /WSH_dark.svg$/);
 	assert.equal(item.home.score, 2);
 	assert.equal(item.venue, "Rogers Arena");
 	assert.equal(item.clock.timeRemaining, "00:00");
@@ -162,5 +170,58 @@ test("a server cap below the requested limit cannot hide the latest prediction",
 	for (const page of pages) {
 		assert.equal(page.headers.get("Prefer"), "count=exact");
 		assert.equal(page.searchParams.get("order"), "predicted_at.asc,id.asc");
+	}
+});
+
+test("the Eastern week spans year and DST boundaries and clamps month jumps", () => {
+	assert.deepEqual(weekOf("2027-01-01"), [
+		"2026-12-27",
+		"2026-12-28",
+		"2026-12-29",
+		"2026-12-30",
+		"2026-12-31",
+		"2027-01-01",
+		"2027-01-02",
+	]);
+	assert.equal(weekOf("2026-03-08")[6], "2026-03-14");
+	assert.equal(weekOf("2026-11-07")[0], "2026-11-01");
+	assert.equal(shiftMonth("2026-03-31", -1), "2026-02-28");
+	assert.equal(shiftMonth("2024-01-31", 1), "2024-02-29");
+	assert.equal(shiftMonth("2024-02-29", 12), "2025-02-28");
+	assert.equal(scheduleLabel("2026-12-11"), "Fri, Dec 11");
+	assert.equal(scheduleLabel("2026-12-11", false), "Dec 11");
+});
+
+test("visible and accessible matchup labels mask every result, period and clock", () => {
+	const summary = {
+		start_time: game.game_date,
+		away: { name: game.away_team, abbrev: "WSH", score: 4 },
+		home: { name: game.home_team, abbrev: "VAN", score: 2 },
+		clock: { timeRemaining: "01:35" },
+	};
+	for (const [status, period, period_type, shown] of [
+		["scheduled", 1, "REG", "9:00 PM ET"],
+		["live", 2, "REG", "Live · P2"],
+		["crit", 4, "OT", "Live · OT"],
+		["off", 3, "REG", "Final"],
+		["final", 4, "OT", "Final / OT"],
+		["final", 5, "OT", "Final / 2OT"],
+		["final", 5, "SO", "Final / SO"],
+		["postponed", 1, "REG", "postponed"],
+	]) {
+		const item = { ...summary, status, period, period_type };
+		const open = matchup(item, false);
+		assert.equal(open.status, shown);
+		assert.equal(open.clock, open.live ? "01:35" : undefined);
+		assert.equal(open.scores, !["scheduled", "postponed"].includes(status));
+		if (open.scores)
+			assert.match(open.label, /\(WSH\) 4 at Vancouver Canucks \(VAN\) 2/);
+		assert.deepEqual(matchup(item, true), {
+			scores: false,
+			live: false,
+			status: "9:00 PM ET",
+			clock: undefined,
+			label: "Washington Capitals (WSH) at Vancouver Canucks (VAN), 9:00 PM ET",
+		});
 	}
 });
