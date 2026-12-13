@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import { Fragment, type ReactNode, useLayoutEffect, useRef } from "react";
+import { type ReactNode, useLayoutEffect, useRef } from "react";
 import {
 	Link as RouterLink,
 	useLocation,
@@ -7,8 +7,8 @@ import {
 } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ItemGroup, ItemSeparator } from "@/components/ui/item";
 import { pageSearch } from "@/lib/pagination";
+import { cn } from "@/lib/utils";
 import { MarkdownText } from "@/registry/markdown-text";
 
 export interface RowEntry {
@@ -18,6 +18,8 @@ export interface RowEntry {
 	description: string;
 	/** Already formatted, e.g. "Jul 28, 2026". Below the title on phones. */
 	date: string;
+	/** Decorative art beside the title on phones and the full row on desktop. */
+	illustration?: ReactNode;
 	/** Short context in sentence case: venue, or "Project". */
 	meta?: ReactNode;
 	/** A measured outcome; rendered as a result tag. */
@@ -59,15 +61,20 @@ export function RowList({ entries }: { entries: RowEntry[] }) {
 	}, [navigation, location]);
 
 	return (
-		<ItemGroup>
+		// biome-ignore lint/a11y/noRedundantRoles: Preserve list announcements in Safari when bullets are hidden.
+		<ul role="list" className="divide-y">
 			{entries.map((e, i) => (
-				<Fragment key={e.key}>
-					{i > 0 && <ItemSeparator />}
+				<li key={e.key}>
 					<RouterLink
 						ref={i === 0 ? firstRow : undefined}
 						to={e.to}
 						id={e.id}
-						className="group -mx-2 block rounded-md px-2 py-4 sm:-mx-4 outline-none transition-colors hover:bg-muted/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:px-4"
+						className={cn(
+							"group -mx-2 rounded-md px-2 py-4 sm:-mx-4 outline-none transition-colors hover:bg-muted/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:px-4",
+							e.illustration
+								? "grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 sm:gap-x-6"
+								: "block",
+						)}
 					>
 						<div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
 							<h2 className="font-serif text-xl italic leading-snug group-hover:text-primary sm:text-2xl">
@@ -77,19 +84,22 @@ export function RowList({ entries }: { entries: RowEntry[] }) {
 								{e.date}
 							</time>
 						</div>
-						<p className="mt-1.5 max-w-[64ch] text-base leading-relaxed text-muted-foreground">
+						{e.illustration && (
+							<div className="self-center sm:row-span-2">{e.illustration}</div>
+						)}
+						<p className="mt-1.5 max-w-[64ch] text-base leading-relaxed text-muted-foreground max-sm:col-span-full">
 							<MarkdownText content={e.description} />
 						</p>
 						{(e.meta || e.result) && (
-							<div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted-foreground">
+							<div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted-foreground max-sm:col-span-full">
 								{e.result && <Badge variant="result">{e.result}</Badge>}
 								{e.meta && <span>{e.meta}</span>}
 							</div>
 						)}
 					</RouterLink>
-				</Fragment>
+				</li>
 			))}
-		</ItemGroup>
+		</ul>
 	);
 }
 
