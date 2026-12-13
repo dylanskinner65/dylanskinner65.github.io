@@ -61,7 +61,8 @@ export function RowList({ entries }: { entries: RowEntry[] }) {
 	}, [navigation, location]);
 
 	return (
-		<ul className="divide-y">
+		// biome-ignore lint/a11y/noRedundantRoles: Preserve list announcements in Safari when bullets are hidden.
+		<ul role="list" className="divide-y">
 			{entries.map((e, i) => (
 				<li key={e.key}>
 					<RouterLink
@@ -90,7 +91,7 @@ export function RowList({ entries }: { entries: RowEntry[] }) {
 							<MarkdownText content={e.description} />
 						</p>
 						{(e.meta || e.result) && (
-							<div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted-foreground">
+							<div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted-foreground max-sm:col-span-full">
 								{e.result && <Badge variant="result">{e.result}</Badge>}
 								{e.meta && <span>{e.meta}</span>}
 							</div>
