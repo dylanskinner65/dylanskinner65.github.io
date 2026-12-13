@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import { Fragment, type ReactNode, useLayoutEffect, useRef } from "react";
+import { type ReactNode, useLayoutEffect, useRef } from "react";
 import {
 	Link as RouterLink,
 	useLocation,
@@ -7,7 +7,6 @@ import {
 } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ItemGroup, ItemSeparator } from "@/components/ui/item";
 import { pageSearch } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
 import { MarkdownText } from "@/registry/markdown-text";
@@ -62,10 +61,9 @@ export function RowList({ entries }: { entries: RowEntry[] }) {
 	}, [navigation, location]);
 
 	return (
-		<ItemGroup>
+		<ul className="divide-y">
 			{entries.map((e, i) => (
-				<Fragment key={e.key}>
-					{i > 0 && <ItemSeparator />}
+				<li key={e.key}>
 					<RouterLink
 						ref={i === 0 ? firstRow : undefined}
 						to={e.to}
@@ -98,9 +96,9 @@ export function RowList({ entries }: { entries: RowEntry[] }) {
 							</div>
 						)}
 					</RouterLink>
-				</Fragment>
+				</li>
 			))}
-		</ItemGroup>
+		</ul>
 	);
 }
 
