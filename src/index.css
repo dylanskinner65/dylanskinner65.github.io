@@ -95,6 +95,12 @@
 	--diagram-arrow: #8fb0ff;
 }
 
+/* Inherit the page color for SVG cutouts unless a row supplies its own paper. */
+:root,
+[data-theme="dark"] {
+	--illustration-paper: var(--background);
+}
+
 @theme inline {
 	--font-serif: "STIX Two Text", "Iowan Old Style", Georgia, serif;
 	--font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;

@@ -62,6 +62,11 @@ export function Writing({
 								label={title}
 								onLight={onLight}
 								active={litLabel === title}
+								className={
+									litLabel === title
+										? "[--illustration-paper:color-mix(in_srgb,var(--accent)_60%,var(--background))]"
+										: undefined
+								}
 							>
 								<Link
 									to={`/blog/${slug}`}

@@ -21,7 +21,11 @@ export function BlogIllustration({
 					: { color: `var(--illustration-${topic + 1}, var(--primary))` }
 			}
 		>
-			<use href={`/media/blog/${slug}/illustration.svg#art`} />
+			{/* Resolve crossing gaps against the row, including its highlighted state. */}
+			<use
+				className="[--background:var(--illustration-paper)]"
+				href={`/media/blog/${slug}/illustration.svg#art`}
+			/>
 		</svg>
 	);
 }
