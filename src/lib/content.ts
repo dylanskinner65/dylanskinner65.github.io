@@ -26,6 +26,9 @@ export interface ContentMetadata {
 	date: string;
 	description: string;
 	category: string;
+	/** Blog only. The map's topic and the presence of a matching line drawing. */
+	topic?: { index: number; label: string };
+	illustrated?: boolean;
 	quote?: string;
 	quoteAuthor?: string;
 	/** Projects: first-person summary (question, result, twist) for rows and cards. */

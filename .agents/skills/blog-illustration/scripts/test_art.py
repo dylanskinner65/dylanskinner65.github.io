@@ -24,7 +24,7 @@ class IllustrationTests(unittest.TestCase):
         for slug in ("ppo", "other"):
             (posts / f"{slug}.md").touch()
         self.selection = posts.parent / "selected-writing.json"
-        self.selection.write_text('[{"slug":"ppo","title":"A & B"}]')
+        self.selection.write_text('[{"slug":"ppo","title":"A & B","summary":"Why?"}]')
         self.file = self.root / "public/media/blog/ppo/illustration.svg"
         self.file.parent.mkdir(parents=True)
         self.file.write_text(SVG)
@@ -37,6 +37,11 @@ class IllustrationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Missing featured illustrations: ppo"):
             art.catalog(self.root)
 
+    def test_empty_teaser(self):
+        self.selection.write_text('[{"slug":"ppo","title":"PPO","summary":"  "}]')
+        with self.assertRaisesRegex(ValueError, "Missing summary for ppo"):
+            art.catalog(self.root)
+
     def test_duplicates_and_unknown_slugs(self):
         extra = self.file.parents[1] / "other/illustration.svg"
         extra.parent.mkdir()
@@ -46,7 +51,7 @@ class IllustrationTests(unittest.TestCase):
         extra.parent.rename(extra.parent.with_name("typo"))
         with self.assertRaisesRegex(ValueError, "no matching blog post"):
             art.catalog(self.root)
-        self.selection.write_text(json.dumps([{"slug": "ppo", "title": "A"}] * 2))
+        self.selection.write_text(json.dumps([{"slug": "ppo", "title": "A", "summary": "Why?"}] * 2))
         with self.assertRaisesRegex(ValueError, "Duplicate featured post"):
             art.catalog(self.root)
 
@@ -67,10 +72,20 @@ class IllustrationTests(unittest.TestCase):
                 art.drawing(self.file)
 
     def test_candidate_proofs_use_the_post_ink_and_five_references(self):
-        featured, drawings = art.catalog(art.ROOT)
+        layout = self.root / "public/latent/layout.json"
+        layout.parent.mkdir()
+        layout.write_text(json.dumps({
+            "topics": [{"label": "RL"}],
+            "docs": [{"kind": "blog", "id": "blog/ppo", "topic": 0}],
+        }))
+        (self.root / "src/index.css").write_text(
+            ":root{--primary:#354eb4;--background:#ffffff;--illustration-1:#a4510d;}"
+            ".dark{--primary:#8da9ff;--background:#000000;--illustration-1:#ffad63;}"
+        )
+        drawings = {slug: art.drawing(self.file) for slug in art.REFERENCES}
         candidate = self.root / "clip & bend.svg"
         candidate.write_text(SVG)
-        html = art.sheet(art.ROOT, featured, drawings, [candidate], "ppo")
+        html = art.sheet(self.root, {}, drawings, [candidate], "ppo")
         self.assertIn("Option 1 · clip &amp; bend", html)
         self.assertEqual(html.count("<section "), 6)
         for width in (56, 88):

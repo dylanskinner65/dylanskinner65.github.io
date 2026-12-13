@@ -38,6 +38,15 @@
 	--chart-5: #8052c0;
 	--chart-6: #1daec2;
 	--chart-7: #be9500;
+
+	/* Fine line art uses higher contrast inks in chart topic order. */
+	--illustration-1: #354eb4;
+	--illustration-2: #a4510d;
+	--illustration-3: #057256;
+	--illustration-4: #b7284a;
+	--illustration-5: #7143ae;
+	--illustration-6: #087884;
+	--illustration-7: #886900;
 	--header-weight: 400;
 
 	/* Diagram Variables */
@@ -68,6 +77,15 @@
 	--border: rgba(232, 230, 223, 0.1);
 	--input: rgba(232, 230, 223, 0.16);
 	--ring: #8fb0ff;
+
+	/* Fine line art uses higher contrast inks in chart topic order. */
+	--illustration-1: #8da9ff;
+	--illustration-2: #ffad63;
+	--illustration-3: #5dce9e;
+	--illustration-4: #ff849e;
+	--illustration-5: #c4a3ff;
+	--illustration-6: #5fcbd7;
+	--illustration-7: #edcc5d;
 
 	/* Diagram Variables */
 	--diagram-box: #141821;

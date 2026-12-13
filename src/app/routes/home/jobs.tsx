@@ -8,7 +8,7 @@ export interface Job {
 	/** What lights up on the map when this job is hovered. */
 	refs: LatentRef[];
 	body: ReactNode;
-	/** Chips; `em` is the highlighted number, if any. */
+	/** Supporting documents and presentations. */
 	links?: { href: string; label: string }[];
 	/** The deeper layer: what I own and selected outcomes. */
 	detail?: JobDetail;
@@ -27,6 +27,8 @@ export interface Outcome {
 }
 
 export interface JobDetail {
+	summary: string;
+	highlights: { value: string; short?: string; label: string }[];
 	context: string;
 	owns: { k: string; v: string }[];
 	work: Outcome[];
@@ -49,6 +51,17 @@ export const JOBS: Job[] = [
 			</>
 		),
 		detail: {
+			summary:
+				"I choose models, build evaluations and manage inference costs for AI tools used by teachers and students.",
+			highlights: [
+				{ value: "2.4s → 0.21s", label: "median alert latency" },
+				{
+					value: "52.8% lower",
+					short: "−52.8%",
+					label: "average cost per agent run",
+				},
+				{ value: "~25", label: "features migrated" },
+			],
 			context:
 				"SchoolAI builds AI tools for teachers and students. From Oct 25 to Nov 23, 2026 the platform served 12.4B tokens a day across 51 production agents. That is the platform's scale, not my output, but it is where my decisions land.",
 			owns: [

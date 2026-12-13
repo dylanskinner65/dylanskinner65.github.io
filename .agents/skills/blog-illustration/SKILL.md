@@ -36,7 +36,7 @@ Use this structure. The site colors the group through `currentColor`.
 ```
 
 - Keep a transparent canvas with a few units of breathing room on all sides. Aim for a centered visual weight. Leave out labels, frames, shadows and background tiles.
-- Draw with paths and simple geometric shapes. Use sparse solid dots, light hatching or dashed guides. Use `var(--background, white)` only for small knockouts at overlaps. Avoid external references, scripts, CSS blocks, fonts and raster images.
+- Draw with paths and simple geometric shapes. Use sparse solid dots, light hatching or dashed guides. Use `var(--background, white)` only for small knockouts at overlaps. For interwoven paths like the trefoil, layer wider strokes with narrow knockouts to distinguish crossings. Avoid external references, scripts, CSS blocks, fonts and raster images.
 - Keep the artwork static. It is decorative beside a real text link. Keep essential information in the text.
 
 Run the following with the post slug and candidate paths substituted.
