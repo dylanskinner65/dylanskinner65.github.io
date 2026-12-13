@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 88 72">
+  <g id="art" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M6 36C9 15 28 17 37 11S67 4 77 19 78 50 64 56 41 55 31 61 2 56 6 36Z M14 38C16 21 33 25 42 18S72 11 73 31 56 50 43 50 14 64 14 38Z M24 37C27 28 38 32 47 24S67 22 64 33 45 41 38 45 21 47 24 37Z M36 38C37 34 47 29 51 31S54 38 47 39 35 42 36 38Z" opacity=".74" stroke-width="1.45" />
+    <path d="M9 16Q22 8 26 22T37 32 45 36" stroke-dasharray="2 4" />
+    <circle cx="9" cy="16" r="2" fill="currentColor" />
+    <circle cx="45" cy="36" r="2.4" fill="currentColor" />
+  </g>
+</svg>

@@ -31,6 +31,11 @@ jobs:
       - name: Tests
         run: node --test tests/*.test.mjs
 
+      - name: Check blog illustrations
+        run: |
+          python3 -m unittest discover -s .agents/skills/blog-illustration/scripts
+          python3 .agents/skills/blog-illustration/scripts/art.py check
+
       # The build script runs tsc -b before vite build. It builds without the
       # Supabase and NHL secrets, so PR runs never see them.
       - name: Type check and build
