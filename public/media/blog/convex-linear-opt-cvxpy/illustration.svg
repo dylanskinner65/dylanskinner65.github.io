@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 88 72">
+  <g id="art" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M28 12V57M28 12L59 57" stroke-dasharray="2 4" opacity=".76" />
+    <path d="M10 35L28 12H59L78 35L59 57H28Z" stroke-width="2.1" />
+    <path d="M28 12L78 35M40 8L45 12L40 16M40 53L45 57L40 61M51 18L54 24L48 25" />
+    <circle cx="10" cy="35" r="5" fill="currentColor" />
+    <circle cx="28" cy="12" r="5" fill="var(--background, white)" />
+    <circle cx="59" cy="12" r="5" fill="var(--background, white)" />
+    <circle cx="28" cy="57" r="5" fill="var(--background, white)" />
+    <circle cx="59" cy="57" r="5" fill="var(--background, white)" />
+    <circle cx="78" cy="35" r="5" fill="currentColor" />
+  </g>
+</svg>

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 88 72">
+  <g id="art" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M9 51H79" />
+    <path d="M9 51C11.33 51 13.67 50.93 16 50.09C18.33 49.24 20.67 47.63 23 45.22C25.33 42.81 27.67 39.62 30 36.07C32.33 32.52 34.67 28.61 37 25C39.33 21.39 41.67 18.09 44 15.74C46.33 13.38 48.67 12 51 12C53.33 12 55.67 13.4 58 16.16C60.33 18.93 62.67 23.07 65 27.89C67.33 32.7 69.67 38.2 72 42.77C74.33 47.34 76.67 51 79 51" stroke-width="2.25" />
+    <path d="M51 12V51" stroke-dasharray="2 4" />
+    <circle cx="51" cy="12" r="3.7" fill="var(--background, white)" />
+    <path d="M34 12H42M60 12H68" stroke-width="1.45" />
+    <circle cx="20" cy="61" r="3.4" fill="currentColor" />
+    <circle cx="32" cy="61" r="3.4" />
+    <circle cx="44" cy="61" r="3.4" fill="currentColor" />
+    <circle cx="56" cy="61" r="3.4" fill="currentColor" />
+    <circle cx="68" cy="61" r="3.4" />
+  </g>
+</svg>

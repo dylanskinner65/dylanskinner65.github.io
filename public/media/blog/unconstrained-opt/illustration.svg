@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 88 72">
+  <g id="art" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse cx="44" cy="19" rx="36" ry="13" fill="currentColor" fill-opacity=".05" />
+    <path d="M8 19Q44 101 80 19" stroke-width="2" />
+    <g stroke-width="1.35" opacity=".72">
+      <ellipse cx="44" cy="37" rx="27" ry="9.75" />
+      <ellipse cx="44" cy="49.75" rx="18" ry="6.5" />
+      <path d="M18.54 9.81Q44 101 69.46 28.19M18.54 28.19Q44 101 69.46 9.81" />
+    </g>
+    <path d="M44 19V60" stroke-dasharray="2 4" />
+    <path d="M27 60h34" opacity=".7" />
+    <circle cx="44" cy="60" r="5.5" stroke="none" fill="var(--background, white)" />
+    <circle cx="44" cy="60" r="3.5" fill="currentColor" />
+  </g>
+</svg>
