@@ -1,0 +1,4 @@
+interface:
+  display_name: "Blog illustration"
+  short_description: "Draw and compare line art for Dylan’s writing"
+  default_prompt: "Use $blog-illustration to sketch three ideas for my new post and show them beside the original five in both themes."

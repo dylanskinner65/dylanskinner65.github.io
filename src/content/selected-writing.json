@@ -1,0 +1,27 @@
+[
+  {
+    "slug": "prompting-an-agent",
+    "title": "Prompting an Agent",
+    "summary": "When should an agent keep going, stop, or ask for help?"
+  },
+  {
+    "slug": "ppo",
+    "title": "A scenic tour of PPO",
+    "summary": "Why does PPO stop rewarding some updates once they get big enough?"
+  },
+  {
+    "slug": "slice-surface-genus",
+    "title": "Slice surfaces and slice genus",
+    "summary": "What can a surface in four dimensions tell us about a knot?"
+  },
+  {
+    "slug": "gradient-descent",
+    "title": "Gradient Descent",
+    "summary": "How does the size of each step change the path downhill?"
+  },
+  {
+    "slug": "random-forests",
+    "title": "Random Forests",
+    "summary": "How do you turn a collection of decision trees into one prediction?"
+  }
+]
