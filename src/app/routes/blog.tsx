@@ -31,7 +31,7 @@ export function Blog() {
 						<BlogIllustration
 							slug={post.slug}
 							topic={post.topic?.index}
-							className="w-14 sm:w-16 lg:w-18"
+							className="w-14 sm:w-16 lg:w-18 group-hover:[--illustration-paper:color-mix(in_srgb,var(--muted)_60%,var(--background))]"
 						/>
 					),
 				}))}
