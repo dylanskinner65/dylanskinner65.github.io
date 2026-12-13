@@ -1,4 +1,4 @@
-import { ArrowRight, RotateCcw, X } from "lucide-react";
+import { ArrowRight, RotateCcw, Search, X } from "lucide-react";
 import {
 	type ReactNode,
 	useCallback,
@@ -122,8 +122,22 @@ export function LatentExplorer({
 }: LatentExplorerProps) {
 	const navigate = useNavigate();
 	const { layout, trajectory, error } = useLatentLayout();
+	// Stack the homepage controls below the desktop photo breakpoint.
+	// The lab always keeps its own reading pane.
+	const [inline, setInline] = useState(
+		() => !panel && !window.matchMedia("(min-width: 64rem)").matches,
+	);
+	useEffect(() => {
+		if (panel) return;
+		const large = window.matchMedia("(min-width: 64rem)");
+		const sync = () => setInline(!large.matches);
+		sync();
+		large.addEventListener("change", sync);
+		return () => large.removeEventListener("change", sync);
+	}, [panel]);
 	const [unsupported, setUnsupported] = useState(false);
 	const [topic, setTopic] = useState<number | null>(null);
+	const replayRef = useRef<HTMLButtonElement>(null);
 	const [replayKey, setReplayKey] = useState(0);
 	const [selected, setSelected] = useState<number | null>(null);
 	const paneRef = useRef<HTMLElement>(null);
@@ -186,10 +200,10 @@ export function LatentExplorer({
 	const open = useCallback(
 		(chunk: number) => {
 			if (!layout) return;
-			if (panel) setSelected(chunk);
+			if (panel || inline) setSelected(chunk);
 			else navigate(layout.docs[layout.chunks[chunk].doc].href);
 		},
-		[layout, navigate, panel],
+		[layout, navigate, panel, inline],
 	);
 
 	function openFromList(chunk: number, button: HTMLButtonElement) {
@@ -222,14 +236,22 @@ export function LatentExplorer({
 
 	if (error)
 		return (
-			<Empty>
-				<EmptyDescription>
-					The map didn't load. Try reloading the page.
-				</EmptyDescription>
-			</Empty>
+			<>
+				{inline && children}
+				<Empty>
+					<EmptyDescription>
+						The map didn't load. Try reloading the page.
+					</EmptyDescription>
+				</Empty>
+			</>
 		);
 	if (layout && unsupported && !panel)
-		return <LatentFallbackList layout={layout} />;
+		return (
+			<>
+				{inline && children}
+				<LatentFallbackList layout={layout} />
+			</>
+		);
 
 	const map = !unsupported && layout && (
 		<LatentSpace
@@ -240,15 +262,31 @@ export function LatentExplorer({
 			replayKey={replayKey}
 			zoom={zoom}
 			onSelect={open}
-			selection={panel ? "read" : "navigate"}
+			selection={panel ? "read" : inline ? "inline" : "navigate"}
+			preview={inline ? selected : null}
 			onUnsupported={onUnsupported}
 			className={cn("absolute inset-0", mapClassName)}
 		/>
 	);
 
+	const searchStatus =
+		engineState === "loading" ? (
+			<>
+				<Spinner />
+				loading model…
+			</>
+		) : engineState === "failed" ? (
+			"search didn’t load, pick a topic below"
+		) : engineState === "ready" &&
+			searchTerm &&
+			searchTerm === query.trim() &&
+			!result ? (
+			"nothing close, try “PPO” or “knots”"
+		) : null;
+
 	const searchField = layout && (
 		<form
-			className="pointer-events-auto w-full max-w-md"
+			className={cn("pointer-events-auto w-full", !inline && "max-w-md")}
 			onSubmit={(e) => {
 				e.preventDefault();
 				const q = query.trim();
@@ -256,9 +294,17 @@ export function LatentExplorer({
 				if (top) navigate(layout.docs[top.doc].href);
 			}}
 		>
-			<InputGroup className="bg-background">
+			<InputGroup
+				className={inline ? "h-11 rounded-lg bg-card" : "bg-background"}
+			>
 				<InputGroupAddon>
-					<InputGroupText className="font-mono text-primary">/</InputGroupText>
+					{inline ? (
+						<Search aria-hidden="true" />
+					) : (
+						<InputGroupText className="font-mono text-primary">
+							/
+						</InputGroupText>
+					)}
 				</InputGroupAddon>
 				<InputGroupInput
 					type="search"
@@ -274,36 +320,49 @@ export function LatentExplorer({
 					onKeyDown={(e) => {
 						if (e.key === "Escape") setQuery("");
 					}}
-					placeholder="search by meaning, try “clipped objective”"
+					placeholder={
+						inline
+							? "Search by meaning"
+							: "search by meaning, try “clipped objective”"
+					}
 					aria-label="Search the map"
 				/>
-				<InputGroupAddon align="inline-end" className="text-xs">
-					{engineState === "loading" && (
-						<>
-							<Spinner />
-							loading model…
-						</>
-					)}
-					{engineState === "failed" && "search didn’t load; pick a topic below"}
-					{engineState === "ready" &&
-						searchTerm &&
-						searchTerm === query.trim() &&
-						!result &&
-						"nothing close; try “PPO” or “knots”"}
-				</InputGroupAddon>
+				{!inline && (
+					<InputGroupAddon align="inline-end" className="text-xs">
+						{searchStatus}
+					</InputGroupAddon>
+				)}
 			</InputGroup>
+			{inline && (
+				<div
+					role="status"
+					className="flex items-center gap-1.5 text-sm text-muted-foreground not-empty:mt-2"
+				>
+					{searchStatus}
+				</div>
+			)}
 		</form>
 	);
 
 	const replay = (
 		<Button
+			ref={replayRef}
 			type="button"
-			variant="outline"
-			size="pill"
-			onClick={() => setReplayKey((k) => k + 1)}
+			variant={inline ? "muted" : "outline"}
+			size={inline ? "sm" : "pill"}
+			className={inline ? "-mr-2 min-h-11" : undefined}
+			disabled={!layout}
+			onClick={() => {
+				if (inline) setSelected(null);
+				setReplayKey((k) => k + 1);
+			}}
 		>
 			<RotateCcw />
-			{panel ? "replay how the map formed" : "replay t-SNE"}
+			{panel
+				? "replay how the map formed"
+				: inline
+					? "Replay t-SNE"
+					: "replay t-SNE"}
 		</Button>
 	);
 
@@ -379,18 +438,79 @@ export function LatentExplorer({
 		);
 
 	return (
-		<div className={cn("relative", className)}>
-			{map}
-
-			{children && (
-				<div className="pointer-events-none absolute inset-x-4 top-4 sm:inset-x-6 sm:top-6">
-					<div className={contentClassName}>{children}</div>
-				</div>
+		<div className={inline ? "space-y-3" : cn("relative", className)}>
+			{inline ? (
+				<>
+					{children}
+					<div>
+						<div className="flex flex-wrap items-center justify-between gap-x-2">
+							<h2 className="font-serif text-xl italic tracking-tight min-[21rem]:text-2xl min-[23rem]:text-3xl">
+								Map of my writing
+							</h2>
+							{replay}
+						</div>
+						<RouterLink to="/lab/latent" className="sr-only focus:not-sr-only">
+							Browse all sections by topic
+						</RouterLink>
+						<div className="relative aspect-[10/7] w-full max-h-96">
+							{map ?? (
+								<div
+									role="status"
+									className="grid h-full place-items-center text-muted-foreground"
+								>
+									<Spinner />
+									<span className="sr-only">Loading map</span>
+								</div>
+							)}
+						</div>
+						{selected !== null && layout ? (
+							<div className="rounded-lg border bg-card p-4 wrap-anywhere">
+								<SelectedSection
+									layout={layout}
+									chunk={selected}
+									heading="h3"
+									neighbours={[]}
+									onSelect={setSelected}
+									onClose={() => {
+										setSelected(null);
+										replayRef.current?.focus();
+									}}
+								/>
+							</div>
+						) : (
+							<p className="text-center text-xs text-muted-foreground">
+								Drag to rotate · Tap a dot to preview a section
+							</p>
+						)}
+					</div>
+				</>
+			) : (
+				<>
+					{map}
+					{children && (
+						<div className="pointer-events-none absolute inset-x-4 top-4 sm:inset-x-6 sm:top-6">
+							<div className={contentClassName}>{children}</div>
+						</div>
+					)}
+				</>
 			)}
 
 			{layout && (
-				<div className="pointer-events-none absolute inset-x-3 bottom-3 sm:inset-x-6 sm:bottom-6">
-					<div className={cn("flex flex-col gap-2", contentClassName)}>
+				<div
+					className={
+						inline
+							? undefined
+							: "pointer-events-none absolute inset-x-3 bottom-3 sm:inset-x-6 sm:bottom-6"
+					}
+				>
+					<div
+						className={
+							inline
+								? "flex flex-col gap-3"
+								: cn("flex flex-col gap-2", contentClassName)
+						}
+					>
+						{inline && searchField}
 						{result && (
 							<Card size="flush" className="pointer-events-auto max-w-md py-1">
 								<ItemGroup>
@@ -437,16 +557,18 @@ export function LatentExplorer({
 								</ItemGroup>
 							</Card>
 						)}
-						{searchField}
+						{!inline && searchField}
 						<div className="pointer-events-auto flex flex-wrap items-center gap-1.5">
 							<ToggleGroup
 								type="single"
 								variant="outline"
 								size="sm"
-								spacing={1}
+								spacing={inline ? 2 : 1}
+								aria-label="Highlight a topic"
 								value={topic === null ? "" : String(topic)}
 								onValueChange={(v) => {
 									setQuery("");
+									setSelected(null);
 									setTopic(v === "" ? null : Number(v));
 								}}
 								className="flex-wrap"
@@ -455,7 +577,11 @@ export function LatentExplorer({
 									<ToggleGroupItem
 										key={t.id}
 										value={String(i)}
-										className="h-8 rounded-full bg-background px-3 text-xs sm:h-7"
+										className={
+											inline
+												? "min-h-9 h-auto max-w-full rounded-full px-2 py-1 text-xs shadow-none whitespace-normal min-[23rem]:px-2.5"
+												: "h-8 rounded-full bg-background px-3 text-xs sm:h-7"
+										}
 									>
 										<span
 											className="size-1.5 rounded-full"
@@ -465,7 +591,7 @@ export function LatentExplorer({
 									</ToggleGroupItem>
 								))}
 							</ToggleGroup>
-							{replay}
+							{!inline && replay}
 						</div>
 					</div>
 				</div>
@@ -558,12 +684,14 @@ function ChunkRows({
 
 /** One section, read in place, with its nearest neighbours on the map. */
 function SelectedSection({
+	heading: Heading = "h2",
 	layout,
 	chunk,
 	neighbours,
 	onSelect,
 	onClose,
 }: {
+	heading?: "h2" | "h3";
 	layout: LatentLayout;
 	chunk: number;
 	neighbours: number[];
@@ -599,9 +727,9 @@ function SelectedSection({
 						<X />
 					</Button>
 				</div>
-				<h2 className="font-serif text-2xl italic leading-tight text-balance">
+				<Heading className="font-serif text-2xl italic leading-tight text-balance">
 					<MarkdownText content={doc.title} />
-				</h2>
+				</Heading>
 				{c.heading && (
 					<p className="text-sm text-muted-foreground">
 						§ <MarkdownText content={c.heading} />

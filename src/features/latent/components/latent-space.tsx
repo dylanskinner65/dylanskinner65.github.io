@@ -5,6 +5,11 @@ import type {
 	LatentLayout,
 	LatentTrajectory,
 } from "@/features/latent/api/data";
+import {
+	DIM_ALPHA,
+	fitInlineCamera,
+	PICK_ALPHA,
+} from "@/features/latent/utils/inline-camera";
 import { cn } from "@/lib/utils";
 import { MarkdownText } from "@/registry/markdown-text";
 
@@ -21,7 +26,6 @@ export const TOPIC_COLORS = [
 
 const REPLAY_MS = 7000;
 const HOME_DISTANCE = 3.3;
-const DIM_ALPHA = 0.1;
 
 const vertexShader = /* glsl */ `
 	attribute vec3 aColor;
@@ -79,7 +83,9 @@ export interface LatentSpaceProps {
 	zoom?: boolean;
 	onSelect?: (chunk: number) => void;
 	/** Reading in place is safe on the first tap. Preview before navigating away. */
-	selection?: "read" | "navigate";
+	selection?: "read" | "navigate" | "inline";
+	/** Section being previewed below the inline map. */
+	preview?: number | null;
 	/** Called when WebGL is unavailable, so the page can show a list instead. */
 	onUnsupported?: () => void;
 	className?: string;
@@ -101,16 +107,19 @@ export function LatentSpace({
 	zoom = false,
 	onSelect,
 	selection = "navigate",
+	preview = null,
 	onUnsupported,
 	className,
 }: LatentSpaceProps) {
 	const mountRef = useRef<HTMLDivElement>(null);
 	const statusRef = useRef<HTMLSpanElement>(null);
+	const markerRef = useRef<HTMLSpanElement>(null);
 	const [hover, setHover] = useState<Hover | null>(null);
 
 	// The render loop reads the latest props through this ref, so prop changes
 	// don't rebuild the scene.
-	const live = useRef({ highlight, focusTopic, onSelect, replayKey });
+	const live = useRef({ highlight, focusTopic, onSelect, replayKey, preview });
+	live.current.preview = preview;
 	live.current.highlight = highlight;
 	live.current.focusTopic = focusTopic;
 	live.current.onSelect = onSelect;
@@ -119,6 +128,7 @@ export function LatentSpace({
 	useEffect(() => {
 		const mount = mountRef.current;
 		if (!mount) return;
+		const inline = selection === "inline";
 		const reduceMotion = window.matchMedia(
 			"(prefers-reduced-motion: reduce)",
 		).matches;
@@ -143,7 +153,14 @@ export function LatentSpace({
 
 		const scene = new THREE.Scene();
 		const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 50);
-		camera.position.set(2.2, 1.1, 2.2).setLength(HOME_DISTANCE);
+		// A broadside view fills the short homepage frame without squashing the map.
+		if (inline)
+			camera.position.setFromSphericalCoords(
+				HOME_DISTANCE,
+				Math.PI / 2 + 0.2,
+				1.3,
+			);
+		else camera.position.set(2.2, 1.1, 2.2).setLength(HOME_DISTANCE);
 
 		const controls = new OrbitControls(camera, renderer.domElement);
 		controls.enableDamping = true;
@@ -152,7 +169,7 @@ export function LatentSpace({
 		controls.enableZoom = zoom;
 		controls.minDistance = 1.1;
 		controls.maxDistance = 6;
-		controls.autoRotate = !reduceMotion;
+		controls.autoRotate = !reduceMotion && !inline;
 		controls.autoRotateSpeed = 0.45;
 		// OrbitControls sets touch-action: none on the canvas, which stops a
 		// vertical swipe that starts on the map from scrolling the page. Let the
@@ -164,7 +181,7 @@ export function LatentSpace({
 			window.clearTimeout(resumeTimer);
 		});
 		controls.addEventListener("end", () => {
-			if (reduceMotion) return;
+			if (reduceMotion || inline) return;
 			resumeTimer = window.setTimeout(() => {
 				controls.autoRotate = true;
 			}, 5000);
@@ -276,7 +293,7 @@ export function LatentSpace({
 			let best = -1;
 			let bestD = 18;
 			for (let i = 0; i < n; i++) {
-				if (alphas[i] < 0.5) continue;
+				if (alphas[i] < PICK_ALPHA) continue;
 				const d = Math.hypot(
 					projected[i * 2] - p.x,
 					projected[i * 2 + 1] - p.y,
@@ -350,9 +367,8 @@ export function LatentSpace({
 
 		const frame = trajectory?.frames;
 		const iterations = trajectory?.iterations;
-		// the run replays on mount and whenever replayKey changes; with reduced
-		// motion the map just appears in its final layout
-		let replayStart = reduceMotion ? -Infinity : performance.now();
+		// The inline map opens settled. It only animates on an explicit replay.
+		let replayStart = reduceMotion || inline ? -Infinity : performance.now();
 		let seenReplayKey = live.current.replayKey;
 
 		let raf = 0;
@@ -370,7 +386,7 @@ export function LatentSpace({
 			// replay: interpolate between recorded t-SNE frames
 			if (live.current.replayKey !== seenReplayKey) {
 				seenReplayKey = live.current.replayKey;
-				if (!reduceMotion) replayStart = now;
+				if (!reduceMotion || inline) replayStart = now;
 			}
 			const k = (now - replayStart) / REPLAY_MS;
 			if (frame && iterations && k >= 0 && k < 1) {
@@ -472,6 +488,15 @@ export function LatentSpace({
 			lineGeo.attributes.position.needsUpdate = true;
 			lineGeo.attributes.color.needsUpdate = true;
 
+			if (inline) {
+				pointMat.uniforms.uScale.value = fitInlineCamera(
+					camera,
+					positions,
+					alphas,
+					height,
+				);
+			}
+
 			renderer.render(scene, camera);
 
 			// screen positions for picking and the hover card
@@ -481,6 +506,13 @@ export function LatentSpace({
 				projected[i * 2 + 1] = ((1 - v.y) / 2) * height;
 			}
 			if (pointer) setHovered(pick(pointer));
+			if (inline) {
+				const i = live.current.preview;
+				if (i !== null && markerRef.current) {
+					markerRef.current.style.transform = `translate(${projected[i * 2]}px, ${projected[i * 2 + 1]}px)`;
+				}
+				return;
+			}
 			if (hovered >= 0) {
 				const x = projected[hovered * 2];
 				const y = projected[hovered * 2 + 1];
@@ -533,7 +565,14 @@ export function LatentSpace({
 				aria-hidden="true"
 				className="pointer-events-none absolute bottom-2 right-3 font-mono text-xs text-muted-foreground"
 			/>
-			{hover && chunk && doc && (
+			{preview !== null && (
+				<span
+					ref={markerRef}
+					aria-hidden="true"
+					className="pointer-events-none absolute top-0 left-0 -m-2.5 size-5 rounded-full border-2 border-foreground ring-1 ring-background"
+				/>
+			)}
+			{selection !== "inline" && hover && chunk && doc && (
 				<div
 					role="tooltip"
 					className="pointer-events-none absolute z-10 w-64 rounded-md border bg-popover p-2.5 text-xs text-popover-foreground"

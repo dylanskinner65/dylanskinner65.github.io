@@ -133,24 +133,28 @@ export function Home() {
 	return (
 		<div>
 			{/* Hero: the whole first screen is the map */}
-			<section className="relative left-1/2 w-screen -translate-x-1/2 -mt-4 sm:-mt-8">
+			<section className="-mt-4 sm:-mt-6 lg:relative lg:left-1/2 lg:-mt-8 lg:w-screen lg:-translate-x-1/2">
 				<LatentExplorer
 					contentClassName="mx-auto max-w-[77rem] sm:px-10 md:px-18"
 					mapClassName="lg:right-[38%]"
 					className="h-[calc(100svh-13rem)] min-h-[480px] max-h-[960px] md:h-[calc(100svh-17rem)] w-full border-y"
 				>
 					<div className="flex items-start gap-4 lg:grid lg:grid-cols-12 lg:gap-12">
-						<div className="max-w-xl space-y-2 lg:col-span-7">
-							<h1 className="font-serif text-4xl italic leading-none tracking-tight sm:text-6xl">
+						<div className="max-w-xl lg:col-span-7 lg:space-y-2">
+							<h1 className="max-lg:sr-only font-serif italic leading-none tracking-tight lg:text-6xl">
 								Dylan Skinner
 							</h1>
-							<p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
+							<p className="leading-relaxed text-muted-foreground max-sm:tracking-tight">
 								AI engineer at SchoolAI and a Master's student at Georgia Tech.
 								I write about <em className="text-foreground">agents</em>,{" "}
 								<em className="text-foreground">RL</em> and{" "}
 								<em className="text-foreground">optimization</em>, and the math
-								underneath them. Every dot here is a section of something I
-								wrote; drag to turn it, or search by meaning.
+								underneath them.
+								<span className="hidden lg:inline">
+									{" "}
+									Every dot here is a section of something I wrote; drag to turn
+									it, or search by meaning.
+								</span>
 							</p>
 						</div>
 						<img
@@ -163,7 +167,7 @@ export function Home() {
 			</section>
 
 			{/* Work, projects and talks, wired to the side map */}
-			<section className="mt-20 grid gap-12 sm:mt-28 lg:grid-cols-12">
+			<section className="mt-6 grid grid-cols-1 gap-12 max-lg:border-t max-lg:pt-5 lg:mt-28 lg:grid-cols-12">
 				<div className="space-y-20 lg:col-span-7">
 					{/* Latest writing */}
 					<div id="latest">
