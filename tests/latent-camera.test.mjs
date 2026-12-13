@@ -51,3 +51,14 @@ test("focusing a cluster ignores dimmed outliers and remains finite between filt
 	assert.ok(focused > all && Number.isFinite(focused));
 	assert.equal(fitInlineCamera(camera, dots, [0.1, 0.1], 250), focused);
 });
+
+test("the camera eases past the picking threshold when a topic fades", () => {
+	const camera = new PerspectiveCamera(45, 1.4, 0.1, 50);
+	camera.position.set(0, 0, 3.3);
+	const dots = new Float32Array([0, 0, 0, 0, 1, 0]);
+	const fit = (alpha) =>
+		fitInlineCamera(camera, dots, new Float32Array([1, alpha]), 250);
+	const visible = fit(0.5);
+	assert.ok(Math.abs(fit(0.499) - visible) < 0.01);
+	assert.ok(visible < fit(0.4) && fit(0.4) < fit(0.1));
+});

@@ -1,4 +1,7 @@
-import { type PerspectiveCamera, Vector3 } from "three";
+import { MathUtils, type PerspectiveCamera, Vector3 } from "three";
+
+export const DIM_ALPHA = 0.1;
+export const PICK_ALPHA = 0.5;
 
 /**
  * Frame the lit dots as the map turns. In camera space each point's screen
@@ -15,10 +18,13 @@ export function fitInlineCamera(
 	const point = new Vector3();
 	let extent = 0;
 	for (let i = 0; i < alphas.length; i++) {
-		if (alphas[i] < 0.5) continue;
+		// Keep every selectable dot in frame. Fade out its influence on the
+		// camera as it dims so a group of outliers cannot cause a sudden zoom.
+		const weight = MathUtils.smoothstep(alphas[i], DIM_ALPHA, PICK_ALPHA);
+		if (!weight) continue;
 		point.fromArray(positions, i * 3).applyMatrix4(camera.matrixWorldInverse);
 		const span = Math.max(Math.abs(point.x) / camera.aspect, Math.abs(point.y));
-		extent = Math.max(extent, span / -point.z);
+		extent = Math.max(extent, (span * weight) / -point.z);
 	}
 	const focal = height / (2 * Math.tan((camera.fov * Math.PI) / 360));
 	const usable = Math.max(1, height / 2 - 12);

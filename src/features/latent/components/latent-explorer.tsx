@@ -137,6 +137,7 @@ export function LatentExplorer({
 	}, [panel]);
 	const [unsupported, setUnsupported] = useState(false);
 	const [topic, setTopic] = useState<number | null>(null);
+	const replayRef = useRef<HTMLButtonElement>(null);
 	const [replayKey, setReplayKey] = useState(0);
 	const [selected, setSelected] = useState<number | null>(null);
 	const paneRef = useRef<HTMLElement>(null);
@@ -345,6 +346,7 @@ export function LatentExplorer({
 
 	const replay = (
 		<Button
+			ref={replayRef}
 			type="button"
 			variant={inline ? "muted" : "outline"}
 			size={inline ? "sm" : "pill"}
@@ -466,9 +468,13 @@ export function LatentExplorer({
 								<SelectedSection
 									layout={layout}
 									chunk={selected}
+									heading="h3"
 									neighbours={[]}
 									onSelect={setSelected}
-									onClose={() => setSelected(null)}
+									onClose={() => {
+										setSelected(null);
+										replayRef.current?.focus();
+									}}
 								/>
 							</div>
 						) : (
@@ -678,12 +684,14 @@ function ChunkRows({
 
 /** One section, read in place, with its nearest neighbours on the map. */
 function SelectedSection({
+	heading: Heading = "h2",
 	layout,
 	chunk,
 	neighbours,
 	onSelect,
 	onClose,
 }: {
+	heading?: "h2" | "h3";
 	layout: LatentLayout;
 	chunk: number;
 	neighbours: number[];
@@ -719,9 +727,9 @@ function SelectedSection({
 						<X />
 					</Button>
 				</div>
-				<h2 className="font-serif text-2xl italic leading-tight text-balance">
+				<Heading className="font-serif text-2xl italic leading-tight text-balance">
 					<MarkdownText content={doc.title} />
-				</h2>
+				</Heading>
 				{c.heading && (
 					<p className="text-sm text-muted-foreground">
 						§ <MarkdownText content={c.heading} />

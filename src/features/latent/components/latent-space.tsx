@@ -5,7 +5,11 @@ import type {
 	LatentLayout,
 	LatentTrajectory,
 } from "@/features/latent/api/data";
-import { fitInlineCamera } from "@/features/latent/utils/inline-camera";
+import {
+	DIM_ALPHA,
+	fitInlineCamera,
+	PICK_ALPHA,
+} from "@/features/latent/utils/inline-camera";
 import { cn } from "@/lib/utils";
 import { MarkdownText } from "@/registry/markdown-text";
 
@@ -22,7 +26,6 @@ export const TOPIC_COLORS = [
 
 const REPLAY_MS = 7000;
 const HOME_DISTANCE = 3.3;
-const DIM_ALPHA = 0.1;
 
 const vertexShader = /* glsl */ `
 	attribute vec3 aColor;
@@ -290,7 +293,7 @@ export function LatentSpace({
 			let best = -1;
 			let bestD = 18;
 			for (let i = 0; i < n; i++) {
-				if (alphas[i] < 0.5) continue;
+				if (alphas[i] < PICK_ALPHA) continue;
 				const d = Math.hypot(
 					projected[i * 2] - p.x,
 					projected[i * 2 + 1] - p.y,
