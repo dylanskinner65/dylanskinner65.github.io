@@ -27,6 +27,32 @@ function readContentIndex(dir: string, globPrefix: string) {
 		});
 }
 
+// Keep topic labels available even when the interactive map can't load.
+// Only this small projection of the layout ships with the article index.
+function readBlogIndex() {
+	const { topics, docs } = JSON.parse(
+		readFileSync(resolve(rootDir, "public/latent/layout.json"), "utf8"),
+	) as {
+		topics: { label: string }[];
+		docs: { id: string; topic: number }[];
+	};
+	const byId = new Map(docs.map(({ id, topic }) => [id, topic]));
+	return readContentIndex(
+		resolve(rootDir, "src/content/blog"),
+		"../content/blog",
+	).map((post) => {
+		const index = byId.get(`blog/${post.slug}`);
+		return {
+			...post,
+			topic:
+				index === undefined ? undefined : { index, label: topics[index].label },
+			illustrated: existsSync(
+				resolve(rootDir, "public/media/blog", post.slug, "illustration.svg"),
+			),
+		};
+	});
+}
+
 function contentIndexPlugin(): Plugin {
 	const virtualId = "virtual:content-index";
 	const resolvedVirtualId = `\0${virtualId}`;
@@ -38,10 +64,7 @@ function contentIndexPlugin(): Plugin {
 		},
 		load(id) {
 			if (id !== resolvedVirtualId) return;
-			const blogIndex = readContentIndex(
-				resolve(rootDir, "src/content/blog"),
-				"../content/blog",
-			);
+			const blogIndex = readBlogIndex();
 			const projectIndex = readContentIndex(
 				resolve(rootDir, "src/content/projects"),
 				"../content/projects",
@@ -57,10 +80,14 @@ function contentIndexPlugin(): Plugin {
 			].join("\n");
 		},
 		handleHotUpdate({ file, server }) {
-			if (file.includes("/src/content/") && file.endsWith(".md")) {
+			if (
+				(file.includes("/src/content/") && file.endsWith(".md")) ||
+				file.endsWith("/public/latent/layout.json") ||
+				file.endsWith("/illustration.svg")
+			) {
 				const mod = server.moduleGraph.getModuleById(resolvedVirtualId);
 				if (mod) server.moduleGraph.invalidateModule(mod);
-				// The changed .md file may not be in the module graph at all yet
+				// The changed content may not be in the module graph at all yet
 				// (bodies load lazily), so tell the client to reload rather than
 				// relying on Vite to propagate an update for it.
 				server.ws.send({ type: "full-reload" });

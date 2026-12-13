@@ -1,10 +1,10 @@
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
-import { JobDetailView } from "@/app/routes/home/job-detail";
-import { JOBS } from "@/app/routes/home/jobs";
+import { Experience } from "@/app/routes/home/experience";
 import { Lights } from "@/app/routes/home/lights";
 import { SectionHeading } from "@/app/routes/home/section-heading";
+import { Writing } from "@/app/routes/home/writing";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -30,10 +30,8 @@ import {
 } from "@/features/latent/components/latent-focus-map";
 import { TOPIC_COLORS } from "@/features/latent/components/latent-space";
 import { useDocumentMeta } from "@/hooks/use-document-meta";
-import { getAllPosts, getAllProjects, getAllTalks } from "@/lib/content";
+import { getAllProjects, getAllTalks } from "@/lib/content";
 import { fmtDate } from "@/lib/format";
-import { cn } from "@/lib/utils";
-import { MarkdownText } from "@/registry/markdown-text";
 
 const byDateDesc = <T extends { date: string }>(a: T, b: T) =>
 	new Date(b.date).getTime() - new Date(a.date).getTime();
@@ -51,13 +49,6 @@ export function Home() {
 	);
 	const litDocs = layout && lit ? resolveRefs(layout, lit.refs) : null;
 
-	const postTopic = (slug: string) => {
-		if (!layout) return null;
-		const [i] = resolveRefs(layout, [`blog/${slug}`]);
-		return i === undefined ? null : layout.docs[i].topic;
-	};
-
-	const latest = [...getAllPosts()].sort(byDateDesc).slice(0, 3);
 	const projects = [...getAllProjects()].sort(byDateDesc);
 	const talks = [...getAllTalks()].sort(byDateDesc);
 
@@ -169,113 +160,8 @@ export function Home() {
 			{/* Work, projects and talks, wired to the side map */}
 			<section className="mt-6 grid grid-cols-1 gap-12 max-lg:border-t max-lg:pt-5 lg:mt-28 lg:grid-cols-12">
 				<div className="space-y-20 lg:col-span-7">
-					{/* Latest writing */}
-					<div id="latest">
-						<SectionHeading to="/blog" more="all writing">
-							Latest
-						</SectionHeading>
-						<div className="space-y-1">
-							{latest.map((post) => {
-								const topic = postTopic(post.slug);
-								return (
-									<Lights
-										key={post.slug}
-										refs={[`blog/${post.slug}`]}
-										label={post.title}
-										onLight={setLit}
-										active={lit?.label === post.title}
-										className="py-4"
-									>
-										<div className="flex items-baseline justify-between gap-4">
-											<RouterLink
-												to={`/blog/${post.slug}`}
-												className="flex items-baseline gap-2.5 font-serif text-xl hover:text-primary"
-											>
-												{topic !== null && (
-													<span
-														aria-hidden="true"
-														className="size-2 shrink-0 -translate-y-0.5 rounded-full"
-														style={{ background: TOPIC_COLORS[topic] }}
-													/>
-												)}
-												<MarkdownText content={post.title} />
-											</RouterLink>
-											<span className="shrink-0 font-mono text-xs text-muted-foreground">
-												{fmtDate(post.date, { month: "short", day: "numeric" })}
-											</span>
-										</div>
-										<p className="mt-1.5 max-w-[60ch] text-base leading-relaxed text-foreground/85">
-											<MarkdownText content={post.description} />
-										</p>
-									</Lights>
-								);
-							})}
-						</div>
-					</div>
-					<div id="experience">
-						<SectionHeading>Work</SectionHeading>
-						<div className="space-y-2">
-							{JOBS.map((job) => (
-								<Lights
-									key={job.company}
-									refs={job.refs}
-									label={`${job.company}: related writing`}
-									onLight={setLit}
-									active={
-										!job.detail &&
-										lit?.label === `${job.company}: related writing`
-									}
-									// a long job tints its outcome rows instead of the whole block
-									className={cn("py-5", job.detail && "hover:bg-transparent")}
-								>
-									<div className="flex items-baseline justify-between gap-4">
-										<h3 className="font-serif text-2xl">
-											{job.company}
-											<span className="ml-2 font-sans text-sm text-muted-foreground">
-												{job.role}
-											</span>
-										</h3>
-										<span className="shrink-0 font-mono text-xs text-muted-foreground">
-											{job.years}
-										</span>
-									</div>
-									<p className="mt-2 max-w-[60ch] leading-relaxed text-foreground/85">
-										{job.body}
-									</p>
-									{job.links && (
-										<div className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
-											{job.links.map((l) => (
-												<Button
-													key={l.href}
-													asChild
-													variant="link"
-													className="h-auto p-0"
-												>
-													<a href={l.href} target="_blank" rel="noreferrer">
-														{l.label}
-													</a>
-												</Button>
-											))}
-										</div>
-									)}
-									{job.detail && (
-										<JobDetailView
-											detail={job.detail}
-											company={job.company}
-											onLight={setLit}
-											litLabel={lit?.label}
-										/>
-									)}
-								</Lights>
-							))}
-							<p className="pt-2 text-sm leading-relaxed text-muted-foreground">
-								<span className="font-medium text-foreground">Earlier:</span>{" "}
-								Harbor Health, data science intern (2023): time series
-								forecasting and LLM-based data matching. BYU, R teaching
-								assistant (2022).
-							</p>
-						</div>
-					</div>
+					<Writing onLight={setLit} litLabel={lit?.label} />
+					<Experience onLight={setLit} litLabel={lit?.label} />
 
 					<div id="projects">
 						<SectionHeading to="/projects">Projects</SectionHeading>

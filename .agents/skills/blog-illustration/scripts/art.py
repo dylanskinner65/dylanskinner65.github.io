@@ -80,6 +80,9 @@ def catalog(root):
         slug = entry["slug"]
         if slug in featured:
             raise ValueError(f"Duplicate featured post: {slug}")
+        for key in ("title", "summary"):
+            if not isinstance(entry.get(key), str) or not entry[key].strip():
+                raise ValueError(f"Missing {key} for {slug}")
         featured[slug] = entry["title"]
 
     art = {}
@@ -99,12 +102,17 @@ def catalog(root):
     return featured, art
 
 
-INKS = {
-    "agents": ("#354eb4", "#8da9ff"), "rl": ("#a4510d", "#ffad63"),
-    "optimization": ("#057256", "#5dce9e"), "trees": ("#b7284a", "#ff849e"),
-    "statistics": ("#7143ae", "#c4a3ff"), "topology": ("#087884", "#5fcbd7"),
-    "applied": ("#886900", "#edcc5d"),
-}
+def palette(root):
+    """Read the site's paired light/dark tokens in CSS source order."""
+    css = (root / "src/index.css").read_text()
+    inks = {}
+    for name, color in re.findall(r"--(illustration-\d+|primary|background):\s*(#[\da-fA-F]{6});", css):
+        inks.setdefault(name, []).append(color)
+    if not {"background", "primary"} <= inks.keys() or any(len(pair) != 2 for pair in inks.values()):
+        raise ValueError("Expected light and dark illustration tokens in src/index.css")
+    return inks
+
+
 REFERENCES = ("prompting-an-agent", "ppo", "slice-surface-genus", "gradient-descent", "random-forests")
 
 HEADER = """<!doctype html>
@@ -139,11 +147,14 @@ def sheet(root, featured, art, files, slug):
     order = REFERENCES if files else [*featured, *(s for s in art if s not in featured)]
     rows.extend((post, None, art[post]) for post in order)
 
-    parts = [HEADER]
+    inks = palette(root)
+    paper, night = inks["background"]
+    parts = [HEADER.replace("#f7f6f2", paper).replace("#0d0f14", night)]
     for index, (post, option, group) in enumerate(rows):
         doc = docs.get(post, {})
         topic = layout["topics"][doc["topic"]] if doc else {}
-        light, dark = INKS.get(topic.get("id"), ("#15181f", "#e8e6df"))
+        ink = f"illustration-{doc['topic'] + 1}" if doc else "primary"
+        light, dark = inks.get(ink, inks["primary"])
         title = featured.get(post) or doc.get("title", post)
         label = f"Option {index + 1} · {option}" if option else topic.get("label", "Writing")
         group.set("id", f"art-{index}")
@@ -152,7 +163,7 @@ def sheet(root, featured, art, files, slug):
             for width in (88, 56)
         )
         parts.append(
-            f'<section style="--light:{light};--dark:{dark};--background:#f7f6f2">'
+            f'<section style="--light:{light};--dark:{dark};--background:{paper}">'
             f'<h2><small>{escape(label)}</small>{escape(title)}</h2>'
             f'<svg width="0" height="0" style="position:absolute"><defs>'
             f'{ET.tostring(group, encoding="unicode")}</defs></svg>'
