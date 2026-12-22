@@ -36,6 +36,33 @@ import type { KdeView } from "@/registry/kde/kde";
 const DescentFigure = lazy(() => import("@/registry/descent/descent-figure"));
 const Kde = lazy(() => import("@/registry/kde/kde"));
 
+// Isolate each lazy figure so a missing bundle or a render failure leaves
+// the article and its original examples available.
+class FigureBoundary extends React.Component<{
+	children: React.ReactNode;
+	headingId?: string;
+	optional?: boolean;
+}> {
+	state = { failed: false };
+
+	static getDerivedStateFromError() {
+		return { failed: true };
+	}
+
+	render() {
+		if (!this.state.failed) return this.props.children;
+		if (this.props.optional) return null;
+		return (
+			<p
+				id={this.props.headingId}
+				className="py-4 text-sm text-muted-foreground"
+			>
+				This interactive figure is unavailable. Reload the page to try again.
+			</p>
+		);
+	}
+}
+
 // Keep hash targets in the document while the data and plots load.
 const kdeLayout = {
 	index: { id: undefined, height: "h-28 md:h-32" },
@@ -58,7 +85,13 @@ function KdeBlock({ view }: { view?: KdeView }) {
 				</div>
 			}
 		>
-			<Kde view={view} />
+			<FigureBoundary
+				key={view}
+				optional={!id}
+				headingId={id ? `${id}-heading` : undefined}
+			>
+				<Kde view={view} />
+			</FigureBoundary>
 		</Suspense>
 	);
 	return id ? (
@@ -278,7 +311,9 @@ const markdownComponents: Components & {
 					/>
 				}
 			>
-				<DescentFigure view={view} />
+				<FigureBoundary key={view}>
+					<DescentFigure view={view} />
+				</FigureBoundary>
 			</Suspense>
 		) : null,
 	"code-tabs": ({ children, paramkey }) => {

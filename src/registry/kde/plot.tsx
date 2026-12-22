@@ -68,6 +68,7 @@ function coordinates(width: number, view: PlotProps["view"]) {
 
 export function Plot(props: PlotProps) {
 	const ref = useRef<HTMLDivElement>(null);
+	const inspector = useRef<HTMLInputElement>(null);
 	const [width, setWidth] = useState(0);
 	const [focused, setFocused] = useState<number | null>(null);
 	const drag = useRef<{
@@ -154,7 +155,11 @@ export function Plot(props: PlotProps) {
 	}
 	function update(e: PointerEvent<SVGSVGElement>) {
 		if (!e.isPrimary) return;
-		if (e.pointerType === "mouse") inspect(e);
+		if (
+			e.pointerType === "mouse" &&
+			inspector.current !== document.activeElement
+		)
+			inspect(e);
 		const gesture = drag.current;
 		if (!gesture || props.view !== "build") return;
 		if (!gesture.active) {
@@ -189,7 +194,11 @@ export function Plot(props: PlotProps) {
 						drag.current = null;
 					}}
 					onPointerLeave={(e) => {
-						if (props.view === "histogram" && e.pointerType === "mouse")
+						if (
+							props.view === "histogram" &&
+							e.pointerType === "mouse" &&
+							inspector.current !== document.activeElement
+						)
 							props.select(null);
 					}}
 				>
@@ -324,6 +333,31 @@ export function Plot(props: PlotProps) {
 						max="10"
 						step=".01"
 						value={p}
+						onKeyDown={(event) => {
+							// Preserve native hundredths for Shift+Arrow, including after a drag.
+							if (
+								event.shiftKey ||
+								event.altKey ||
+								event.metaKey ||
+								event.ctrlKey
+							)
+								return;
+							const { key } = event;
+							if (
+								key !== "ArrowLeft" &&
+								key !== "ArrowRight" &&
+								key !== "ArrowUp" &&
+								key !== "ArrowDown"
+							)
+								return;
+							event.preventDefault();
+							props.move(
+								i,
+								observation(
+									p + (key === "ArrowRight" || key === "ArrowUp" ? 0.1 : -0.1),
+								),
+							);
+						}}
 						onFocus={() => setFocused(i)}
 						onBlur={() => setFocused(null)}
 						onChange={(e) => props.move(i, e.target.valueAsNumber)}
@@ -332,6 +366,7 @@ export function Plot(props: PlotProps) {
 			{props.view === "histogram" && (
 				<input
 					type="range"
+					ref={inspector}
 					aria-label="Inspect bin"
 					aria-valuetext={
 						props.selected === null

@@ -170,7 +170,7 @@ function Caption({
 	return (
 		<figcaption className="mt-4 space-y-1.5 border-t pt-3 text-xs @lg:text-sm leading-relaxed text-muted-foreground">
 			<div
-				className="max-w-[76ch] text-pretty text-sm"
+				className="max-w-[76ch] min-h-[4lh] @xs:min-h-[3lh] @lg:min-h-[2lh] text-pretty text-sm"
 				aria-live={number === 1 ? "off" : "polite"}
 				aria-atomic="true"
 			>
@@ -360,8 +360,8 @@ function Builder() {
 				}
 			>
 				<p>
-					Drag a dot along the axis or focus it and use the arrow keys. Try
-					moving two dots together.
+					Move two dots together by dragging or using the arrow keys. Hold Shift
+					for finer steps.
 				</p>
 			</Caption>
 		</>
@@ -370,7 +370,7 @@ function Builder() {
 
 function describe(curve: Point[], kind: Kernel, h: number) {
 	if (kind === "Uniform")
-		return "The uniform kernel gives equal weight to observations inside its window. Each little step marks a change in which points fall inside.";
+		return "Each step marks a point entering or leaving the window. All points inside have equal weight.";
 	if (h <= 0.25)
 		return "With such a narrow bandwidth, even small groups of nearby observations can make their own peaks.";
 	if (kind === "Gaussian") {
@@ -456,8 +456,8 @@ function Bandwidth() {
 			</fieldset>
 			<Caption number={3} description={describe(curve, kind, h)}>
 				<p>
-					Switch kernels at the same bandwidth, then try the four settings from
-					the article.
+					Compare the four bandwidths below. At wider settings, the tails can
+					extend beyond the plot.
 				</p>
 				<fieldset aria-label="Bandwidth presets" className="flex gap-1.5 pt-1">
 					{[0.1, 0.5, 1.5, 3].map((v) => (
