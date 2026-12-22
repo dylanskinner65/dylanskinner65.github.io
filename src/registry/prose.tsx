@@ -31,8 +31,83 @@ import {
 } from "@/registry/compare";
 import { CopyButton } from "@/registry/copy-button";
 import type { View } from "@/registry/descent/model";
+import type { KdeView } from "@/registry/kde/kde";
 
 const DescentFigure = lazy(() => import("@/registry/descent/descent-figure"));
+const Kde = lazy(() => import("@/registry/kde/kde"));
+
+// Isolate each lazy figure so a missing bundle or a render failure leaves
+// the article and its original examples available.
+class FigureBoundary extends React.Component<{
+	children: React.ReactNode;
+	headingId?: string;
+	optional?: boolean;
+}> {
+	state = { failed: false };
+
+	static getDerivedStateFromError() {
+		return { failed: true };
+	}
+
+	render() {
+		if (!this.state.failed) return this.props.children;
+		if (this.props.optional) return null;
+		return (
+			<p
+				id={this.props.headingId}
+				className="py-4 text-sm text-muted-foreground"
+			>
+				This interactive figure is unavailable. Reload the page to try again.
+			</p>
+		);
+	}
+}
+
+// Keep hash targets in the document while the data and plots load.
+const kdeLayout = {
+	index: { id: undefined, height: "h-28 md:h-32" },
+	histogram: { id: "figure-1", height: "h-[35rem] md:h-[37rem]" },
+	build: { id: "figure-2", height: "h-[35rem] md:h-[37rem]" },
+	bandwidth: { id: "figure-3", height: "h-[43rem] md:h-[41rem]" },
+} satisfies Record<KdeView, { id?: string; height: string }>;
+
+function KdeBlock({ view }: { view?: KdeView }) {
+	if (!view || !Object.hasOwn(kdeLayout, view)) return null;
+	const { id, height } = kdeLayout[view];
+	const content = (
+		<Suspense
+			fallback={
+				<div
+					className={`${height} animate-pulse bg-muted motion-reduce:animate-none`}
+					role="status"
+				>
+					<span className="sr-only">Loading interactive figure</span>
+				</div>
+			}
+		>
+			<FigureBoundary
+				key={view}
+				optional={!id}
+				headingId={id ? `${id}-heading` : undefined}
+			>
+				<Kde view={view} />
+			</FigureBoundary>
+		</Suspense>
+	);
+	return id ? (
+		<figure
+			id={id}
+			data-scroll="start"
+			aria-labelledby={`${id}-heading`}
+			tabIndex={-1}
+			className="@container scroll-mt-4 border-y pb-4 text-sm tabular-nums focus-visible:outline-2 focus-visible:outline-ring"
+		>
+			{content}
+		</figure>
+	) : (
+		content
+	);
+}
 
 // Reserve the plot, controls and caption while the figure chunk loads.
 const figureHeight: Record<View, string> = {
@@ -218,11 +293,13 @@ interface CompareDirectiveProps {
 }
 
 const markdownComponents: Components & {
+	kde: React.FC<{ view?: KdeView }>;
 	descent: React.FC<{ view?: View }>;
 	disclosure: React.FC<DisclosureProps>;
 	"code-tabs": React.FC<CodeTabsDirectiveProps>;
 	compare: React.FC<CompareDirectiveProps>;
 } = {
+	kde: KdeBlock,
 	disclosure: Disclosure,
 	descent: ({ view }) =>
 		view && ["surface", "momentum", "compare"].includes(view) ? (
@@ -234,7 +311,9 @@ const markdownComponents: Components & {
 					/>
 				}
 			>
-				<DescentFigure view={view} />
+				<FigureBoundary key={view}>
+					<DescentFigure view={view} />
+				</FigureBoundary>
 			</Suspense>
 		) : null,
 	"code-tabs": ({ children, paramkey }) => {

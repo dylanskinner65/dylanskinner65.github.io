@@ -8,12 +8,17 @@ quoteAuthor: "Charles Spurgeon"
 category: "Statistics & Data Science"
 ---
 
+:::kde{view="index"}
+:::
+
 In the realm of statistics and data analysis, understanding the distribution of data is paramount. This is where kernel density estimators (KDEs) come into play! Unlike traditional parametric methods that make assumptions about the shape of the underlying distribution, KDEs offer a flexible and non-parametric approach to estimating probability density functions. KDEs allow you to transform a scattered set of data points into a smooth, continuous curve, revealing the inherent structure and tendencies of your dataset. In this blog post, we delve into the world of KDEs, exploring their principles, applications, and the invaluable insights they offer in uncovering the inherent nature of data.
 
+:::disclosure{summary="Original popcorn photograph"}
 <figure>
     <img src="/media/blog/kernel-density-estimation/popcorn-image.jpg" alt="Popcorn kernels." />
     <figcaption>Almost like a popcorn kernel.</figcaption>
 </figure>
+:::
 
 ### The Math Behind Histograms
 
@@ -59,6 +64,7 @@ Let's go ahead and visualize this idea!
 
 Let's start off by generating some data. We will generate data that represents a trimodal distribution. We can do this by generating data sets three normal distributions with different means and concatenate them together.
 
+::::disclosure{summary="Generate the sample in Python"}
 :::code-tabs
 ```python
 import numpy as np
@@ -69,9 +75,11 @@ x3 = np.random.normal(5, 1, 400)
 x = np.concatenate((x1, x2, x3))
 ```
 :::
+::::
 
 Before plotting this data, let's first calculate the optimal bin width using the Freedman-Diaconis rule.
 
+::::disclosure{summary="Calculate the bin width"}
 :::code-tabs
 ```python
 # Get optimal binwidth
@@ -80,9 +88,11 @@ opt_bins
 >>> 1.4303876051024769
 ```
 :::
+::::
 
 Now that we have our optimal bin width, we can now calculate the optimal number of bins to use.
 
+::::disclosure{summary="Original bin count calculation"}
 :::code-tabs
 ```python
 # Get optimal number of bins
@@ -91,12 +101,18 @@ opt_bins
 >>> 14
 ```
 :::
+::::
 
 So we know that our optimal number of bins is 14! Let's plot our histogram with a various number of bins (including 14) and see how that impacts our graphs!
 
+:::kde{view="histogram"}
+:::
+
+:::disclosure{summary="Original histogram comparison"}
 <figure>
     <img src="/media/blog/kernel-density-estimation/bincomparison.png" alt="Histograms with various bin widths." />
 </figure>
+:::
 
 As you can see, there is a fine line between having too many and too few bins. Ultimately, the number of bins you choose is up to you and what you are trying to visualize. However, the Freedman-Diaconis rule is a great place to start!
 
@@ -162,12 +178,16 @@ $$
 \widehat{f}_n(x) = \frac{1}{nh}\sum_{i=1}^n K\left(\frac{x-x_i}{h}\right).
 $$
 
+:::kde{view="build"}
+:::
+
 Let's go ahead and define and visualize this in Python!
 
 ### KDEs in Python
 
 Let's start off by defining the kernels we will be using.
 
+::::disclosure{summary="Define all four kernels"}
 :::code-tabs
 ```python
 # Define the four kernels discussed
@@ -177,15 +197,19 @@ epanechnikov = np.vectorize(lambda x: (3/4)*(1 - x**2)*np.where(-1 <= x <= 1, 1,
 gaussian = np.vectorize(lambda x: (1/np.sqrt(2*np.pi))*np.exp(-0.5*x**2))
 ```
 :::
+::::
 
 Plotting these, we get
 
+:::disclosure{summary="Original kernel shapes"}
 <figure>
     <img src="/media/blog/kernel-density-estimation/kernels.png" alt="The four kernels discussed." />
 </figure>
+:::
 
 Now, let's define the KDE function.
 
+::::disclosure{summary="Calculate the KDE in Python"}
 :::code-tabs
 ```python
 # Define the KDE function with the custom kernel
@@ -210,11 +234,13 @@ def kde(x, data, h, kernel):
         return [np.sum(kernel((xi - data) / h), axis=0) / (len(data) * h) for xi in x]
 ```
 :::
+::::
 
 Now that we have all the necessary functions defined, let's go ahead and plot our KDEs! Let's plot these KDEs with a bandwidth of 0.1, 0.5, 1.5, and 3.0 for each of the four kernels, starting with the uniform kernel.
 
 (For reference, he is the code we used to generate the plots below. The code is the same for each kernel except for the kernel function used.)
 
+::::disclosure{summary="Plot the four bandwidths"}
 :::code-tabs
 ```python
 # Define initial variables
@@ -233,30 +259,42 @@ plt.tight_layout()
 plt.show()
 ```
 :::
+::::
+
+:::kde{view="bandwidth"}
+:::
 
 Plotting the uniform kernel for our generated data, we get
 
+:::disclosure{summary="Original uniform kernel plots"}
 <figure>
     <img src="/media/blog/kernel-density-estimation/uniform-kernel.png" alt="KDEs with the uniform kernel." />
 </figure>
+:::
 
 Now, let's plot the triangular kernel. We get
 
+:::disclosure{summary="Original triangular kernel plots"}
 <figure>
     <img src="/media/blog/kernel-density-estimation/triangular-kernel.png" alt="KDEs with the triangular kernel." />
 </figure>
+:::
 
 Moving onto the Epanechnikov kernel, we get
 
+:::disclosure{summary="Original Epanechnikov kernel plots"}
 <figure>
     <img src="/media/blog/kernel-density-estimation/epanechnikov-kernel.png" alt="KDEs with the Epanechnikov kernel." />
 </figure>
+:::
 
 Finally, let's plot the Gaussian kernel. We get
 
+:::disclosure{summary="Original Gaussian kernel plots"}
 <figure>
     <img src="/media/blog/kernel-density-estimation/gaussian-kernel.png" alt="KDEs with the Gaussian kernel." />
 </figure>
+:::
 
 As you can see, the KDEs are very sensitive to the bandwidth, but are not really all that sensitive to the kernel used. Sure, there are differences between the kernels at the various bandwidths, but buy-and-large they are all very similar. Thus, when creating a KDE, it is more important to focus on the bandwidth than the kernel used.
 

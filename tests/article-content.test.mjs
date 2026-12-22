@@ -85,3 +85,26 @@ test("Gradient Descent mounts three experiments and keeps the original media and
 	assert.match(html, /Nesterov in Python/);
 	assert.match(html, /I hope you enjoyed this blog post/);
 });
+
+test("KDE keeps three jump targets available while loading and preserves the original examples", () => {
+	const content = readFileSync(
+		"src/content/blog/kernel-density-estimation.md",
+		"utf8",
+	).replace(/^---[\s\S]*?\n---\n/, "");
+	const html = renderToStaticMarkup(
+		createElement(MemoryRouter, {}, createElement(Prose, { content })),
+	);
+	assert.deepEqual(
+		[...html.matchAll(/<figure id="(figure-\d+)"/g)].map((m) => m[1]),
+		["figure-1", "figure-2", "figure-3"],
+	);
+	assert.equal(html.match(/<summary\b/g)?.length, 13);
+	assert.doesNotMatch(
+		html,
+		/<img\b|<pre\b|:::kde|:::disclosure|:::code-tabs|katex-error/,
+	);
+	assert.match(html, /Original popcorn photograph/);
+	assert.match(html, /Original Gaussian kernel plots/);
+	assert.match(html, /So we know that our optimal number of bins is 14!/);
+	assert.match(html, /kde\.ipynb/);
+});
