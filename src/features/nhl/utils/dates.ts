@@ -1,5 +1,10 @@
 import type { Game } from "@/features/nhl/types";
-import { isLiveStatus, shiftNhlDate } from "@/features/nhl/utils/links";
+import {
+	isLiveStatus,
+	nhlDate,
+	nhlDayBounds,
+	shiftNhlDate,
+} from "@/features/nhl/utils/links";
 import { isPregame } from "@/features/nhl/utils/plays";
 
 // Calendar keys already represent Eastern dates. Keep them stable in the
@@ -26,9 +31,24 @@ export function nearbyDays(days: string[], day: string) {
 	};
 }
 
-export const LIVE_INTERVAL = 15_000;
+// Timers track elapsed time. If the wall clock moves back, the first
+// timeout can fire while it is still yesterday in New York.
+export function atNextNhlMidnight(day: string, wake: () => void) {
+	const midnight = Date.parse(nhlDayBounds(day).end) + 1;
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	function check() {
+		const remaining = midnight - Date.now();
+		if (remaining > 0) timer = setTimeout(check, remaining);
+		else wake();
+	}
+	check();
+	return () => clearTimeout(timer);
+}
 
-/** Wake at puck drop even when a tab has been open for hours. */
+export const LIVE_INTERVAL = 15_000;
+export const PREGAME_INTERVAL = 5 * 60_000;
+
+/** Check for morning odds on game day and accelerate at puck drop. */
 export function pollInterval(game: Game, now = Date.now()): number | false {
 	if (isLiveStatus(game.status)) return LIVE_INTERVAL;
 	if (!isPregame(game)) return false;
@@ -36,7 +56,19 @@ export function pollInterval(game: Game, now = Date.now()): number | false {
 	// Avoid polling stale scheduled games indefinitely. Live games keep updating through overtime.
 	if (!Number.isFinite(untilStart) || untilStart < -6 * 60 * 60_000)
 		return false;
-	return Math.max(LIVE_INTERVAL, Math.min(5 * 60_000, untilStart));
+	if (untilStart > 0 && nhlDate(game.start_time) !== nhlDate(new Date(now)))
+		return false;
+	return Math.max(LIVE_INTERVAL, Math.min(PREGAME_INTERVAL, untilStart));
+}
+
+// Background tabs can skip the poll at puck drop. Let focus refresh a
+// scheduled game on the live cadence once it is within one pregame poll.
+export function scheduleStaleTime(games: Game[] = [], now = Date.now()) {
+	for (const game of games) {
+		const delay = pollInterval(game, now);
+		if (delay !== false && delay < PREGAME_INTERVAL) return LIVE_INTERVAL;
+	}
+	return PREGAME_INTERVAL;
 }
 
 export function scheduleLabel(day: string, weekday = true) {

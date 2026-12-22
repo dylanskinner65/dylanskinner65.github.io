@@ -22,7 +22,7 @@ import {
 import { useTheme } from "@/components/theme-provider";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { GameSchedule } from "@/features/nhl/components/game-schedule";
 import { OnTheIce } from "@/features/nhl/components/on-the-ice";
@@ -48,7 +48,7 @@ import {
 	NHL_SITE_URL,
 	nhlDate,
 } from "@/features/nhl/utils/links";
-import { puckDrop } from "@/features/nhl/utils/matchup";
+import { puckDrop, scheduleException } from "@/features/nhl/utils/matchup";
 import {
 	nhlLinks,
 	nhlRoute,
@@ -110,7 +110,6 @@ export function LiveNhlDashboard() {
 		canPoll,
 		lastUpdated,
 		showSchedule,
-		empty,
 		isScheduleLoading,
 		isRefreshing,
 		isGameLoading,
@@ -236,6 +235,7 @@ export function LiveNhlDashboard() {
 	// Back history. Each explicit game switch gets its own entry.
 	const handleDateChange = (day: string) => {
 		if (!isNhlDate(day)) return;
+		data.calendar.setCursor(null);
 		const { to, ...options } = links.scheduleLink(day);
 		navigate(to, options);
 	};
@@ -331,6 +331,8 @@ export function LiveNhlDashboard() {
 
 	const colors = selectedGame && matchupColors(selectedGame, resolvedTheme);
 	const hasPlays = plays.length > 0;
+	const exception =
+		selectedGame && !hasPlays && scheduleException(selectedGame);
 	const compactTimeline = view === "timeline" && hasPlays;
 	const upcoming = selectedGame && isPregame(selectedGame) && !hasPlays;
 	const unverified =
@@ -351,13 +353,7 @@ export function LiveNhlDashboard() {
 			<time className="shrink-0" dateTime={selectedGame.start_time}>
 				{scheduleLabel(gameDate)} · {puckDrop(selectedGame)}
 			</time>
-			{split && gameDate !== selectedDate ? (
-				<Button variant="link" size="sm" onClick={showInSchedule}>
-					Show in schedule
-				</Button>
-			) : (
-				<span className="truncate">{selectedGame.venue}</span>
-			)}
+			<span className="truncate">{selectedGame.venue}</span>
 		</div>
 	);
 	// Reserve the full update row (or its slot beside the views) even when
@@ -371,7 +367,7 @@ export function LiveNhlDashboard() {
 		>
 			{lastUpdated > 0 && !isGameLoading && (
 				<span>
-					Updated{" "}
+					{scheduleOnly || !selectedGame ? "Checked" : "Updated"}{" "}
 					<time className="font-mono" dateTime={refreshedAt.toISOString()}>
 						{refreshedAt.toLocaleTimeString("en-US", {
 							timeZone: "America/New_York",
@@ -401,7 +397,8 @@ export function LiveNhlDashboard() {
 	);
 	const refreshButton = !errorMsg &&
 		!isGameLoading &&
-		(selectedGame || empty || data.games.length > 0) && (
+		(selectedGame ||
+			(showSchedule && !waitingForLink && !isScheduleLoading)) && (
 			<Button
 				className="ml-auto min-h-11"
 				size="sm"
@@ -541,7 +538,9 @@ export function LiveNhlDashboard() {
 							split={split}
 							scheduleRef={scheduleRef}
 							onSelectDate={handleDateChange}
+							onReturn={showInSchedule}
 							onOpen={(game) => {
+								data.calendar.setCursor(null);
 								setHovered(null);
 								if (
 									split &&
@@ -572,7 +571,20 @@ export function LiveNhlDashboard() {
 							</div>
 						)}
 
-						{gameDetail && selectedGame && (
+						{exception && selectedGame && (
+							<Card size="sm">
+								<CardHeader>
+									{caption}
+									<h2 className="text-xl">
+										{selectedGame.away.name} at {selectedGame.home.name}
+									</h2>
+									<p role="status" className="text-sm text-muted-foreground">
+										{exception}
+									</p>
+								</CardHeader>
+							</Card>
+						)}
+						{gameDetail && selectedGame && !exception && (
 							<Card
 								size="flush"
 								className="@container -mx-2 px-2 sm:mx-0 sm:px-4 @[36rem]/detail:px-6"
@@ -662,7 +674,7 @@ export function LiveNhlDashboard() {
 						)}
 
 						<div className="flex flex-wrap items-center gap-x-1 gap-y-2 py-2">
-							{gameDetail && selectedGame && (
+							{gameDetail && selectedGame && !exception && (
 								<>
 									<Button
 										size="sm"
@@ -700,7 +712,7 @@ export function LiveNhlDashboard() {
 							{selectedGame && refreshButton}
 						</div>
 						{!split && updates}
-						{gameDetail && selectedGame && !upcoming && (
+						{gameDetail && selectedGame && !exception && !upcoming && (
 							<>
 								{(gameOdds || gameDetail.pregame) && (
 									<details className="group border-t">
