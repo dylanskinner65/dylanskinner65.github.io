@@ -6,8 +6,10 @@ import type {
 	Prediction,
 } from "@/features/nhl/types";
 import { teamLogoUrl } from "@/features/nhl/utils/logos";
+import { scheduleException } from "@/features/nhl/utils/matchup";
 import {
 	formatPlayDescription,
+	isPregame,
 	parseTimeInPeriod,
 } from "@/features/nhl/utils/plays";
 import { indexPredictions } from "@/features/nhl/utils/predictions";
@@ -85,6 +87,7 @@ interface GameRow {
 	home_score: number | null;
 	away_score: number | null;
 	play_by_play: Feed | string | null;
+	schedule_fields?: Pick<Feed, "homeTeam" | "awayTeam" | "venue"> | null;
 }
 
 function parseFeed(raw: GameRow["play_by_play"]): Feed {
@@ -97,7 +100,28 @@ function parseFeed(raw: GameRow["play_by_play"]): Feed {
 }
 
 export function normalizeGame(row: GameRow) {
-	const feed = parseFeed(row.play_by_play);
+	const raw = parseFeed(row.play_by_play);
+	const schedule = row.schedule_fields;
+	// The schedule travels on every snapshot, even when play_by_play is
+	// unchanged. Don't write it back into the cached revision. A rescheduled
+	// game can still have an empty feed carrying the old date and venue.
+	const scheduled =
+		!raw.plays?.length && (isPregame(row) || scheduleException(row) !== null);
+	const feed = schedule
+		? {
+				...raw,
+				gameDate: scheduled ? undefined : raw.gameDate,
+				venue: scheduled
+					? (schedule.venue ?? raw.venue)
+					: (raw.venue ?? schedule.venue),
+				homeTeam: scheduled
+					? (schedule.homeTeam ?? raw.homeTeam)
+					: { ...schedule.homeTeam, ...raw.homeTeam },
+				awayTeam: scheduled
+					? (schedule.awayTeam ?? raw.awayTeam)
+					: { ...schedule.awayTeam, ...raw.awayTeam },
+			}
+		: raw;
 	const period = feed.periodDescriptor ?? feed.plays?.at(-1)?.periodDescriptor;
 	function team(name: string, score: number | null, data?: FeedTeam) {
 		const abbrev = data?.abbrev || getTeamAbbreviation(name);

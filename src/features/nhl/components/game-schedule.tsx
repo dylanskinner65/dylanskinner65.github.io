@@ -8,13 +8,15 @@ import {
 } from "react";
 import { Link } from "react-router-dom";
 import { Skeleton } from "@/components/ui/skeleton";
-import { DateStrip, EmptyDay } from "@/features/nhl/components/date-strip";
+import { DateStrip, NearbyGames } from "@/features/nhl/components/date-strip";
 import { TeamLogo } from "@/features/nhl/components/team-logo";
 import type { useLiveNhl } from "@/features/nhl/hooks/use-live-nhl";
 import type { Game } from "@/features/nhl/types";
+import { scheduleSummary, syncLabel } from "@/features/nhl/utils/calendar";
 import { scheduleLabel } from "@/features/nhl/utils/dates";
 import { matchup } from "@/features/nhl/utils/matchup";
 import type { nhlLinks } from "@/features/nhl/utils/navigation";
+import { teamNickname } from "@/features/nhl/utils/teams";
 import { cn } from "@/lib/utils";
 
 interface ScheduleProps {
@@ -23,6 +25,7 @@ interface ScheduleProps {
 	split: boolean;
 	onSelectDate: (date: string) => void;
 	onOpen: (game: Game) => void;
+	onReturn: () => void;
 	scheduleRef: RefObject<HTMLElement | null>;
 }
 
@@ -83,7 +86,7 @@ function MatchupCard({
 			className={cn(
 				"grid touch-manipulation items-center rounded-xl border bg-card p-2 hover:border-primary/60 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-ring aria-[current=true]:border-primary aria-[current=true]:bg-accent aria-[current=true]:ring-1 aria-[current=true]:ring-inset aria-[current=true]:ring-primary",
 				split
-					? "min-h-24 grid-cols-[minmax(0,1fr)_5.25rem] gap-x-2 pl-3"
+					? "min-h-20 grid-cols-[minmax(0,1fr)_4.75rem] gap-x-1 pl-2.5"
 					: "gap-0.5 @[21rem]:px-3 @[21rem]:py-2.5",
 			)}
 		>
@@ -91,14 +94,14 @@ function MatchupCard({
 				className={cn(
 					"flex items-center gap-1 text-xs font-medium tracking-tight text-muted-foreground",
 					split
-						? "col-start-2 row-span-2 row-start-1 flex-col text-center"
+						? "col-start-2 row-span-2 row-start-1 flex-col items-end text-right"
 						: "mb-1 min-h-5 flex-wrap justify-between",
 				)}
 			>
 				<span
 					className={cn(
 						"flex flex-wrap items-center gap-x-1",
-						split && "flex-col",
+						split && "flex-col items-end",
 						live && "font-semibold text-foreground",
 					)}
 				>
@@ -124,20 +127,33 @@ function MatchupCard({
 				const opponent = i === 0 ? game.home : game.away;
 				return (
 					<span
-						key={team.abbrev}
+						key={i === 0 ? "away" : "home"}
 						className={cn(
 							"col-start-1 flex items-center gap-1.5 text-sm font-semibold",
-							split ? "gap-2" : "@[21rem]:gap-2 @[21rem]:text-base",
+							split ? "min-w-0" : "@[21rem]:gap-2 @[21rem]:text-base",
 						)}
 					>
-						<TeamLogo
-							team={team}
-							className={cn(
-								"scale-[1.35]",
-								split ? "size-9" : "size-8 @[21rem]:size-10",
-							)}
-						/>
-						{team.abbrev}
+						{team.abbrev === "TBD" ? (
+							<span aria-hidden="true" className="size-7" />
+						) : (
+							<TeamLogo
+								team={team}
+								className={cn(
+									"scale-[1.35]",
+									split ? "h-7 w-8" : "size-7 @[21rem]:size-8",
+								)}
+							/>
+						)}
+						{split ? (
+							<>
+								<span className="@[18rem]:hidden">{team.abbrev}</span>
+								<span className="hidden @[18rem]:inline">
+									{teamNickname(team)}
+								</span>
+							</>
+						) : (
+							team.abbrev
+						)}
 						{scores && (
 							<span
 								className={cn(
@@ -164,6 +180,7 @@ export function GameSchedule({
 	split,
 	onSelectDate,
 	onOpen,
+	onReturn,
 	scheduleRef,
 }: ScheduleProps) {
 	const {
@@ -171,11 +188,33 @@ export function GameSchedule({
 		returnGame,
 		selectedGameId,
 		games,
-		empty,
+		showNearby,
+		slateError,
 		availableDates,
-		isScheduleLoading,
+		calendar,
+		status,
+		nearbyError,
 		gameDate,
 	} = data;
+	const { row, failed, missing } = calendar.coverage(selectedDate);
+	const expected = row?.game_count;
+	let notice: string | undefined;
+	if (slateError)
+		notice = games.length
+			? "Couldn’t update games. Showing the last available list."
+			: "Couldn’t load the game list. Try refreshing.";
+	else if (failed || missing)
+		notice = games.length
+			? "Calendar unavailable. The game list may be incomplete."
+			: "Calendar unavailable. We can’t confirm whether there are games on this date.";
+	else if (status === "unavailable")
+		notice = "Schedule unavailable for this day.";
+	else if (status === "stale") notice = "The schedule may be out of date.";
+	else if (status === "partial")
+		notice = !row?.synced_at
+			? "These listings may be incomplete."
+			: "The game list and calendar don’t match yet.";
+	const header = useRef<HTMLDivElement>(null);
 	const list = useRef<HTMLDivElement>(null);
 	const focusDay = useRef<string>(null);
 	// While the page header is visible the first matchup sits farther down
@@ -189,9 +228,12 @@ export function GameSchedule({
 				node.style.maxHeight = `max(8rem, calc(100dvh - ${Math.ceil(node.getBoundingClientRect().top)}px - 1rem))`;
 			};
 			fitList();
+			const observer = new ResizeObserver(fitList);
+			if (header.current) observer.observe(header.current);
 			window.addEventListener("resize", fitList);
 			window.addEventListener("scroll", fitList, { passive: true });
 			return () => {
+				observer.disconnect();
 				window.removeEventListener("resize", fitList);
 				window.removeEventListener("scroll", fitList);
 				node.style.removeProperty("max-height");
@@ -228,42 +270,73 @@ export function GameSchedule({
 			aria-label="NHL schedule"
 			className="@container min-w-0"
 		>
-			<DateStrip selectedDate={selectedDate} onSelectDate={onSelectDate} />
-			<div className="flex min-h-12 items-center justify-between">
-				<h2 className="font-sans text-sm font-semibold [font-variation-settings:normal]">
-					<time dateTime={selectedDate}>{scheduleLabel(selectedDate)}</time>
-				</h2>
-				<span role="status" className="text-xs text-muted-foreground">
-					{isScheduleLoading
-						? "Loading schedule…"
-						: (games.length > 0 || empty) && (
-								<>
-									<span className="sr-only">
-										{scheduleLabel(selectedDate)},{" "}
-									</span>
-									{games.length} {games.length === 1 ? "game" : "games"}
-								</>
-							)}
-				</span>
-			</div>
-			{isScheduleLoading && <Skeleton className="h-24" />}
-			{empty && (
-				<EmptyDay
-					search={links.daySearch}
-					onNavigate={(day) => {
-						focusDay.current = day;
-						onSelectDate(day);
-					}}
+			<div ref={header}>
+				<DateStrip
+					calendar={calendar}
+					listed={games.length}
 					selectedDate={selectedDate}
-					availableDates={availableDates}
+					onSelectDate={onSelectDate}
 				/>
-			)}
+				<div className="flex min-h-14 flex-wrap items-center justify-between content-center gap-y-0.5 py-2">
+					<h2 className="font-sans text-sm font-semibold [font-variation-settings:normal]">
+						<time dateTime={selectedDate}>{scheduleLabel(selectedDate)}</time>
+					</h2>
+					<span role="status" className="text-xs text-muted-foreground">
+						<span className="sr-only">{scheduleLabel(selectedDate)}, </span>
+						{scheduleSummary(status, games.length, expected)}
+					</span>
+					{row?.synced_at && Number.isFinite(Date.parse(row.synced_at)) && (
+						<time
+							dateTime={row.synced_at}
+							className="w-full text-xs text-muted-foreground"
+						>
+							{syncLabel(row.synced_at)}
+						</time>
+					)}
+				</div>
+				{split && returnGame && gameDate && gameDate !== selectedDate && (
+					<button
+						type="button"
+						onClick={onReturn}
+						className="mx-auto flex min-h-11 items-center gap-1 rounded-md text-sm font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+					>
+						<ArrowLeft className="size-4" aria-hidden="true" />
+						{returnGame.away.abbrev} at {returnGame.home.abbrev} ·{" "}
+						{scheduleLabel(gameDate, false)}
+					</button>
+				)}
+				{status === "loading" && !games.length && <Skeleton className="h-24" />}
+				{notice && (
+					<p role="status" className="pb-3 text-sm text-muted-foreground">
+						{notice}
+					</p>
+				)}
+				{nearbyError && (
+					<p role="status" className="pb-3 text-sm text-muted-foreground">
+						Couldn’t load nearby game dates.
+					</p>
+				)}
+				{showNearby && (
+					<NearbyGames
+						confirmed={status === "empty"}
+						search={links.daySearch}
+						onNavigate={(day) => {
+							focusDay.current = day;
+							onSelectDate(day);
+						}}
+						selectedDate={selectedDate}
+						availableDates={availableDates}
+					/>
+				)}
+			</div>
 			<div
 				key={selectedDate}
 				ref={games.length ? attachList : undefined}
 				className={cn(
 					"grid gap-2",
-					split ? "overflow-y-auto [scrollbar-width:thin]" : "grid-cols-2",
+					split
+						? "overflow-y-auto overscroll-contain [scrollbar-width:thin]"
+						: "grid-cols-2",
 				)}
 			>
 				{games.map((game) => (

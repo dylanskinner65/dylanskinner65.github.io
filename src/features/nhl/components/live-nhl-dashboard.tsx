@@ -22,11 +22,12 @@ import {
 import { useTheme } from "@/components/theme-provider";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { GameSchedule } from "@/features/nhl/components/game-schedule";
 import { OnTheIce } from "@/features/nhl/components/on-the-ice";
 import { PlayFeed } from "@/features/nhl/components/play-feed";
+import { ArchivedForecasts, Pregame } from "@/features/nhl/components/pregame";
 import { Replay } from "@/features/nhl/components/replay";
 import {
 	PregameComparison,
@@ -35,6 +36,7 @@ import {
 import { ShotMap } from "@/features/nhl/components/shot-map";
 import { TeamStats } from "@/features/nhl/components/team-stats";
 import { WinProbabilityChart } from "@/features/nhl/components/win-probability-chart";
+import { useForecasts } from "@/features/nhl/hooks/use-forecasts";
 import { useLiveNhl } from "@/features/nhl/hooks/use-live-nhl";
 import {
 	useScheduleFocus,
@@ -48,7 +50,7 @@ import {
 	NHL_SITE_URL,
 	nhlDate,
 } from "@/features/nhl/utils/links";
-import { puckDrop } from "@/features/nhl/utils/matchup";
+import { puckDrop, scheduleException } from "@/features/nhl/utils/matchup";
 import {
 	nhlLinks,
 	nhlRoute,
@@ -59,6 +61,7 @@ import {
 	scoreboardState,
 	startTime,
 } from "@/features/nhl/utils/plays";
+import { comparisonModel } from "@/features/nhl/utils/predictions";
 import { momentIndex } from "@/features/nhl/utils/replay";
 import { matchupColors } from "@/features/nhl/utils/teams";
 import { eventIndex } from "@/features/nhl/utils/timeline";
@@ -110,15 +113,22 @@ export function LiveNhlDashboard() {
 		canPoll,
 		lastUpdated,
 		showSchedule,
-		empty,
 		isScheduleLoading,
-		isRefreshing,
+		isRefreshing: refreshingGame,
 		isGameLoading,
 		errorMsg,
-		refresh,
 	} = data;
 
 	const scheduleOnly = !split && showSchedule;
+	const forecasts = useForecasts(
+		scheduleOnly ? undefined : selectedGame,
+		isPolling && !offline,
+	);
+	const isRefreshing = refreshingGame || forecasts.isFetching;
+	function refresh() {
+		data.refresh();
+		if (!scheduleOnly && selectedGame) forecasts.refetch();
+	}
 	const { scheduleRef, gamesRef, rememberOpening, locate } = useScheduleFocus(
 		split,
 		showSchedule,
@@ -236,6 +246,7 @@ export function LiveNhlDashboard() {
 	// Back history. Each explicit game switch gets its own entry.
 	const handleDateChange = (day: string) => {
 		if (!isNhlDate(day)) return;
+		data.calendar.setCursor(null);
 		const { to, ...options } = links.scheduleLink(day);
 		navigate(to, options);
 	};
@@ -331,6 +342,8 @@ export function LiveNhlDashboard() {
 
 	const colors = selectedGame && matchupColors(selectedGame, resolvedTheme);
 	const hasPlays = plays.length > 0;
+	const exception =
+		selectedGame && !hasPlays && scheduleException(selectedGame);
 	const compactTimeline = view === "timeline" && hasPlays;
 	const upcoming = selectedGame && isPregame(selectedGame) && !hasPlays;
 	const unverified =
@@ -351,13 +364,7 @@ export function LiveNhlDashboard() {
 			<time className="shrink-0" dateTime={selectedGame.start_time}>
 				{scheduleLabel(gameDate)} · {puckDrop(selectedGame)}
 			</time>
-			{split && gameDate !== selectedDate ? (
-				<Button variant="link" size="sm" onClick={showInSchedule}>
-					Show in schedule
-				</Button>
-			) : (
-				<span className="truncate">{selectedGame.venue}</span>
-			)}
+			<span className="truncate">{selectedGame.venue}</span>
 		</div>
 	);
 	// Reserve the full update row (or its slot beside the views) even when
@@ -371,7 +378,7 @@ export function LiveNhlDashboard() {
 		>
 			{lastUpdated > 0 && !isGameLoading && (
 				<span>
-					Updated{" "}
+					{scheduleOnly || !selectedGame ? "Checked" : "Updated"}{" "}
 					<time className="font-mono" dateTime={refreshedAt.toISOString()}>
 						{refreshedAt.toLocaleTimeString("en-US", {
 							timeZone: "America/New_York",
@@ -401,7 +408,8 @@ export function LiveNhlDashboard() {
 	);
 	const refreshButton = !errorMsg &&
 		!isGameLoading &&
-		(selectedGame || empty || data.games.length > 0) && (
+		(selectedGame ||
+			(showSchedule && !waitingForLink && !isScheduleLoading)) && (
 			<Button
 				className="ml-auto min-h-11"
 				size="sm"
@@ -432,7 +440,7 @@ export function LiveNhlDashboard() {
 				<h1 className="font-serif text-3xl italic tracking-tight sm:text-4xl">
 					Live NHL
 				</h1>
-				{!scheduleOnly && (
+				{!scheduleOnly && !exception && !upcoming && (
 					<fieldset
 						disabled={!hasPlays}
 						className={cn(
@@ -541,7 +549,9 @@ export function LiveNhlDashboard() {
 							split={split}
 							scheduleRef={scheduleRef}
 							onSelectDate={handleDateChange}
+							onReturn={showInSchedule}
 							onOpen={(game) => {
+								data.calendar.setCursor(null);
 								setHovered(null);
 								if (
 									split &&
@@ -572,7 +582,34 @@ export function LiveNhlDashboard() {
 							</div>
 						)}
 
-						{gameDetail && selectedGame && (
+						{exception && selectedGame && (
+							<Card size="sm">
+								<CardHeader>
+									{caption}
+									<h2 className="text-xl">
+										{selectedGame.away.name} at {selectedGame.home.name}
+									</h2>
+									<p role="status" className="text-sm text-muted-foreground">
+										{exception}
+									</p>
+								</CardHeader>
+							</Card>
+						)}
+						{gameDetail &&
+							selectedGame &&
+							!exception &&
+							upcoming &&
+							gameDate && (
+								<Pregame
+									key={selectedGame.game_id}
+									game={selectedGame}
+									day={gameDate}
+									detail={gameDetail}
+									odds={gameOdds}
+									forecasts={forecasts}
+								/>
+							)}
+						{gameDetail && selectedGame && !exception && !upcoming && (
 							<Card
 								size="flush"
 								className="@container -mx-2 px-2 sm:mx-0 sm:px-4 @[36rem]/detail:px-6"
@@ -604,27 +641,17 @@ export function LiveNhlDashboard() {
 										onSelectPlay={setClickedIndex}
 									/>
 								)}
-								{upcoming ? (
-									<div className="border-t">
-										<PregameComparison
-											game={selectedGame}
-											detail={gameDetail}
-											odds={gameOdds}
-										/>
-									</div>
-								) : (
-									<WinProbabilityChart
-										view={view}
-										gameDetail={gameDetail}
-										selectedGame={selectedGame}
-										activeIndex={activeIndex}
-										key={selectedGame.game_id}
-										clickedIndex={clickedIndex}
-										isGameLive={isGameLive}
-										onHoverPlay={setHoveredIndex}
-										onSelectPlay={setClickedIndex}
-									/>
-								)}
+								<WinProbabilityChart
+									view={view}
+									gameDetail={gameDetail}
+									selectedGame={selectedGame}
+									activeIndex={activeIndex}
+									key={selectedGame.game_id}
+									clickedIndex={clickedIndex}
+									isGameLive={isGameLive}
+									onHoverPlay={setHoveredIndex}
+									onSelectPlay={setClickedIndex}
+								/>
 								{hasPlays && !isPregame(selectedGame) && (
 									<div
 										ref={ice}
@@ -651,18 +678,16 @@ export function LiveNhlDashboard() {
 								)}
 								{unverified && (
 									<p className="border-t py-3 text-xs leading-relaxed text-muted-foreground">
-										{upcoming
-											? "The source of the pregame estimate is unverified."
-											: isGameLive
-												? "Some predictions have an unverified source."
-												: "Some predictions have an unverified source and may have been reconstructed after the game."}
+										{isGameLive
+											? "Some predictions have an unverified source."
+											: "Some predictions have an unverified source and may have been reconstructed after the game."}
 									</p>
 								)}
 							</Card>
 						)}
 
 						<div className="flex flex-wrap items-center gap-x-1 gap-y-2 py-2">
-							{gameDetail && selectedGame && (
+							{gameDetail && selectedGame && !exception && (
 								<>
 									<Button
 										size="sm"
@@ -700,8 +725,13 @@ export function LiveNhlDashboard() {
 							{selectedGame && refreshButton}
 						</div>
 						{!split && updates}
-						{gameDetail && selectedGame && !upcoming && (
+						{gameDetail && selectedGame && !exception && !upcoming && (
 							<>
+								<ArchivedForecasts
+									key={selectedGame.game_id}
+									game={selectedGame}
+									forecasts={forecasts}
+								/>
 								{(gameOdds || gameDetail.pregame) && (
 									<details className="group border-t">
 										<summary className="flex min-h-10 w-fit cursor-pointer items-center gap-1 text-xs text-muted-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-ring">
@@ -713,7 +743,7 @@ export function LiveNhlDashboard() {
 										</summary>
 										<PregameComparison
 											game={selectedGame}
-											detail={gameDetail}
+											model={comparisonModel(gameDetail, gameOdds)}
 											odds={gameOdds}
 										/>
 									</details>
