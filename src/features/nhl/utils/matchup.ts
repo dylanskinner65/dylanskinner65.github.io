@@ -20,7 +20,7 @@ export function isListed(game: Pick<Game, "status">) {
 	return !/^(cancelled|unconfirmed)$/i.test(game.status);
 }
 
-export function scheduleException(game: Game) {
+export function scheduleException(game: Pick<Game, "status">) {
 	switch (game.status.toLowerCase()) {
 		case "postponed":
 			return "Postponed";

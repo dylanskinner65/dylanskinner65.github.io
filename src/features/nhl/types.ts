@@ -51,6 +51,7 @@ export interface Prediction {
 	event_count: number;
 	event_id?: number | null;
 	prediction_source?: string | null;
+	odds_id?: number | null;
 	model_version: string;
 }
 

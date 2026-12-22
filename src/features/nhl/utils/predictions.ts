@@ -1,25 +1,41 @@
-import type { GameOdds, Prediction } from "@/features/nhl/types";
+import type { GameDetail, GameOdds, Prediction } from "@/features/nhl/types";
 
 function timestamp(value: string | null) {
 	const ms = Date.parse(value ?? "");
 	return Number.isFinite(ms) ? ms : -Infinity;
 }
 
-export function selectOdds(rows: GameOdds[]) {
+// Older snapshots have no quote ID. Match their stage, but never substitute
+// another market for a tracker prediction that names a specific quote.
+export function comparisonModel(detail: GameDetail, odds: GameOdds | null) {
+	if (!odds) return detail.pregame;
+	const model = odds.is_closing ? detail.closing : detail.pregame;
+	if (odds.is_closing && model?.prediction_source !== "live") return null;
+	if (model?.odds_id != null && model.odds_id !== odds.id) return null;
+	return model;
+}
+
+export function usableOdds(row: GameOdds) {
+	return (
+		row.is_placeholder !== true &&
+		!!row.bookmaker?.trim() &&
+		!/defaultbookmaker|fallback|mock|placeholder/i.test(row.bookmaker) &&
+		typeof row.is_closing === "boolean" &&
+		[row.home_moneyline, row.away_moneyline].every(
+			(price) => Number.isFinite(price) && price > 1,
+		)
+	);
+}
+
+export function selectOdds(rows: GameOdds[], detail?: GameDetail) {
+	const paired = (row: GameOdds) =>
+		Number(!!detail && !!comparisonModel(detail, row));
 	return (
 		rows
-			.filter(
-				(row) =>
-					row.is_placeholder !== true &&
-					row.bookmaker?.trim() &&
-					!/defaultbookmaker|fallback|mock|placeholder/i.test(row.bookmaker) &&
-					typeof row.is_closing === "boolean" &&
-					[row.home_moneyline, row.away_moneyline].every(
-						(price) => Number.isFinite(price) && price > 1,
-					),
-			)
+			.filter(usableOdds)
 			.sort(
 				(a, b) =>
+					paired(b) - paired(a) ||
 					Number(b.is_closing) - Number(a.is_closing) ||
 					timestamp(b.captured_at) - timestamp(a.captured_at) ||
 					b.id - a.id,

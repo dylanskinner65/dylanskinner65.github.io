@@ -404,7 +404,7 @@ test("a postponed game's old estimates cannot reappear in the headline or market
 	assert.match(render([moved]), /Dec 1 forecast/);
 });
 
-test("a schedule delta reranks odds by Eastern day without changing the final archive", async () => {
+test("a schedule delta reranks odds by Eastern day through the final result", async () => {
 	const game = {
 		id: String(id),
 		game_date: "2026-12-02T00:00:00Z",
@@ -461,5 +461,5 @@ test("a schedule delta reranks odds by Eastern day without changing the final ar
 	const third = await loadGame(db, id, signal, second);
 	assert.deepEqual(third.odds, opening);
 	const final = await loadGame(db, id, signal, third);
-	assert.deepEqual(final.odds, closing);
+	assert.deepEqual(final.odds, opening);
 });

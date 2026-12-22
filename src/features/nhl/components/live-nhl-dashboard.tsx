@@ -61,6 +61,7 @@ import {
 	scoreboardState,
 	startTime,
 } from "@/features/nhl/utils/plays";
+import { comparisonModel } from "@/features/nhl/utils/predictions";
 import { momentIndex } from "@/features/nhl/utils/replay";
 import { matchupColors } from "@/features/nhl/utils/teams";
 import { eventIndex } from "@/features/nhl/utils/timeline";
@@ -742,12 +743,7 @@ export function LiveNhlDashboard() {
 										</summary>
 										<PregameComparison
 											game={selectedGame}
-											model={
-												gameOdds?.is_closing &&
-												gameDetail.closing?.prediction_source === "live"
-													? gameDetail.closing
-													: gameDetail.pregame
-											}
+											model={comparisonModel(gameDetail, gameOdds)}
 											odds={gameOdds}
 										/>
 									</details>

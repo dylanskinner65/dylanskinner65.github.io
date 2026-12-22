@@ -12,10 +12,14 @@ import {
 	dailyForecasts,
 } from "@/features/nhl/utils/forecasts";
 import { isNhlDate, nhlDate, nhlDayBounds } from "@/features/nhl/utils/links";
-import { isListed } from "@/features/nhl/utils/matchup";
+import { isListed, scheduleException } from "@/features/nhl/utils/matchup";
 import { normalizeDetail, normalizeGame } from "@/features/nhl/utils/normalize";
 import { isFinal, isPregame } from "@/features/nhl/utils/plays";
-import { selectOdds } from "@/features/nhl/utils/predictions";
+import {
+	selectOdds,
+	usableOdds,
+	usablePrediction,
+} from "@/features/nhl/utils/predictions";
 
 type GameRow = Parameters<typeof normalizeGame>[0];
 
@@ -432,21 +436,32 @@ function linkedGame(
 		feed.plays?.length && feed.gameDate && isNhlDate(feed.gameDate)
 			? feed.gameDate
 			: nhlDate(gameRow.game_date);
-	return {
+
+	// A move leaves the previous day's captures in the same snapshot. Scope
+	// both stages together before ranking, even if only one resource changed.
+	// In-game events may cross midnight and are always aligned by the feed.
+	const sameDay = (at: string | null) =>
+		at && Number.isFinite(Date.parse(at)) && nhlDate(at) === date;
+	const dayLines = lines.filter((row) => sameDay(row.captured_at));
+	const dayRows = predictions.filter(
+		(row) => row.prediction_stage === "in_game" || sameDay(row.predicted_at),
+	);
+	const upcoming = isPregame(game) && !feed.plays?.length;
+	// Historical games can predate timestamped captures. Only fall back as
+	// a unit when neither the market nor the model has usable game-day data.
+	const historical =
+		!upcoming &&
+		!dayLines.some(usableOdds) &&
+		!dayRows.some(
+			(row) => row.prediction_stage !== "in_game" && usablePrediction(row),
+		);
+	const detail = normalizeDetail(
 		game,
-		date,
-		detail: normalizeDetail(game, feed, predictions),
-		// The snapshot retains all captures across a move. Filter before
-		// ranking so an old closing line cannot hide today's opening line.
-		odds: selectOdds(
-			isPregame(game) && !feed.plays?.length
-				? lines.filter(
-						({ captured_at }) =>
-							captured_at &&
-							Number.isFinite(Date.parse(captured_at)) &&
-							nhlDate(captured_at) === date,
-					)
-				: lines,
-		),
-	};
+		feed,
+		historical ? predictions : dayRows,
+	);
+	const odds = scheduleException(game)
+		? null
+		: selectOdds(historical ? lines : dayLines, upcoming ? undefined : detail);
+	return { game, date, detail, odds };
 }

@@ -6,6 +6,7 @@ import type {
 	Prediction,
 } from "@/features/nhl/types";
 import { teamLogoUrl } from "@/features/nhl/utils/logos";
+import { scheduleException } from "@/features/nhl/utils/matchup";
 import {
 	formatPlayDescription,
 	isPregame,
@@ -104,7 +105,8 @@ export function normalizeGame(row: GameRow) {
 	// The schedule travels on every snapshot, even when play_by_play is
 	// unchanged. Don't write it back into the cached revision. A rescheduled
 	// game can still have an empty feed carrying the old date and venue.
-	const scheduled = isPregame(row) && !raw.plays?.length;
+	const scheduled =
+		!raw.plays?.length && (isPregame(row) || scheduleException(row) !== null);
 	const feed = schedule
 		? {
 				...raw,
