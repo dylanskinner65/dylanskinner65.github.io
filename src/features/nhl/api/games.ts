@@ -5,8 +5,10 @@ import type {
 	GameOdds,
 	Prediction,
 } from "@/features/nhl/types";
+import { type CalendarDay, monthStart } from "@/features/nhl/utils/calendar";
 import { nearbyDays } from "@/features/nhl/utils/dates";
 import { isNhlDate, nhlDate, nhlDayBounds } from "@/features/nhl/utils/links";
+import { isListed } from "@/features/nhl/utils/matchup";
 import { normalizeDetail, normalizeGame } from "@/features/nhl/utils/normalize";
 import { isFinal } from "@/features/nhl/utils/plays";
 import { selectOdds } from "@/features/nhl/utils/predictions";
@@ -88,6 +90,36 @@ async function rpc<T>(
 	return data as T;
 }
 
+export async function loadCalendar(
+	db: SupabaseClient,
+	day: string,
+	signal: AbortSignal,
+) {
+	const month = monthStart(day);
+	const rows = await rpc<CalendarDay[]>(
+		db,
+		"nhl_calendar",
+		{ p_month: month },
+		signal,
+	);
+	// Older deployments have no coverage metadata. Keep the independent
+	// slate query usable, without falling back to a season-wide table scan.
+	if (rows === undefined) return null;
+	const days: Record<string, CalendarDay> = {};
+	for (const row of rows) {
+		if (
+			!row ||
+			!isNhlDate(row.day) ||
+			monthStart(row.day) !== month ||
+			(row.game_count !== null &&
+				(!Number.isSafeInteger(row.game_count) || row.game_count < 0))
+		)
+			continue;
+		days[row.day] = row;
+	}
+	return days;
+}
+
 function dayArgs(day: string) {
 	const { start, end } = nhlDayBounds(day);
 	return { p_start: start, p_end: end };
@@ -122,6 +154,7 @@ export async function loadGameDates(
 		supabase
 			.from("games")
 			.select("game_date", { count: "exact" })
+			.not("status", "in", "(cancelled,unconfirmed)")
 			.order("game_date")
 			.order("id")
 			.range(from, to)
@@ -188,7 +221,7 @@ async function legacySlate(
 }
 
 function normalizeSlate(rows: SlateRow[]) {
-	return rows.map(
+	return rows.filter(isListed).map(
 		(row) =>
 			normalizeGame({
 				...row,

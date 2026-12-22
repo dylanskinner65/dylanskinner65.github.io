@@ -4,10 +4,11 @@ import {
 	ChevronLeft,
 	ChevronRight,
 } from "lucide-react";
-import { Popover } from "radix-ui";
-import { type KeyboardEvent, useLayoutEffect, useRef, useState } from "react";
+import { type KeyboardEvent, useLayoutEffect, useRef } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import type { useCalendar } from "@/features/nhl/hooks/use-calendar";
+import { calendarStatus, gameCount } from "@/features/nhl/utils/calendar";
 import {
 	dateLabel,
 	nearbyDays,
@@ -25,6 +26,8 @@ const monthFormat = new Intl.DateTimeFormat("en-US", {
 });
 
 interface DateStripProps {
+	listed: number;
+	calendar: ReturnType<typeof useCalendar>;
 	selectedDate: string;
 	onSelectDate: (dateStr: string) => void;
 }
@@ -56,141 +59,81 @@ function moveDate(
 	if (isNhlDate(next)) move(next);
 }
 
-const dateStyle =
-	"rounded-lg text-sm font-medium tabular-nums hover:bg-accent focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-foreground aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-[current=date]:underline aria-[current=date]:decoration-2 aria-[current=date]:underline-offset-4";
-
-function MonthCalendar({ selectedDate, onSelectDate }: DateStripProps) {
-	const [cursor, setCursor] = useState(selectedDate);
+export function DateStrip({
+	listed,
+	selectedDate,
+	onSelectDate,
+	calendar,
+}: DateStripProps) {
+	const { days, cursor, setCursor, coverage } = calendar;
+	const active = cursor ?? selectedDate;
+	const open = cursor !== null;
+	const month = monthFormat.format(new Date(`${active}T12:00:00Z`));
+	const offset = new Date(`${days[0]}T12:00:00Z`).getUTCDay();
+	const today = nhlDate();
+	const trigger = useRef<HTMLButtonElement>(null);
 	const current = useRef<HTMLButtonElement>(null);
-	const focusDay = useRef(true);
-	const today = nhlDate();
-	const date = new Date(`${cursor}T12:00:00Z`);
-	const month = monthFormat.format(date);
-	date.setUTCDate(1);
-	const offset = date.getUTCDay();
-	date.setUTCMonth(date.getUTCMonth() + 1, 0);
-	const days = Array.from(
-		{ length: date.getUTCDate() },
-		(_, index) => `${cursor.slice(0, 8)}${String(index + 1).padStart(2, "0")}`,
-	);
+	const moving = useRef<string | null>(null);
 	useLayoutEffect(() => {
-		if (focusDay.current && current.current?.value === cursor)
-			current.current.focus();
-		focusDay.current = false;
-	}, [cursor]);
+		if (moving.current === active && current.current?.value === active) {
+			current.current.focus({ preventScroll: true });
+			if (open) current.current.scrollIntoView({ block: "nearest" });
+			moving.current = null;
+		}
+	}, [active, open]);
+
+	function choose(day: string) {
+		if (day === selectedDate) setCursor(null);
+		else onSelectDate(day);
+	}
+	function step(direction: number) {
+		if (open) setCursor(shiftMonth(active, direction));
+		else choose(shiftNhlDate(active, 7 * direction));
+	}
 	return (
-		<Popover.Content
-			align="start"
-			sideOffset={4}
-			collisionPadding={8}
-			aria-label="Choose a game date (Eastern time)"
-			className="z-50 w-80 max-w-[calc(100vw-1rem)] max-h-[var(--radix-popover-content-available-height)] overflow-y-auto rounded-xl border bg-popover p-2 text-popover-foreground"
-			onOpenAutoFocus={(event) => {
-				event.preventDefault();
-				current.current?.focus();
+		<fieldset
+			className="min-w-0"
+			onKeyDown={(event) => {
+				if (open && event.key === "Escape") {
+					event.preventDefault();
+					setCursor(null);
+					trigger.current?.focus();
+				}
 			}}
-			onEscapeKeyDown={(event) => event.stopPropagation()}
 		>
-			<div className="flex items-center justify-between">
-				<Button
-					size="icon-lg"
-					variant="ghost"
-					aria-label="Previous month"
-					onClick={() => setCursor(shiftMonth(cursor, -1))}
+			<legend className="sr-only">Game dates (Eastern time)</legend>
+			<div className="mb-1 flex min-h-11 items-center justify-between">
+				<button
+					type="button"
+					ref={trigger}
+					className="flex min-h-11 items-center gap-1 rounded-md text-sm font-semibold tracking-tight hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
+					aria-label={`Choose date, ${month}`}
+					aria-expanded={open}
+					onClick={() => {
+						moving.current = open ? null : selectedDate;
+						setCursor(open ? null : selectedDate);
+					}}
 				>
-					<ChevronLeft />
-				</Button>
-				<span aria-live="polite" className="text-sm font-semibold">
-					{month}
-				</span>
-				<Button
-					size="icon-lg"
-					variant="ghost"
-					aria-label="Next month"
-					onClick={() => setCursor(shiftMonth(cursor, 1))}
-				>
-					<ChevronRight />
-				</Button>
-			</div>
-			<div className="grid grid-cols-7 text-center">
-				{weekdays.map((name) => (
-					<span key={name} className="py-2 text-xs text-muted-foreground">
-						{name}
+					<CalendarDays className="size-4 text-muted-foreground @max-[18rem]:hidden" />
+					<span aria-live="polite" className="@max-[18rem]:hidden">
+						{month}
 					</span>
-				))}
-				{days.map((day, index) => (
-					<button
-						key={day}
-						type="button"
-						value={day}
-						ref={day === cursor ? current : undefined}
-						style={index === 0 ? { gridColumnStart: offset + 1 } : undefined}
-						tabIndex={day === cursor ? 0 : -1}
-						aria-label={dateLabel(day)}
-						aria-current={today === day ? "date" : undefined}
-						aria-pressed={day === selectedDate}
-						className={cn(dateStyle, "h-10")}
-						onKeyDown={(event) =>
-							moveDate(event, day, (next) => {
-								focusDay.current = true;
-								setCursor(next);
-							})
-						}
-						onClick={() => onSelectDate(day)}
-					>
-						{index + 1}
-					</button>
-				))}
-			</div>
-		</Popover.Content>
-	);
-}
-
-export function DateStrip({ selectedDate, onSelectDate }: DateStripProps) {
-	const [open, setOpen] = useState(false);
-	const today = nhlDate();
-	const month = monthFormat.format(new Date(`${selectedDate}T12:00:00Z`));
-	const active = useRef<HTMLButtonElement>(null);
-	const moving = useRef(false);
-	useLayoutEffect(() => {
-		if (moving.current && active.current?.value === selectedDate)
-			active.current.focus({ preventScroll: true });
-		moving.current = false;
-	}, [selectedDate]);
-
-	return (
-		<>
-			<div className="mb-2 flex min-h-11 items-center justify-between">
-				<Popover.Root open={open} onOpenChange={setOpen}>
-					<Popover.Trigger
-						className="flex min-h-11 items-center gap-1 rounded-md text-sm font-semibold tracking-tight hover:text-primary focus-visible:outline-2 focus-visible:outline-ring @sm:text-base"
-						aria-label={`Choose date, ${month}`}
-					>
-						<CalendarDays className="size-4 text-muted-foreground @max-[18rem]:hidden" />
-						<span className="@max-[18rem]:hidden">{month}</span>
-						<span className="@[18rem]:hidden">
-							{month.slice(0, 3)} {selectedDate.slice(0, 4)}
-						</span>
-						<ChevronDown className="size-3.5 text-muted-foreground" />
-					</Popover.Trigger>
-					<Popover.Portal>
-						<MonthCalendar
-							selectedDate={selectedDate}
-							onSelectDate={(day) => {
-								setOpen(false);
-								onSelectDate(day);
-							}}
-						/>
-					</Popover.Portal>
-				</Popover.Root>
+					<span className="@[18rem]:hidden">
+						{month.slice(0, 3)} {active.slice(0, 4)}
+					</span>
+					<ChevronDown
+						className={cn(
+							"size-3.5 text-muted-foreground motion-safe:transition-transform",
+							open && "rotate-180",
+						)}
+					/>
+				</button>
 				<div className="flex items-center">
 					<button
 						type="button"
 						className="min-h-11 rounded-md px-1 text-sm font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring aria-disabled:text-muted-foreground"
-						aria-disabled={today === selectedDate}
-						onClick={() => {
-							if (today !== selectedDate) onSelectDate(today);
-						}}
+						aria-disabled={today === selectedDate && !open}
+						onClick={() => choose(today)}
 					>
 						Today
 					</button>
@@ -198,8 +141,8 @@ export function DateStrip({ selectedDate, onSelectDate }: DateStripProps) {
 						variant="ghost"
 						size="icon-lg"
 						className="h-11 w-9 @sm:w-11"
-						aria-label="Previous week"
-						onClick={() => onSelectDate(shiftNhlDate(selectedDate, -7))}
+						aria-label={open ? "Previous month" : "Previous week"}
+						onClick={() => step(-1)}
 					>
 						<ChevronLeft />
 					</Button>
@@ -207,47 +150,97 @@ export function DateStrip({ selectedDate, onSelectDate }: DateStripProps) {
 						variant="ghost"
 						size="icon-lg"
 						className="h-11 w-9 @sm:w-11"
-						aria-label="Next week"
-						onClick={() => onSelectDate(shiftNhlDate(selectedDate, 7))}
+						aria-label={open ? "Next month" : "Next week"}
+						onClick={() => step(1)}
 					>
 						<ChevronRight />
 					</Button>
 				</div>
 			</div>
-			<fieldset className="grid grid-cols-7 rounded-xl bg-muted p-1">
-				<legend className="sr-only">Game dates (Eastern time)</legend>
-				{weekOf(selectedDate).map((day, index) => (
-					<button
-						type="button"
-						key={day}
-						value={day}
-						ref={day === selectedDate ? active : undefined}
-						tabIndex={day === selectedDate ? 0 : -1}
-						aria-label={`${weekdays[index]}, ${dateLabel(day)}`}
-						aria-pressed={day === selectedDate}
-						aria-current={day === today ? "date" : undefined}
-						className={cn(
-							dateStyle,
-							"group flex min-h-14 aria-[current=date]:no-underline flex-col items-center justify-center gap-1 aria-[current=date]:text-primary aria-pressed:aria-[current=date]:text-primary-foreground",
-						)}
-						onKeyDown={(event) =>
-							moveDate(event, day, (next) => {
-								moving.current = next !== day;
-								onSelectDate(next);
-							})
-						}
-						onClick={() => onSelectDate(day)}
-					>
-						<span className="text-xs text-muted-foreground group-aria-[current=date]:underline group-aria-[current=date]:decoration-2 group-aria-[current=date]:underline-offset-2 group-aria-pressed:text-inherit group-aria-[current=date]:text-inherit">
-							{weekdays[index]}
+			<div className="grid grid-cols-7 rounded-xl bg-muted p-1">
+				{open &&
+					weekdays.map((name) => (
+						<span
+							key={name}
+							className="py-1 text-center text-xs text-muted-foreground"
+						>
+							{name}
 						</span>
-						<span className="text-base font-semibold leading-tight">
-							{Number(day.slice(-2))}
-						</span>
-					</button>
-				))}
-			</fieldset>
-		</>
+					))}
+				{days.map((day, index) => {
+					const { row, loading, failed } = coverage(day);
+					const status = calendarStatus(row);
+					const count = row?.game_count;
+					const visible = day === selectedDate ? listed : 0;
+					const known = status === "known" && !failed;
+					const label =
+						visible && (!count || visible > count)
+							? `${visible} listed, total unconfirmed`
+							: loading
+								? "Loading schedule"
+								: count == null
+									? "Schedule unavailable"
+									: gameCount(count) + (known ? "" : ", unconfirmed");
+					const weekday = weekdays[(offset + index) % 7];
+					return (
+						<button
+							type="button"
+							key={day}
+							value={day}
+							ref={day === active ? current : undefined}
+							style={index === 0 ? { gridColumnStart: offset + 1 } : undefined}
+							tabIndex={day === active ? 0 : -1}
+							aria-label={`${weekday}, ${dateLabel(day)}, ${label}`}
+							title={label}
+							aria-pressed={day === selectedDate}
+							aria-current={day === today ? "date" : undefined}
+							className={cn(
+								"group flex min-w-0 touch-manipulation flex-col items-center justify-center rounded-lg font-medium tabular-nums hover:bg-accent focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-[current=date]:text-primary aria-pressed:aria-[current=date]:text-primary-foreground motion-safe:transition-colors",
+								open
+									? "min-h-11 text-sm"
+									: "min-h-14 text-base @[18rem]:min-h-15",
+							)}
+							onKeyDown={(event) =>
+								moveDate(event, day, (next) => {
+									if (day === next) return;
+									moving.current = next;
+									if (open) setCursor(next);
+									else choose(next);
+								})
+							}
+							onClick={() => {
+								moving.current = open ? day : null;
+								choose(day);
+							}}
+						>
+							{!open && (
+								<span className="text-xs text-muted-foreground group-aria-[current=date]:underline group-aria-[current=date]:underline-offset-2 group-aria-pressed:text-inherit group-aria-[current=date]:text-inherit">
+									{weekday}
+								</span>
+							)}
+							<span
+								className={cn(
+									"font-semibold leading-tight",
+									open &&
+										"group-aria-[current=date]:underline group-aria-[current=date]:underline-offset-2",
+								)}
+							>
+								{Number(day.slice(-2))}
+							</span>
+							<span
+								aria-hidden="true"
+								className={cn(
+									"mt-1 size-1 rounded-full bg-current text-muted-foreground group-aria-pressed:text-inherit",
+									!visible &&
+										!count &&
+										(known || loading ? "invisible" : "h-0.5 w-2 mb-px mt-1"),
+								)}
+							/>
+						</button>
+					);
+				})}
+			</div>
+		</fieldset>
 	);
 }
 export function EmptyDay({
@@ -264,9 +257,9 @@ export function EmptyDay({
 	const location = useLocation();
 	const { previous, next } = nearbyDays(availableDates, selectedDate);
 	return (
-		<div className="mb-4 text-sm">
+		<div className="py-5 text-center text-sm text-muted-foreground">
 			<p role="status">No games scheduled for {dateLabel(selectedDate)}.</p>
-			<div className="flex flex-wrap gap-x-6">
+			<div className="mt-2 flex flex-col items-center">
 				{[previous, next].map(
 					(day, i) =>
 						day && (
@@ -284,14 +277,16 @@ export function EmptyDay({
 										onNavigate(day);
 									}
 								}}
-								className="inline-flex min-h-10 items-center text-primary underline underline-offset-4"
+								className="inline-flex min-h-11 items-center gap-1 rounded-md text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
 								to={{
 									pathname: `/live-nhl/${day}`,
 									search,
 									hash: location.hash,
 								}}
 							>
+								{i === 0 && <ChevronLeft className="size-4" />}
 								{i === 0 ? "Previous" : "Next"} games · {dateLabel(day)}
+								{i === 1 && <ChevronRight className="size-4" />}
 							</Link>
 						),
 				)}

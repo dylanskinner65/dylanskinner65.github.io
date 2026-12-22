@@ -13,8 +13,14 @@ const hook = registerHooks({
 		return next(specifier, context);
 	},
 });
-const { loadGameDates, loadSlate, loadGame, loadNearbyDates, sameGap } =
-	await import("../src/features/nhl/api/games.ts");
+const {
+	loadCalendar,
+	loadGameDates,
+	loadSlate,
+	loadGame,
+	loadNearbyDates,
+	sameGap,
+} = await import("../src/features/nhl/api/games.ts");
 const { matchup } = await import("../src/features/nhl/utils/matchup.ts");
 const {
 	pollInterval,
@@ -24,6 +30,14 @@ const {
 	weekOf,
 	shiftMonth,
 } = await import("../src/features/nhl/utils/dates.ts");
+const {
+	calendarStatus,
+	gameCount,
+	monthOf,
+	scheduleStatus,
+	scheduleSummary,
+	syncLabel,
+} = await import("../src/features/nhl/utils/calendar.ts");
 hook.deregister();
 
 const signal = new AbortController().signal;
@@ -65,6 +79,8 @@ function fixture(tables, cap = 1000) {
 test("pregame polling approaches puck drop, follows late starts and stops at final", () => {
 	const scheduled = { status: "scheduled", start_time: game.game_date };
 	const start = Date.parse(game.game_date);
+	assert.equal(pollInterval(scheduled, start - 120 * 86400000), false);
+	assert.equal(pollInterval(scheduled, start - 3600001), false);
 	assert.equal(pollInterval(scheduled, start - 3600000), 300000);
 	assert.equal(pollInterval(scheduled, start - 25000), 25000);
 	assert.equal(pollInterval(scheduled, start + 60000), 15000);
@@ -208,20 +224,25 @@ test("visible and accessible matchup labels show live clocks and game results", 
 		["final", 4, "OT", "Final / OT"],
 		["final", 5, "OT", "Final / 2OT"],
 		["final", 5, "SO", "Final / SO"],
-		["postponed", 1, "REG", "postponed"],
+		["postponed", 1, "REG", "Postponed"],
+		["tentative", 1, "REG", "Tentative"],
 	]) {
 		const item = { ...summary, status, period, period_type };
 		const card = matchup(item);
 		const live = status === "live" || status === "crit";
-		const scores = !["scheduled", "postponed"].includes(status);
+		const held = ["postponed", "tentative"].includes(status);
+		const scores = !held && status !== "scheduled";
 		assert.equal(card.live, live);
 		assert.equal(card.status, shown);
-		assert.equal(card.clock, live ? "01:35" : undefined);
+		assert.equal(card.clock, live ? "01:35" : held ? "9:00 PM ET" : undefined);
 		assert.equal(card.scores, scores);
 		const teams = scores
 			? "Washington Capitals (WSH) 4 at Vancouver Canucks (VAN) 2"
 			: "Washington Capitals (WSH) at Vancouver Canucks (VAN)";
-		assert.equal(card.label, `${teams}, ${shown}${live ? ", 01:35" : ""}`);
+		assert.equal(
+			card.label,
+			`${teams}, ${shown}${live ? ", 01:35" : held ? ", 9:00 PM ET" : ""}`,
+		);
 	}
 });
 
@@ -242,6 +263,118 @@ function rpcFixture(...responses) {
 	});
 	return { db, calls };
 }
+
+test("calendar reads use Eastern month keys and preserve unknown days across leap years", async () => {
+	const days = monthOf("2028-02-15");
+	assert.equal(days.length, 29);
+	assert.equal(days.at(-1), "2028-02-29");
+	assert.equal(monthOf("2027-02-28").length, 28);
+	assert.equal(monthOf("2026-12-31")[0], "2026-12-01");
+	const synced_at = "2028-02-01T02:00:00Z";
+	const rows = [
+		{ day: days[0], game_count: 0, synced_at },
+		{ day: days[1], game_count: null, synced_at: null },
+		{ day: days.at(-1), game_count: 1, synced_at },
+	];
+	const { db, calls } = rpcFixture([
+		...rows,
+		{ day: days[2], game_count: -1, synced_at },
+		{ day: "2028-03-01", game_count: 4, synced_at },
+		{ day: "2028-02-30", game_count: 0, synced_at },
+	]);
+	const result = await loadCalendar(db, days.at(-1), signal);
+	assert.deepEqual(Object.values(result), rows);
+	assert.deepEqual(calls, [
+		{ name: "nhl_calendar", body: { p_month: "2028-02-01" } },
+	]);
+	assert.equal(gameCount(1), "1 game");
+	assert.equal(gameCount(0), "0 games");
+});
+
+test("missing calendar migration backs off without scanning games or masking other errors", async () => {
+	const { db, calls } = rpcFixture(
+		Response.json({ code: "PGRST202" }, { status: 404 }),
+		[game],
+	);
+	assert.equal(await loadCalendar(db, "2026-12-07", signal), null);
+	assert.equal(await loadCalendar(db, "2027-01-03", signal), null);
+	assert.equal((await loadSlate(db, "2026-12-07", signal)).length, 1);
+	assert.deepEqual(
+		calls.map((c) => c.name),
+		["nhl_calendar", "nhl_schedule"],
+	);
+	const denied = rpcFixture(Response.json({ code: "42501" }, { status: 403 }));
+	await assert.rejects(loadCalendar(denied.db, "2026-12-07", signal), {
+		code: "42501",
+	});
+	await assert.rejects(loadCalendar(db, "2026-12-07", AbortSignal.abort()), {
+		name: "AbortError",
+	});
+});
+
+test("only a successful, covered zero and matching slate confirm an off day", () => {
+	const row = {
+		day: "2026-12-23",
+		synced_at: new Date().toISOString(),
+		game_count: 0,
+	};
+	assert.equal(scheduleStatus(0, row, false, false), "empty");
+	assert.equal(scheduleStatus(0, row, true, false), "loading");
+	assert.equal(scheduleStatus(0, row, false, true), "unavailable");
+	assert.equal(scheduleStatus(0, undefined, false, false), "unavailable");
+	for (const bad of [
+		{ game_count: null },
+		{ synced_at: null },
+		{ synced_at: "invalid" },
+	]) {
+		assert.equal(
+			scheduleStatus(0, { ...row, ...bad }, false, false),
+			"unavailable",
+		);
+	}
+	const busy = { ...row, game_count: 3 };
+	assert.equal(scheduleStatus(0, busy, false, false), "partial");
+	assert.equal(scheduleStatus(2, busy, false, false), "partial");
+	assert.equal(scheduleStatus(4, busy, false, false), "partial");
+	assert.equal(scheduleStatus(3, busy, false, false), "ready");
+	assert.equal(scheduleStatus(3, busy, false, true), "stale");
+	assert.equal(scheduleStatus(3, undefined, false, false), "partial");
+});
+
+test("the schedule distinguishes a known total from the number of cards returned", () => {
+	assert.equal(scheduleSummary("partial", 2, 11), "2 of 11 games · ET");
+	assert.equal(scheduleSummary("partial", 2, null), "2 listed · ET");
+	assert.equal(scheduleSummary("unavailable", 0, 11), "11 games · ET");
+	assert.equal(scheduleSummary("unavailable", 0, 0), "Unavailable");
+	assert.equal(scheduleSummary("empty", 0, 0), "0 games · ET");
+	assert.equal(scheduleSummary("stale", 0, 0), "Out of date");
+});
+
+test("calendar syncs expire after 36 hours and display Eastern timestamps", () => {
+	const row = {
+		day: "2026-12-23",
+		synced_at: "2026-12-24T04:59:00Z",
+		game_count: 0,
+	};
+	const limit = Date.parse(row.synced_at) + 36 * 3600000;
+	assert.equal(calendarStatus(row, limit), "known");
+	assert.equal(calendarStatus(row, limit + 1), "stale");
+	assert.equal(syncLabel(row.synced_at), "Synced Dec 23, 11:59 PM ET");
+});
+
+test("schedule excludes cancelled and unconfirmed rows while retaining held games", async () => {
+	const rows = ["postponed", "tentative", "cancelled", "unconfirmed"].map(
+		(status, i) => ({ ...game, status, id: String(i + 1) }),
+	);
+	for (const { db } of [rpcFixture(rows), fixture({ games: rows })]) {
+		const slate = await loadSlate(db, "2026-12-07", signal);
+		assert.deepEqual(
+			slate.map((g) => g.status),
+			["postponed", "tentative"],
+		);
+		assert.ok(slate.every((g) => !pollInterval(g, Date.parse(game.game_date))));
+	}
+});
 
 test("compact schedule and gap queries use identical Eastern bounds and preserve missing neighbors", async () => {
 	const { db, calls } = rpcFixture(

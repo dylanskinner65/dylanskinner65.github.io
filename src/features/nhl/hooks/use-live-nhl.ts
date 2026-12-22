@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useSyncExternalStore } from "react";
+import { useEffect, useReducer, useSyncExternalStore } from "react";
 import {
 	type LinkedGame,
 	loadGame,
@@ -8,10 +8,17 @@ import {
 	loadSlate,
 	sameGap,
 } from "@/features/nhl/api/games";
+import { useCalendar } from "@/features/nhl/hooks/use-calendar";
 import type { Game } from "@/features/nhl/types";
-import { LIVE_INTERVAL, pollInterval } from "@/features/nhl/utils/dates";
+import { scheduleStatus } from "@/features/nhl/utils/calendar";
+import {
+	LIVE_INTERVAL,
+	PREGAME_WINDOW,
+	pollInterval,
+} from "@/features/nhl/utils/dates";
 import { isLiveStatus, nhlDate } from "@/features/nhl/utils/links";
-import { isFinal } from "@/features/nhl/utils/plays";
+import { isListed } from "@/features/nhl/utils/matchup";
+import { isPregame } from "@/features/nhl/utils/plays";
 import { getSupabase } from "@/lib/supabase";
 
 function subscribeNetwork(listener: () => void) {
@@ -21,6 +28,32 @@ function subscribeNetwork(listener: () => void) {
 		window.removeEventListener("online", listener);
 		window.removeEventListener("offline", listener);
 	};
+}
+
+// Query intervals stop entirely for distant games. Re-evaluate them at
+// the start of the pregame window, including in a tab left open overnight.
+function usePregameWake(games: Game[], enabled: boolean) {
+	const [, wake] = useReducer((n) => n + 1, 0);
+	const now = Date.now();
+	let next = Infinity;
+	if (enabled)
+		for (const game of games) {
+			if (!isPregame(game)) continue;
+			const start = Date.parse(game.start_time) - PREGAME_WINDOW;
+			if (start > now) next = Math.min(next, start);
+		}
+	useEffect(() => {
+		if (!Number.isFinite(next)) return;
+		// A season is longer than the browser's maximum timeout.
+		let timer: number;
+		function schedule() {
+			const delay = next - Date.now();
+			if (delay <= 0) wake();
+			else timer = window.setTimeout(schedule, Math.min(delay, 2_147_483_647));
+		}
+		schedule();
+		return () => window.clearTimeout(timer);
+	}, [next]);
 }
 
 interface UseLiveNhlOptions {
@@ -68,7 +101,7 @@ export function useLiveNhl({
 		staleTime: ({ state }) =>
 			!isPolling
 				? Infinity
-				: state.data && isFinal(state.data.game)
+				: state.data && !pollInterval(state.data.game)
 					? 5 * 60_000
 					: LIVE_INTERVAL,
 		gcTime: 10 * 60_000,
@@ -109,13 +142,39 @@ export function useLiveNhl({
 			loadSlate(supabase as SupabaseClient, selectedDate, signal),
 		enabled: enabled && needSlate,
 		retry: false,
-		staleTime: isPolling ? LIVE_INTERVAL : Infinity,
+		staleTime: ({ state }) =>
+			!isPolling
+				? Infinity
+				: slateInterval(state.data)
+					? LIVE_INTERVAL
+					: 5 * 60_000,
 		refetchInterval: ({ state }) => automatic && slateInterval(state.data),
 		refetchOnWindowFocus: ({ state }) =>
 			Boolean(automatic && slateInterval(state.data)),
 	});
-	const slate = needSlate ? slateQuery.data : undefined;
-	const empty = slate?.length === 0;
+	const selectedGame = gameQuery.data?.game;
+	// A detail refresh can disclose a cancellation or move before the
+	// independently cached slate is refreshed.
+	const slate = needSlate
+		? slateQuery.data?.filter(
+				(game) =>
+					!watch ||
+					game.game_id !== selectedGame?.game_id ||
+					(isListed(selectedGame) && gameDate === selectedDate),
+			)
+		: undefined;
+	const games = (slate ?? []).map((game) =>
+		watch && game.game_id === selectedGame?.game_id ? selectedGame : game,
+	);
+	const calendar = useCalendar(supabase, selectedDate, enabled && needSlate);
+	const coverage = calendar.coverage(selectedDate);
+	const status = scheduleStatus(
+		slate?.length,
+		coverage.row,
+		slateQuery.isLoading || coverage.loading,
+		offline || slateQuery.isError || coverage.failed,
+	);
+	const empty = needSlate && status === "empty";
 	// Seed another empty day inside a known gap without extending its lifetime.
 	const gap = empty
 		? client
@@ -146,9 +205,9 @@ export function useLiveNhl({
 		split && !linked && selectedGameId === null && !slateQuery.isFetching
 			? slate?.find((game) => Number.isSafeInteger(game.game_id))?.game_id
 			: undefined;
-	const selectedGame = gameQuery.data?.game;
-	const games = (slate ?? []).map((game) =>
-		watch && game.game_id === selectedGame?.game_id ? selectedGame : game,
+	usePregameWake(
+		watch && selectedGame ? [...games, selectedGame] : games,
+		automatic,
 	);
 	const canPoll = Boolean(
 		(watch && selectedGame && pollInterval(selectedGame)) ||
@@ -156,21 +215,20 @@ export function useLiveNhl({
 	);
 	const isRefreshing =
 		gameQuery.isFetching ||
-		(needSlate && slateQuery.isFetching) ||
+		(needSlate && (slateQuery.isFetching || calendar.refreshing)) ||
 		(empty && datesQuery.isFetching);
-	const scheduleError = needSlate && slateQuery.isError;
+
 	const errorMsg = offline
 		? "You’re offline."
 		: watch && gameQuery.isError
 			? "Couldn’t update this game."
-			: scheduleError
-				? "Couldn’t update the schedule."
-				: empty && datesQuery.isError
-					? "Couldn’t find nearby game days."
-					: null;
+			: null;
 
 	function refresh() {
-		if (needSlate) slateQuery.refetch();
+		if (needSlate) {
+			slateQuery.refetch();
+			calendar.refresh();
+		}
 		if (watch && selectedGameId !== null) gameQuery.refetch();
 		if (empty) datesQuery.refetch();
 	}
@@ -182,6 +240,9 @@ export function useLiveNhl({
 		notFound,
 		waitingForLink,
 		selectedDate,
+		calendar,
+		status,
+		nearbyError: datesQuery.isError,
 		availableDates: datesQuery.data ?? [],
 		empty,
 		showSchedule,

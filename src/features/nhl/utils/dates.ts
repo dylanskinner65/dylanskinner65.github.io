@@ -27,6 +27,7 @@ export function nearbyDays(days: string[], day: string) {
 }
 
 export const LIVE_INTERVAL = 15_000;
+export const PREGAME_WINDOW = 60 * 60_000;
 
 /** Wake at puck drop even when a tab has been open for hours. */
 export function pollInterval(game: Game, now = Date.now()): number | false {
@@ -34,7 +35,11 @@ export function pollInterval(game: Game, now = Date.now()): number | false {
 	if (!isPregame(game)) return false;
 	const untilStart = Date.parse(game.start_time) - now;
 	// Avoid polling stale scheduled games indefinitely. Live games keep updating through overtime.
-	if (!Number.isFinite(untilStart) || untilStart < -6 * 60 * 60_000)
+	if (
+		!Number.isFinite(untilStart) ||
+		untilStart > PREGAME_WINDOW ||
+		untilStart < -6 * 60 * 60_000
+	)
 		return false;
 	return Math.max(LIVE_INTERVAL, Math.min(5 * 60_000, untilStart));
 }
