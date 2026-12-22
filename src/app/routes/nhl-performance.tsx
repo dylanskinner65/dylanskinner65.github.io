@@ -15,6 +15,10 @@ import {
 	Comparison,
 	MonthlyTrend,
 } from "@/features/nhl/performance/comparison";
+import {
+	ForecastReport,
+	selectStyle,
+} from "@/features/nhl/performance/forecast";
 import { Methodology } from "@/features/nhl/performance/methodology";
 import {
 	checkpoints,
@@ -26,9 +30,6 @@ import {
 import { useDocumentMeta } from "@/hooks/use-document-meta";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 import { PageHeader } from "@/registry/page-header";
-
-const selectStyle =
-	"block h-10 w-full min-w-0 rounded-md border border-input bg-card px-2 text-sm text-foreground transition-colors hover:border-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:scheme-dark";
 
 function Results({ rows }: { rows: PerformanceRow[] }) {
 	const [params, setParams] = useSearchParams();
@@ -250,15 +251,22 @@ export function NhlPerformance() {
 	useDocumentMeta({
 		title: "NHL model performance | Dylan Skinner",
 		description:
-			"Accuracy, calibration and monthly results for my live NHL win probabilities, compared with a baseline and matched bookmaker odds.",
+			"Accuracy and calibration of my NHL forecasts from 30 days out through the final minutes, with matched comparisons and monthly results.",
 	});
 	return (
 		<div className="space-y-8">
 			<PageHeader title="NHL model performance">
 				<div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
 					<p className="max-w-[64ch] text-base leading-relaxed">
-						I check my win probabilities against the final result at five points
-						in each game. Results refresh nightly.
+						I check my win probabilities against the final result at five game
+						checkpoints. Results refresh nightly. I also track{" "}
+						<a
+							className="text-primary underline underline-offset-4"
+							href="#before-puck-drop"
+						>
+							accuracy as game day approaches
+						</a>
+						.
 					</p>
 					<Button asChild variant="muted-link" size="sm">
 						<Link to="/live-nhl">
@@ -269,7 +277,10 @@ export function NhlPerformance() {
 				</div>
 			</PageHeader>
 			{isSupabaseConfigured() ? (
-				<Report />
+				<>
+					<Report />
+					<ForecastReport />
+				</>
 			) : (
 				<Alert>
 					<AlertTitle>Performance data unavailable</AlertTitle>

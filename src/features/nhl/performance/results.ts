@@ -71,10 +71,14 @@ export const monthLabel = (month: string) =>
 				timeZone: "UTC",
 			});
 
-export function selectResults(rows: PerformanceRow[], params: URLSearchParams) {
-	const versions = [...new Set(rows.map((row) => row.model_version))].sort(
-		(a, b) => b.localeCompare(a, "en", { numeric: true }),
+function modelVersions(rows: { model_version: string }[]) {
+	return [...new Set(rows.map((row) => row.model_version))].sort((a, b) =>
+		b.localeCompare(a, "en", { numeric: true }),
 	);
+}
+
+export function selectResults(rows: PerformanceRow[], params: URLSearchParams) {
+	const versions = modelVersions(rows);
 	const version = params.get("version") ?? versions[0];
 	const versionRows = rows.filter((row) => row.model_version === version);
 	const month = params.get("month") ?? "all";
@@ -136,6 +140,24 @@ function validScores(scores: Scores | null): scores is Scores {
 	);
 }
 
+function validCalibration(calibration: CalibrationBin[], n: number) {
+	return (
+		Array.isArray(calibration) &&
+		calibration.every(
+			(bin) =>
+				!!bin &&
+				Number.isInteger(bin.bin) &&
+				bin.bin >= 0 &&
+				bin.bin <= 9 &&
+				Number.isInteger(bin.n) &&
+				bin.n > 0 &&
+				[bin.predicted, bin.observed, bin.low, bin.high].every(rate),
+		) &&
+		calibration.reduce((sum, bin) => sum + bin.n, 0) === n &&
+		new Set(calibration.map((bin) => bin.bin)).size === calibration.length
+	);
+}
+
 function validRow(row: PerformanceRow) {
 	const { model, baseline, paired_model, bookmaker, calibration } = row;
 	return (
@@ -152,17 +174,7 @@ function validRow(row: PerformanceRow) {
 				validScores(bookmaker) &&
 				paired_model.n === bookmaker.n &&
 				paired_model.n <= model.n)) &&
-		Array.isArray(calibration) &&
-		calibration.reduce((sum, bin) => sum + bin.n, 0) === model.n &&
-		calibration.every(
-			(bin) =>
-				Number.isInteger(bin.bin) &&
-				bin.bin >= 0 &&
-				bin.bin <= 9 &&
-				Number.isInteger(bin.n) &&
-				bin.n > 0 &&
-				[bin.predicted, bin.observed, bin.low, bin.high].every(rate),
-		)
+		validCalibration(calibration, model.n)
 	);
 }
 
@@ -194,4 +206,113 @@ export async function loadPerformance(
 		rows.push(...data);
 		if (count === null || rows.length >= count) return rows;
 	}
+}
+
+export function closingChange(early: Scores, closing: Scores) {
+	const points = (closing.accuracy - early.accuracy) * 100;
+	if (points === 0) return "Accuracy was unchanged at closing.";
+	const magnitude = Math.abs(points).toFixed(1);
+	const amount = magnitude === "0.0" ? "less than 0.1" : magnitude;
+	return `Accuracy was ${amount} percentage ${amount === "1.0" ? "point" : "points"} ${points > 0 ? "higher" : "lower"} at closing.`;
+}
+
+const horizons = [
+	{ id: "30d", label: "30 days" },
+	{ id: "14d", label: "14 days" },
+	{ id: "7d", label: "7 days" },
+	{ id: "3d", label: "3 days" },
+	{ id: "1d", label: "1 day" },
+	{ id: "pregame", label: "Pregame" },
+	{ id: "closing", label: "Closing" },
+] as const;
+
+export type Horizon = (typeof horizons)[number]["id"];
+export interface ForecastRow {
+	model_version: string;
+	horizon: Horizon;
+	model: Scores;
+	calibration: CalibrationBin[];
+	paired_model_calibration?: CalibrationBin[] | null;
+	paired_closing_calibration?: CalibrationBin[] | null;
+	paired_model: Scores | null;
+	paired_closing: Scores | null;
+}
+
+export function selectForecasts(
+	rows: ForecastRow[],
+	requestedVersion?: string,
+	horizon?: Horizon,
+) {
+	const versions = modelVersions(rows);
+	const version =
+		requestedVersion && versions.includes(requestedVersion)
+			? requestedVersion
+			: versions[0];
+	const series = horizons.map(({ id, label }) => ({
+		id,
+		label,
+		row: rows.find(
+			(row) => row.model_version === version && row.horizon === id,
+		),
+	}));
+	const selected =
+		series.find((item) => item.id === horizon && item.row) ??
+		series.find((item) => item.row?.paired_model && item.id !== "closing") ??
+		series.find((item) => item.row);
+	return { versions, version, series, selected };
+}
+
+function validForecast(row: ForecastRow) {
+	const { model, paired_model, paired_closing } = row;
+	return (
+		typeof row.model_version === "string" &&
+		row.model_version.trim().length > 0 &&
+		horizons.some((h) => h.id === row.horizon) &&
+		validScores(model) &&
+		validCalibration(row.calibration, model.n) &&
+		((row.paired_model_calibration == null &&
+			row.paired_closing_calibration == null) ||
+			(paired_model &&
+				paired_closing &&
+				row.paired_model_calibration &&
+				row.paired_closing_calibration &&
+				validCalibration(row.paired_model_calibration, paired_model.n) &&
+				validCalibration(row.paired_closing_calibration, paired_closing.n))) &&
+		((paired_model === null && paired_closing === null) ||
+			(validScores(paired_model) &&
+				validScores(paired_closing) &&
+				paired_model.n === paired_closing.n &&
+				paired_model.n <= model.n))
+	);
+}
+
+// The checkpoint-style response puts calibration beside the scores.
+// Also accept an RPC that includes it directly in the model block.
+type ForecastResponse = Omit<ForecastRow, "model" | "calibration"> & {
+	model: Scores & { calibration?: CalibrationBin[] };
+	calibration?: CalibrationBin[];
+};
+
+export async function loadForecasts(
+	client: SupabaseClient,
+	signal: AbortSignal,
+) {
+	const { data, error } = await client
+		.rpc("nhl_forecast_performance")
+		.abortSignal(signal)
+		.returns<ForecastResponse[]>();
+	if (error) throw error;
+	if (!Array.isArray(data)) throw new Error("Invalid forecast results");
+	const seen = new Set<string>();
+	return data.map((item) => {
+		const row = {
+			...item,
+			calibration: item?.calibration ?? item?.model?.calibration ?? [],
+		};
+		const key = JSON.stringify([row.model_version, row.horizon]);
+		if (seen.has(key) || !validForecast(row))
+			throw new Error("Invalid forecast results");
+		seen.add(key);
+		return row;
+	});
 }

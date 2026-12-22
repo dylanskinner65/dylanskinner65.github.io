@@ -45,10 +45,16 @@ function Point({ bin }: { bin: CalibrationBin }) {
 	);
 }
 
-export function Calibration({ bins }: { bins: CalibrationBin[] }) {
+export function Calibration({
+	bins,
+	sampleLabel,
+}: {
+	bins: CalibrationBin[];
+	sampleLabel?: string;
+}) {
 	return (
 		<section className="min-w-0 space-y-2">
-			<h2 className="text-2xl italic">Calibration</h2>
+			{!sampleLabel && <h2 className="text-2xl italic">Calibration</h2>}
 			<p className="max-w-[64ch] text-sm leading-relaxed">
 				How often did the home team win at each predicted probability? On the
 				dashed line, the forecast matches the win rate.
@@ -113,7 +119,9 @@ export function Calibration({ bins }: { bins: CalibrationBin[] }) {
 						<summary className="cursor-pointer py-2 text-sm text-primary underline-offset-4 hover:underline focus-visible:outline-ring">
 							Calibration data
 						</summary>
-						<Table aria-label="Calibration by predicted home win probability">
+						<Table
+							aria-label={`${sampleLabel ?? "Calibration"} by predicted home win probability`}
+						>
 							<TableHeader>
 								<TableRow className="*:px-1 *:text-right *:text-xs *:font-normal *:text-muted-foreground">
 									<TableHead>Range</TableHead>
