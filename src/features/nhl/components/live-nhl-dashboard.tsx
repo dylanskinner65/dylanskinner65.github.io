@@ -715,7 +715,7 @@ export function LiveNhlDashboard() {
 							</Card>
 						)}
 
-						<div className="flex flex-wrap items-center gap-x-1 gap-y-2 py-2">
+						<div className="relative flex flex-wrap items-center gap-x-1 gap-y-2 py-2">
 							{gameDetail && selectedGame && !exception && (
 								<>
 									<Button
@@ -747,7 +747,10 @@ export function LiveNhlDashboard() {
 											</Button>
 										</>
 									)}
-									<span role="status" className="text-xs empty:sr-only">
+									<span
+										role="status"
+										className="pointer-events-none absolute bottom-full left-0 z-10 max-w-full translate-y-1 rounded-md bg-foreground px-3 py-0.5 text-xs text-background empty:sr-only"
+									>
 										{shareFeedback}
 									</span>
 								</>
