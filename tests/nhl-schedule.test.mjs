@@ -27,6 +27,7 @@ const { comparisonModel } = await import(
 const { matchup } = await import("../src/features/nhl/utils/matchup.ts");
 const {
 	atNextNhlMidnight,
+	checkedTime,
 	scheduleStaleTime,
 	pollInterval,
 	dateLabel,
@@ -80,6 +81,26 @@ function fixture(tables, cap = 1000) {
 	});
 	return { db, requests };
 }
+
+test("successful checks use Eastern dates and keep seconds for live status and accessibility", () => {
+	const at = Date.parse("2026-12-23T01:54:15Z");
+	const check = checkedTime(at, false, "2026-12-22");
+	assert.equal(check.iso, "2026-12-23T01:54:15.000Z");
+	assert.equal(check.short, "8:54 PM ET");
+	assert.match(check.full, /December 22, 2026.*8:54:15 PM EST/);
+	assert.equal(checkedTime(at, true, "2026-12-22").short, "8:54:15 PM ET");
+	assert.equal(
+		checkedTime(at, false, "2026-12-23").short,
+		"Dec 22, 8:54 PM ET",
+	);
+	const summer = checkedTime(
+		Date.parse("2026-06-23T04:01:04Z"),
+		false,
+		"2026-06-23",
+	);
+	assert.equal(summer.short, "12:01 AM ET");
+	assert.match(summer.full, /12:01:04 AM EDT/);
+});
 
 test("pregame polling approaches puck drop, follows late starts and stops at final", () => {
 	const scheduled = { status: "scheduled", start_time: game.game_date };

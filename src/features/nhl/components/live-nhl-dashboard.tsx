@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import {
 	type CSSProperties,
+	useCallback,
 	useEffect,
 	useEffectEvent,
 	useRef,
@@ -42,7 +43,7 @@ import {
 	useScheduleFocus,
 	useScheduleLayout,
 } from "@/features/nhl/hooks/use-schedule-layout";
-import { scheduleLabel } from "@/features/nhl/utils/dates";
+import { checkedTime, scheduleLabel } from "@/features/nhl/utils/dates";
 import {
 	type GameView,
 	gamePath,
@@ -80,6 +81,15 @@ export function LiveNhlDashboard() {
 
 	const { resolvedTheme } = useTheme();
 	const [isPolling, setIsPolling] = useState(true);
+	const refreshRef = useRef<HTMLButtonElement>(null);
+	// A final score can retire Pause while the reader is using it.
+	const pollingRef = useCallback((button: HTMLButtonElement | null) => {
+		if (!button) return;
+		return () => {
+			if (document.activeElement === button)
+				refreshRef.current?.focus({ preventScroll: true });
+		};
+	}, []);
 	// Periods are open unless the reader collapsed them.
 	const [expandedPeriods, setExpandedPeriods] = useState<
 		Record<number, boolean>
@@ -353,7 +363,6 @@ export function LiveNhlDashboard() {
 				({ prediction }) => prediction && !prediction.prediction_source,
 			));
 
-	const refreshedAt = new Date(lastUpdated);
 	const caption = gameDate && selectedGame && (
 		<div
 			className={cn(
@@ -367,61 +376,71 @@ export function LiveNhlDashboard() {
 			<span className="truncate">{selectedGame.venue}</span>
 		</div>
 	);
-	// Reserve the full update row (or its slot beside the views) even when
-	// the current slate has nothing to poll.
-	const updates = (
-		<div
-			className={cn(
-				"flex min-h-11 flex-wrap items-center gap-x-2 text-xs text-muted-foreground",
-				split && "w-full @[50rem]/dashboard:w-80",
-			)}
-		>
-			{lastUpdated > 0 && !isGameLoading && (
-				<span>
-					{scheduleOnly || !selectedGame ? "Checked" : "Updated"}{" "}
-					<time className="font-mono" dateTime={refreshedAt.toISOString()}>
-						{refreshedAt.toLocaleTimeString("en-US", {
-							timeZone: "America/New_York",
-							timeZoneName: "short",
-							hour: "2-digit",
-							minute: "2-digit",
-							second: "2-digit",
-						})}
-					</time>
+	// The slate can still poll alongside an upcoming or completed game.
+	// Keep that game's own successful check with its manual refresh.
+	const pollingCheck = canPoll && (scheduleOnly || !selectedGame || isGameLive);
+	const checked =
+		lastUpdated > 0 && !isGameLoading
+			? checkedTime(lastUpdated, pollingCheck)
+			: null;
+	const lastCheck = checked && (
+		<span className="text-xs text-muted-foreground tabular-nums">
+			Last checked{" "}
+			<time dateTime={checked.iso} title={checked.full}>
+				<span aria-hidden="true" className="whitespace-nowrap">
+					{checked.short}
 				</span>
-			)}
-			{canPoll && (
-				<Button
-					size="sm"
-					variant="muted"
-					className="ml-auto min-h-11 w-20 justify-start min-[376px]:w-36"
-					onClick={() => {
-						if (!isPolling && !offline) refresh();
-						setIsPolling(!isPolling);
-					}}
-				>
-					{isPolling ? "Pause" : "Resume"}
-					<span className="sr-only min-[376px]:not-sr-only"> updates</span>
-				</Button>
-			)}
+				<span className="sr-only">{checked.full}</span>
+			</time>
+		</span>
+	);
+	const updates = canPoll && (
+		<div className="@container flex min-w-0 flex-1 items-center gap-2 text-xs text-muted-foreground">
+			{pollingCheck
+				? lastCheck
+				: offline
+					? "Offline"
+					: isPolling
+						? "Auto updates on"
+						: "Updates paused"}
+			<Button
+				size="sm"
+				variant="muted"
+				ref={pollingRef}
+				className="ml-auto min-h-11 w-20 @min-[21rem]:w-36"
+				onClick={() => {
+					if (!isPolling && !offline) refresh();
+					setIsPolling(!isPolling);
+				}}
+			>
+				{isPolling ? "Pause" : "Resume"}
+				<span className="sr-only @min-[21rem]:not-sr-only"> updates</span>
+			</Button>
 		</div>
 	);
-	const refreshButton = !errorMsg &&
+	const refreshDisabled = isRefreshing || offline;
+	const refreshAction = (!errorMsg || checked) &&
 		!isGameLoading &&
 		(selectedGame ||
 			(showSchedule && !waitingForLink && !isScheduleLoading)) && (
-			<Button
-				className="ml-auto min-h-11"
-				size="sm"
-				variant="muted"
-				onClick={refresh}
-				disabled={isRefreshing}
-				aria-label="Refresh"
-				title="Refresh"
-			>
-				<RefreshCw className={isRefreshing ? "motion-safe:animate-spin" : ""} />
-				<span className="hidden sm:inline">Refresh</span>
-			</Button>
+			<div className="ml-auto flex items-center gap-1 sm:gap-2">
+				{!pollingCheck && lastCheck}
+				<Button
+					ref={refreshRef}
+					className="min-h-11 min-w-11 aria-disabled:opacity-50"
+					size="sm"
+					variant="muted"
+					onClick={refreshDisabled ? undefined : refresh}
+					aria-disabled={refreshDisabled}
+					aria-label="Refresh"
+					title="Refresh"
+				>
+					<RefreshCw
+						className={isRefreshing ? "motion-safe:animate-spin" : ""}
+					/>
+					<span className="hidden sm:inline">Refresh</span>
+				</Button>
+			</div>
 		);
 	return (
 		<div
@@ -436,11 +455,11 @@ export function LiveNhlDashboard() {
 			}
 		>
 			{redirect}
-			<header className="-mt-6 mb-1 flex min-h-11 flex-wrap items-center justify-between gap-1 sm:mt-0 sm:mb-4 sm:gap-x-6">
+			<header className="-mt-6 mb-1 flex min-h-11 flex-wrap items-center justify-between gap-1 sm:mt-0 sm:mb-4 @[41rem]/dashboard:min-h-13 @[50rem]/dashboard:gap-x-6">
 				<h1 className="font-serif text-3xl italic tracking-tight sm:text-4xl">
 					Live NHL
 				</h1>
-				{!scheduleOnly && !exception && !upcoming && (
+				{!scheduleOnly && (!split || (!exception && !upcoming)) && (
 					<fieldset
 						disabled={!hasPlays}
 						className={cn(
@@ -468,7 +487,10 @@ export function LiveNhlDashboard() {
 						))}
 					</fieldset>
 				)}
-				{split && updates}
+				{split && (
+					// Keep the view switcher fixed as polling starts and stops.
+					<div className="w-66 @[50rem]/dashboard:w-84">{updates}</div>
+				)}
 				{!showSchedule && (
 					<Button
 						asChild
@@ -507,6 +529,7 @@ export function LiveNhlDashboard() {
 						{waitingForLink && (
 							<Button
 								size="sm"
+								className="min-h-11"
 								variant="link"
 								onClick={() => handleDateChange(selectedDate)}
 							>
@@ -516,6 +539,7 @@ export function LiveNhlDashboard() {
 						{!offline && (
 							<Button
 								size="sm"
+								className="min-h-11"
 								variant="outline"
 								onClick={refresh}
 								disabled={isRefreshing}
@@ -564,9 +588,9 @@ export function LiveNhlDashboard() {
 							}}
 						/>
 						{(scheduleOnly || !selectedGame) && (
-							<div className="mt-1 flex flex-wrap items-center">
+							<div className="mt-1 flex flex-wrap items-center gap-x-1">
 								{!split && updates}
-								{refreshButton}
+								{refreshAction}
 							</div>
 						)}
 					</div>
@@ -691,6 +715,7 @@ export function LiveNhlDashboard() {
 								<>
 									<Button
 										size="sm"
+										className="min-h-11 max-sm:has-[>svg]:px-1.5"
 										variant="muted"
 										onClick={() => shareGame(false)}
 									>
@@ -717,12 +742,12 @@ export function LiveNhlDashboard() {
 											</Button>
 										</>
 									)}
-									<span role="status" className="text-xs">
+									<span role="status" className="text-xs empty:sr-only">
 										{shareFeedback}
 									</span>
 								</>
 							)}
-							{selectedGame && refreshButton}
+							{selectedGame && refreshAction}
 						</div>
 						{!split && updates}
 						{gameDetail && selectedGame && !exception && !upcoming && (

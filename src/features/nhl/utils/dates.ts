@@ -24,6 +24,38 @@ export function dateLabel(day: string) {
 	return fullDate.format(new Date(`${day}T12:00:00Z`));
 }
 
+const checkTime = (options: Intl.DateTimeFormatOptions) =>
+	new Intl.DateTimeFormat("en-US", {
+		timeZone: "America/New_York",
+		hour: "numeric",
+		minute: "2-digit",
+		...options,
+	});
+const minutes = checkTime({});
+const seconds = checkTime({ second: "2-digit" });
+const fullCheck = checkTime({
+	month: "long",
+	day: "numeric",
+	year: "numeric",
+	second: "2-digit",
+	timeZoneName: "short",
+});
+
+export function checkedTime(
+	timestamp: number,
+	live: boolean,
+	today = nhlDate(),
+) {
+	const date = new Date(timestamp);
+	const day = nhlDate(date);
+	const prefix = day === today ? "" : `${scheduleLabel(day, false)}, `;
+	return {
+		iso: date.toISOString(),
+		short: `${prefix}${(live ? seconds : minutes).format(date)} ET`,
+		full: fullCheck.format(date),
+	};
+}
+
 export function nearbyDays(days: string[], day: string) {
 	return {
 		previous: days.filter((key) => key < day).at(-1),
