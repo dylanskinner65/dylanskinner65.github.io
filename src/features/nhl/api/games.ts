@@ -7,11 +7,19 @@ import type {
 } from "@/features/nhl/types";
 import { type CalendarDay, monthStart } from "@/features/nhl/utils/calendar";
 import { nearbyDays } from "@/features/nhl/utils/dates";
+import {
+	type DailyForecast,
+	dailyForecasts,
+} from "@/features/nhl/utils/forecasts";
 import { isNhlDate, nhlDate, nhlDayBounds } from "@/features/nhl/utils/links";
-import { isListed } from "@/features/nhl/utils/matchup";
+import { isListed, scheduleException } from "@/features/nhl/utils/matchup";
 import { normalizeDetail, normalizeGame } from "@/features/nhl/utils/normalize";
-import { isFinal } from "@/features/nhl/utils/plays";
-import { selectOdds } from "@/features/nhl/utils/predictions";
+import { isFinal, isPregame } from "@/features/nhl/utils/plays";
+import {
+	selectOdds,
+	usableOdds,
+	usablePrediction,
+} from "@/features/nhl/utils/predictions";
 
 type GameRow = Parameters<typeof normalizeGame>[0];
 
@@ -118,6 +126,21 @@ export async function loadCalendar(
 		days[row.day] = row;
 	}
 	return days;
+}
+
+export async function loadForecasts(
+	db: SupabaseClient,
+	gameId: number,
+	signal: AbortSignal,
+) {
+	const rows = await rpc<DailyForecast[]>(
+		db,
+		"nhl_forecasts",
+		{ p_game_id: String(gameId) },
+		signal,
+	);
+	// Distinguish a server awaiting migration from a game with no forecasts.
+	return rows === undefined ? null : dailyForecasts(rows, gameId);
 }
 
 function dayArgs(day: string) {
@@ -413,10 +436,32 @@ function linkedGame(
 		feed.plays?.length && feed.gameDate && isNhlDate(feed.gameDate)
 			? feed.gameDate
 			: nhlDate(gameRow.game_date);
-	return {
+
+	// A move leaves the previous day's captures in the same snapshot. Scope
+	// both stages together before ranking, even if only one resource changed.
+	// In-game events may cross midnight and are always aligned by the feed.
+	const sameDay = (at: string | null) =>
+		at && Number.isFinite(Date.parse(at)) && nhlDate(at) === date;
+	const dayLines = lines.filter((row) => sameDay(row.captured_at));
+	const dayRows = predictions.filter(
+		(row) => row.prediction_stage === "in_game" || sameDay(row.predicted_at),
+	);
+	const upcoming = isPregame(game) && !feed.plays?.length;
+	// Historical games can predate timestamped captures. Only fall back as
+	// a unit when neither the market nor the model has usable game-day data.
+	const historical =
+		!upcoming &&
+		!dayLines.some(usableOdds) &&
+		!dayRows.some(
+			(row) => row.prediction_stage !== "in_game" && usablePrediction(row),
+		);
+	const detail = normalizeDetail(
 		game,
-		date,
-		detail: normalizeDetail(game, feed, predictions),
-		odds: selectOdds(lines),
-	};
+		feed,
+		historical ? predictions : dayRows,
+	);
+	const odds = scheduleException(game)
+		? null
+		: selectOdds(historical ? lines : dayLines, upcoming ? undefined : detail);
+	return { game, date, detail, odds };
 }

@@ -21,6 +21,9 @@ const {
 	loadNearbyDates,
 	sameGap,
 } = await import("../src/features/nhl/api/games.ts");
+const { comparisonModel } = await import(
+	"../src/features/nhl/utils/predictions.ts"
+);
 const { matchup } = await import("../src/features/nhl/utils/matchup.ts");
 const {
 	atNextNhlMidnight,
@@ -623,4 +626,201 @@ test("cancelled or rejected patches cannot advance a revision or leak into anoth
 	assert.equal(recovered.snapshot.history_revision, "h");
 	assert.equal(await loadGame(db, id + 1, signal, recovered), null);
 	assert.equal(calls[4].body.p_history_revision, null);
+});
+
+const oldClose = {
+	id: 1,
+	bookmaker: "Book",
+	is_closing: true,
+	captured_at: "2026-12-01T23:50:00Z",
+	home_moneyline: 1.9,
+	away_moneyline: 2.1,
+};
+const newOpen = {
+	...oldClose,
+	id: 2,
+	is_closing: false,
+	captured_at: "2026-12-15T00:30:00Z", // Dec 14 Eastern
+};
+function modelFor(line) {
+	return {
+		...prediction,
+		id: String(line.id),
+		event_id: null,
+		prediction_stage: line.is_closing ? "closing" : "pregame",
+		prediction_source: "live",
+		predicted_at: line.captured_at,
+		odds_id: line.id,
+	};
+}
+
+test("a moved game keeps the new opening model and line on live deltas, final reconciliation and legacy reads", async () => {
+	const moved = { ...game, game_date: "2026-12-15T02:00:00Z" };
+	const event = {
+		...prediction,
+		event_count: 1,
+		predicted_at: "2026-12-15T05:01:00Z",
+	};
+	const feed = {
+		gameDate: "2026-12-14",
+		plays: [
+			{ eventId: 11, typeDescKey: "period-start" },
+			{ eventId: 12, typeDescKey: "goal" },
+		],
+	};
+	const scheduled = {
+		...full,
+		game: { ...moved, status: "scheduled" },
+		play_by_play: null,
+		predictions: [modelFor(oldClose), modelFor(newOpen)],
+		odds: [oldClose, newOpen],
+	};
+	const live = {
+		...delta,
+		game: { ...moved, status: "live" },
+		play_by_play: feed,
+		history_revision: "h2",
+		prediction_revision: "p2",
+		predictions_mode: "append",
+		predictions: [event],
+	};
+	const final = {
+		...scheduled,
+		game: moved,
+		play_by_play: feed,
+		predictions: [...scheduled.predictions, event],
+	};
+	const { db } = rpcFixture(scheduled, live, { ...delta, game: moved }, final);
+	const before = await loadGame(db, id, signal);
+	const playing = await loadGame(db, id, signal, before);
+	const after = await loadGame(db, id, signal, playing);
+	const legacy = fixture({
+		games: [{ ...moved, play_by_play: feed }],
+		predictions: final.predictions,
+		game_odds: final.odds,
+	});
+	for (const result of [
+		playing,
+		after,
+		await loadGame(legacy.db, id, signal),
+	]) {
+		assert.deepEqual(result.odds, newOpen);
+		assert.deepEqual(result.detail.pregame, modelFor(newOpen));
+		assert.equal(
+			comparisonModel(result.detail, result.odds),
+			result.detail.pregame,
+		);
+		assert.equal(result.detail.closing, null);
+		assert.equal(result.detail.trajectory[0].alignment, "pregame");
+		assert.equal(result.detail.trajectory[1].alignment, "event_id");
+		assert.equal(result.detail.trajectory[1].prediction.id, event.id);
+	}
+	assert.deepEqual(playing.snapshot.odds, [oldClose, newOpen]);
+	assert.equal(playing.snapshot.predictions.length, 3);
+});
+
+test("one current pregame resource displaces both old stages, even when the official day differs from the start", async () => {
+	const played = {
+		...full,
+		game: { ...game, game_date: "2026-12-15T05:30:00Z" },
+		play_by_play: { ...full.play_by_play, gameDate: "2026-12-14" },
+	};
+	const stale = [
+		modelFor(oldClose),
+		{ ...modelFor(oldClose), id: "stale", prediction_stage: "pregame" },
+	];
+	const read = (predictions, odds) =>
+		loadGame(rpcFixture({ ...played, predictions, odds }).db, id, signal);
+	const lineOnly = await read(stale, [oldClose, newOpen]);
+	assert.deepEqual(lineOnly.odds, newOpen);
+	assert.equal(lineOnly.detail.pregame, null);
+	assert.equal(lineOnly.detail.closing, null);
+	const modelOnly = await read([...stale, modelFor(newOpen)], [oldClose]);
+	assert.equal(modelOnly.odds, null);
+	assert.equal(modelOnly.detail.closing, null);
+	assert.deepEqual(modelOnly.detail.pregame, modelFor(newOpen));
+	const historical = await read(
+		[...stale, { ...prediction, predicted_at: newOpen.captured_at }],
+		[oldClose, { ...newOpen, is_placeholder: true }],
+	);
+	assert.deepEqual(historical.odds, oldClose);
+	assert.deepEqual(historical.detail.closing, modelFor(oldClose));
+	assert.equal(historical.detail.pregame.id, "stale");
+});
+
+test("played comparisons match stage and quote ID, then prefer a complete closing pair", async () => {
+	const close = {
+		...newOpen,
+		id: 3,
+		is_closing: true,
+		captured_at: "2026-12-15T01:55:00Z",
+	};
+	const later = { ...close, id: 4, captured_at: "2026-12-15T01:59:00Z" };
+	const played = {
+		...full,
+		game: { ...game, game_date: "2026-12-15T02:00:00Z" },
+		predictions: [modelFor(newOpen), modelFor(close)],
+	};
+	const { db } = rpcFixture(
+		{ ...played, odds: [later, newOpen] },
+		{ ...played, odds: [later, newOpen, close] },
+		{ ...played, odds: [later] },
+	);
+	const opening = await loadGame(db, id, signal);
+	assert.deepEqual(opening.odds, newOpen);
+	assert.deepEqual(
+		comparisonModel(opening.detail, opening.odds),
+		modelFor(newOpen),
+	);
+	const closing = await loadGame(db, id, signal);
+	assert.deepEqual(closing.odds, close);
+	assert.deepEqual(
+		comparisonModel(closing.detail, closing.odds),
+		modelFor(close),
+	);
+	const unmatched = await loadGame(db, id, signal);
+	assert.deepEqual(unmatched.odds, later);
+	assert.equal(comparisonModel(unmatched.detail, unmatched.odds), null);
+});
+
+test("a held listing prefers the revised schedule over a cached empty feed and hides odds", async () => {
+	const fields = {
+		homeTeam: { id: 23, abbrev: "VAN" },
+		awayTeam: { id: 15, abbrev: "WSH" },
+		venue: { default: "New arena" },
+	};
+	const oldFeed = {
+		homeTeam: { id: 1, abbrev: "NJD" },
+		awayTeam: { id: 6, abbrev: "BOS" },
+		venue: { default: "Old arena" },
+		plays: [],
+	};
+	const held = (status) => ({
+		...delta,
+		game: { ...game, status, schedule_fields: fields },
+	});
+	const { db } = rpcFixture(
+		{ ...full, ...held("postponed"), play_by_play: oldFeed, odds: [oldClose] },
+		held("tentative"),
+		{
+			...held("live"),
+			history_revision: "h2",
+			play_by_play: { ...oldFeed, plays: full.play_by_play.plays },
+		},
+	);
+	const postponed = await loadGame(db, id, signal);
+	const tentative = await loadGame(db, id, signal, postponed);
+	for (const item of [postponed, tentative]) {
+		assert.equal(item.game.venue, "New arena");
+		assert.equal(item.game.home.id, 23);
+		assert.equal(item.game.home.abbrev, "VAN");
+		assert.equal(item.game.away.id, 15);
+		assert.equal(item.game.away.abbrev, "WSH");
+		assert.equal(item.odds, null);
+		assert.deepEqual(item.snapshot.play_by_play, oldFeed);
+	}
+	const played = await loadGame(db, id, signal, tentative);
+	assert.equal(played.game.venue, "Old arena");
+	assert.equal(played.game.home.abbrev, "NJD");
+	assert.equal(played.game.away.id, 6);
 });
