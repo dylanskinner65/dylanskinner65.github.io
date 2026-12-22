@@ -27,7 +27,15 @@ export function selectOdds(rows: GameOdds[]) {
 	);
 }
 
-function usable(row: Prediction) {
+export function usablePrediction(
+	row: Pick<
+		Prediction,
+		| "model_version"
+		| "prediction_source"
+		| "home_win_probability"
+		| "away_win_probability"
+	>,
+) {
 	const { home_win_probability: home, away_win_probability: away } = row;
 	return (
 		(row.prediction_source == null || row.prediction_source === "live") &&
@@ -49,7 +57,7 @@ export function indexPredictions(
 	let pregame: Prediction | null = null;
 	let closing: Prediction | null = null;
 	for (const row of rows
-		.filter(usable)
+		.filter(usablePrediction)
 		.sort(
 			(a, b) =>
 				Number(b.prediction_source === "live") -

@@ -7,6 +7,10 @@ import type {
 } from "@/features/nhl/types";
 import { type CalendarDay, monthStart } from "@/features/nhl/utils/calendar";
 import { nearbyDays } from "@/features/nhl/utils/dates";
+import {
+	type DailyForecast,
+	dailyForecasts,
+} from "@/features/nhl/utils/forecasts";
 import { isNhlDate, nhlDate, nhlDayBounds } from "@/features/nhl/utils/links";
 import { isListed } from "@/features/nhl/utils/matchup";
 import { normalizeDetail, normalizeGame } from "@/features/nhl/utils/normalize";
@@ -118,6 +122,21 @@ export async function loadCalendar(
 		days[row.day] = row;
 	}
 	return days;
+}
+
+export async function loadForecasts(
+	db: SupabaseClient,
+	gameId: number,
+	signal: AbortSignal,
+) {
+	const rows = await rpc<DailyForecast[]>(
+		db,
+		"nhl_forecasts",
+		{ p_game_id: String(gameId) },
+		signal,
+	);
+	// Distinguish a server awaiting migration from a game with no forecasts.
+	return rows === undefined ? null : dailyForecasts(rows, gameId);
 }
 
 function dayArgs(day: string) {

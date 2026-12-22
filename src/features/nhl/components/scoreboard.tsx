@@ -1,5 +1,6 @@
 import { TeamLogo } from "@/features/nhl/components/team-logo";
 import type { Game, GameDetail, GameOdds, Team } from "@/features/nhl/types";
+import type { DailyForecast } from "@/features/nhl/utils/forecasts";
 import {
 	formatAmericanOdds,
 	scoreboardState,
@@ -197,52 +198,73 @@ export function PregameComparison({
 	game,
 	detail,
 	odds,
+	daily,
 }: {
 	game: Game;
 	detail: GameDetail;
 	odds: GameOdds | null;
+	daily?: DailyForecast;
 }) {
 	const closing =
 		odds?.is_closing && detail.closing?.prediction_source === "live";
-	const model = closing ? detail.closing : detail.pregame;
+	const model = closing ? detail.closing : (daily ?? detail.pregame);
 	// Divide each implied probability by their sum to remove the bookmaker's margin.
 	const away = odds
 		? odds.home_moneyline / (odds.home_moneyline + odds.away_moneyline)
 		: null;
 	return (
-		<div className="mx-auto max-w-lg py-4">
-			<h2 className="mb-3 text-center font-serif text-xl italic sm:text-2xl">
-				Model vs. market
-			</h2>
-			<table className="w-full text-center text-sm">
-				<thead>
+		<div className="group-open:py-4">
+			<div className="flex flex-wrap items-center justify-between gap-1">
+				<h2 className="font-serif text-xl italic tracking-tight @md:text-2xl">
+					Model vs. market
+				</h2>
+				{odds && (
+					<span className="text-xs text-muted-foreground">
+						{odds.bookmaker}
+					</span>
+				)}
+			</div>
+			<table className="mt-2 w-full table-fixed text-xs tabular-nums @sm:text-sm">
+				<thead className="sr-only">
 					<tr>
 						<th>{game.away.abbrev}</th>
-						<th className="font-normal text-muted-foreground">Source</th>
+						<th>Source</th>
 						<th>{game.home.abbrev}</th>
 					</tr>
 				</thead>
-				<tbody className="font-mono tabular-nums">
-					<tr className="border-t">
-						<td>{model ? percentage(model.away_win_probability) : "—"}</td>
-						<th className="py-2 font-sans font-normal">
-							{closing ? "Closing model" : "Pregame model"}
+				<tbody className="font-medium">
+					<tr>
+						<td>
+							{game.away.abbrev}{" "}
+							{model ? percentage(model.away_win_probability) : "—"}
+						</td>
+						<th className="w-2/5 font-normal text-muted-foreground">
+							{closing
+								? "Closing model"
+								: daily
+									? "Game-day model"
+									: "Pregame model"}
 						</th>
-						<td>{model ? percentage(model.home_win_probability) : "—"}</td>
+						<td className="text-right">
+							{model ? percentage(model.home_win_probability) : "—"}{" "}
+							{game.home.abbrev}
+						</td>
 					</tr>
-					<tr className="border-t">
-						<td>{away == null ? "—" : percentage(away)}</td>
-						<th className="py-2 font-sans font-normal">Market</th>
-						<td>{away == null ? "—" : percentage(1 - away)}</td>
+					<tr>
+						<td className="pt-2">{away == null ? "—" : percentage(away)}</td>
+						<th className="pt-2 font-normal text-muted-foreground">Market</th>
+						<td className="pt-2 text-right">
+							{away == null ? "—" : percentage(1 - away)}
+						</td>
 					</tr>
 				</tbody>
 			</table>
-			<p className="mt-2 text-center text-xs leading-relaxed text-muted-foreground">
+			<p className="mt-2 text-xs leading-relaxed text-muted-foreground">
 				{odds ? (
 					<>
-						{odds.bookmaker} · {odds.is_closing ? "Closing" : "Opening"} line ·{" "}
-						{game.away.abbrev} {formatAmericanOdds(odds.away_moneyline)} ·{" "}
-						{game.home.abbrev} {formatAmericanOdds(odds.home_moneyline)}
+						{odds.is_closing ? "Closing" : "Opening"} line · {game.away.abbrev}{" "}
+						{formatAmericanOdds(odds.away_moneyline)} · {game.home.abbrev}{" "}
+						{formatAmericanOdds(odds.home_moneyline)}
 						{odds.over_under != null && ` · O/U ${odds.over_under}`}
 						<br />
 						Market probabilities exclude the bookmaker’s margin.

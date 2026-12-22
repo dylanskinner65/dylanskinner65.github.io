@@ -8,8 +8,12 @@ const eastern = new Intl.DateTimeFormat("en-US", {
 	timeZone: "America/New_York",
 });
 
+export function easternStart(game: Game) {
+	return eastern.format(new Date(game.start_time));
+}
+
 export function puckDrop(game: Game) {
-	return `${eastern.format(new Date(game.start_time))} ET`;
+	return `${easternStart(game)} ET`;
 }
 
 export function isListed(game: Pick<Game, "status">) {
