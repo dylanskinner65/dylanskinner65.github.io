@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { type UseQueryResult, useQuery } from "@tanstack/react-query";
 import { ArrowLeft, RefreshCw } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -15,6 +15,10 @@ import {
 	Comparison,
 	MonthlyTrend,
 } from "@/features/nhl/performance/comparison";
+import {
+	ForecastReport,
+	selectStyle,
+} from "@/features/nhl/performance/forecast";
 import { Methodology } from "@/features/nhl/performance/methodology";
 import {
 	checkpoints,
@@ -26,9 +30,6 @@ import {
 import { useDocumentMeta } from "@/hooks/use-document-meta";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 import { PageHeader } from "@/registry/page-header";
-
-const selectStyle =
-	"block h-10 w-full min-w-0 rounded-md border border-input bg-card px-2 text-sm text-foreground transition-colors hover:border-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:scheme-dark";
 
 function Results({ rows }: { rows: PerformanceRow[] }) {
 	const [params, setParams] = useSearchParams();
@@ -176,8 +177,8 @@ function Results({ rows }: { rows: PerformanceRow[] }) {
 	);
 }
 
-function Report() {
-	const { data, isPending, isError, refetch, isFetching, error } = useQuery({
+function Reports() {
+	const checkpointQuery = useQuery({
 		queryKey: ["nhl", "performance"],
 		queryFn: ({ signal }) => {
 			const client = getSupabase();
@@ -187,6 +188,20 @@ function Report() {
 		staleTime: 5 * 60_000,
 		retry: false,
 	});
+	return (
+		<>
+			<CheckpointReport query={checkpointQuery} />
+			<ForecastReport checkpointsPending={checkpointQuery.isPending} />
+		</>
+	);
+}
+
+function CheckpointReport({
+	query,
+}: {
+	query: UseQueryResult<PerformanceRow[]>;
+}) {
+	const { data, isPending, isError, refetch, isFetching, error } = query;
 	if (isPending)
 		return (
 			<div className="space-y-4" aria-busy="true">
@@ -250,15 +265,22 @@ export function NhlPerformance() {
 	useDocumentMeta({
 		title: "NHL model performance | Dylan Skinner",
 		description:
-			"Accuracy, calibration and monthly results for my live NHL win probabilities, compared with a baseline and matched bookmaker odds.",
+			"Accuracy and calibration of my NHL forecasts from 30 days out through the final minutes, with matched comparisons and monthly results.",
 	});
 	return (
 		<div className="space-y-8">
 			<PageHeader title="NHL model performance">
 				<div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
 					<p className="max-w-[64ch] text-base leading-relaxed">
-						I check my win probabilities against the final result at five points
-						in each game. Results refresh nightly.
+						I check my win probabilities against the final result at five game
+						checkpoints. Results refresh nightly. I also track{" "}
+						<a
+							className="text-primary underline underline-offset-4"
+							href="#before-puck-drop"
+						>
+							accuracy as game day approaches
+						</a>
+						.
 					</p>
 					<Button asChild variant="muted-link" size="sm">
 						<Link to="/live-nhl">
@@ -269,7 +291,7 @@ export function NhlPerformance() {
 				</div>
 			</PageHeader>
 			{isSupabaseConfigured() ? (
-				<Report />
+				<Reports />
 			) : (
 				<Alert>
 					<AlertTitle>Performance data unavailable</AlertTitle>

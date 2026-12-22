@@ -16,6 +16,8 @@ const { outputText } = ts.transpileModule(source, {
 });
 const {
 	checkpoints,
+	loadForecasts,
+	selectForecasts,
 	limited,
 	loadPerformance,
 	monthLabel,
@@ -111,12 +113,12 @@ test("fractional rates and the limited sample boundary", () => {
 	assert.equal(limited(30), false);
 });
 
-function query(fetch) {
+function query(fetch, load = loadPerformance) {
 	const client = createClient("https://fixture.invalid", "mock-only", {
 		global: { fetch },
 		auth: { persistSession: false },
 	});
-	return loadPerformance(client, new AbortController().signal);
+	return load(client, new AbortController().signal);
 }
 
 test("reads ordered summary pages until the total is reached even with a lower server cap", async () => {
@@ -190,6 +192,206 @@ test("incompatible JSON and mismatched pairs become fetch errors", async () => {
 		await assert.rejects(
 			query(async () => Response.json([bad])),
 			/Invalid performance/,
+		);
+	}
+});
+
+const forecast = {
+	model_version: "v1.10",
+	horizon: "7d",
+	model: { ...pooled.model, n: 2 },
+	calibration: [{ ...pooled.calibration[0], n: 2 }],
+	paired_model: pooled.model,
+	paired_closing: pooled.model,
+	paired_model_calibration: pooled.calibration,
+	paired_closing_calibration: pooled.calibration,
+};
+const unmatched = {
+	model_version: "v1.10",
+	horizon: "30d",
+	model: pooled.model,
+	calibration: pooled.calibration,
+	paired_model: null,
+	paired_closing: null,
+};
+const forecasts = [
+	{ ...forecast, horizon: "closing" },
+	{ ...unmatched, model_version: "v1.9", horizon: "1d" },
+	forecast,
+	unmatched,
+];
+
+test("recorded forecasts keep the calendar order, gaps, model versions and distinct samples", () => {
+	const { versions, version, series, selected } = selectForecasts(forecasts);
+	assert.deepEqual(versions, ["v1.10", "v1.9"]);
+	assert.equal(version, "v1.10");
+	assert.deepEqual(
+		series.map((item) => item.id),
+		["30d", "14d", "7d", "3d", "1d", "pregame", "closing"],
+	);
+	assert.equal(series[4].row, undefined);
+	assert.equal(selected.row, forecast);
+	assert.equal(selected.row.model.n, 2);
+	assert.equal(selected.row.paired_model.n, 1);
+	assert.equal(
+		selectForecasts(forecasts, version, "30d").selected.row,
+		unmatched,
+	);
+	assert.equal(
+		selectForecasts(forecasts, "v1.9", "7d").selected.row,
+		forecasts[1],
+	);
+	assert.equal(selectForecasts([]).selected, undefined);
+});
+
+test("daily matches outrank fallback labels, even with many pregame and closing pairs", () => {
+	const form = "v1.0.0+form1";
+	const stale = "v1.0.0+form1stale";
+	const neutral = "v1.0.0+neutral1";
+	const paired = (model_version, horizon, n) => {
+		const scores = { ...pooled.model, n };
+		const bins = [{ ...pooled.calibration[0], n }];
+		return {
+			model_version,
+			horizon,
+			model: scores,
+			paired_model: scores,
+			paired_closing: scores,
+			calibration: bins,
+			paired_model_calibration: bins,
+			paired_closing_calibration: bins,
+		};
+	};
+	const rows = [
+		paired(neutral, "1d", 1),
+		paired(stale, "1d", 6),
+		paired(stale, "closing", 100),
+		paired(stale, "pregame", 100),
+		paired(form, "7d", 4),
+		paired(form, "1d", 4),
+	];
+	assert.equal(selectForecasts(rows).version, form);
+	assert.equal(selectForecasts(rows, neutral).version, neutral);
+	assert.equal(selectForecasts(rows, stale, "pregame").selected.row, rows[3]);
+});
+
+test("tied daily matches prefer broader coverage, then more observations", () => {
+	const narrow = { ...unmatched, model_version: "v2" };
+	const wide = { ...unmatched, model_version: "v1" };
+	const second = { ...wide, horizon: "pregame" };
+	assert.equal(selectForecasts([narrow, wide, second]).version, "v1");
+	const larger = {
+		...wide,
+		model: forecast.model,
+		calibration: forecast.calibration,
+	};
+	assert.equal(selectForecasts([narrow, larger]).version, "v1");
+	assert.equal(selectForecasts([narrow, wide]).version, "v2");
+});
+
+test("forecast timestamps come from the selected cache row and can be absent", async () => {
+	const updated_at = "2026-12-22T10:33:46.129433+00:00";
+	const rows = await query(
+		async () => Response.json([{ ...forecast, updated_at }, unmatched]),
+		loadForecasts,
+	);
+	assert.equal(selectForecasts(rows).selected.row.updated_at, updated_at);
+	assert.equal(
+		selectForecasts(rows, "v1.10", "30d").selected.row.updated_at,
+		undefined,
+	);
+});
+
+test("future horizons never hide known scores or mask invalid known rows", async () => {
+	const future = { ...forecast, model_version: "v2", horizon: "2d" };
+	const rows = await query(
+		async () => Response.json([future, forecast, unmatched]),
+		loadForecasts,
+	);
+	assert.deepEqual(rows, [forecast, unmatched]);
+	assert.deepEqual(selectForecasts(rows).versions, ["v1.10"]);
+	await assert.rejects(
+		query(
+			async () => Response.json([future, { ...forecast, model: null }]),
+			loadForecasts,
+		),
+		/Invalid forecast/,
+	);
+});
+
+test("forecast RPC sends no filters and reads independent full and paired calibration", async () => {
+	const result = await query(async (input, init) => {
+		assert.equal(
+			new URL(input).pathname,
+			"/rest/v1/rpc/nhl_forecast_performance",
+		);
+		assert.equal(init.method, "POST");
+		assert.deepEqual(JSON.parse(init.body), {});
+		return Response.json(forecasts);
+	}, loadForecasts);
+	assert.deepEqual(result, forecasts);
+	const nested = {
+		...unmatched,
+		calibration: undefined,
+		model: { ...unmatched.model, calibration: unmatched.calibration },
+	};
+	const [normalized] = await query(
+		async () => Response.json([nested]),
+		loadForecasts,
+	);
+	assert.deepEqual(normalized.calibration, unmatched.calibration);
+});
+
+test("empty history is distinct from a missing forecast migration or permission failure", async () => {
+	assert.deepEqual(
+		await query(async () => Response.json([]), loadForecasts),
+		[],
+	);
+	for (const [code, status] of [
+		["PGRST202", 404],
+		["42501", 403],
+	]) {
+		await assert.rejects(
+			query(
+				async () => Response.json({ code, message: "Unavailable" }, { status }),
+				loadForecasts,
+			),
+			{ code },
+		);
+	}
+});
+
+test("rejects invalid horizons, duplicate rows, partial pairs and inconsistent calibration", async () => {
+	for (const bad of [
+		{},
+		[forecast, forecast],
+		[null],
+		...[
+			{ model_version: " " },
+			{ horizon: "" },
+			{ horizon: 2 },
+			{ horizon: null },
+			{ updated_at: "invalid" },
+			{ updated_at: 2026 },
+			{ model: { ...forecast.model, accuracy: 62 } },
+			{ calibration: [] },
+			{ calibration: [null] },
+			{ calibration: [...pooled.calibration, ...pooled.calibration] },
+			{ paired_model: null },
+			{ paired_closing: { ...pooled.model, n: 2 } },
+			{ paired_model_calibration: null },
+			{ paired_closing_calibration: forecast.calibration },
+			{
+				paired_model_calibration: null,
+				paired_closing_calibration: null,
+				paired_model: { ...pooled.model, n: 3 },
+				paired_closing: { ...pooled.model, n: 3 },
+			},
+		].map((change) => [{ ...forecast, ...change }]),
+	]) {
+		await assert.rejects(
+			query(async () => Response.json(bad), loadForecasts),
+			/Invalid forecast/,
 		);
 	}
 });

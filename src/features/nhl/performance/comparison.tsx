@@ -15,7 +15,13 @@ import {
 } from "@/features/nhl/performance/results";
 import { cn } from "@/lib/utils";
 
-function Sample({ n, compact = false }: { n: number; compact?: boolean }) {
+export function Sample({
+	n,
+	compact = false,
+}: {
+	n: number;
+	compact?: boolean;
+}) {
 	return (
 		<span
 			className={cn(
@@ -77,6 +83,41 @@ function Accuracy({ scores, model }: { scores: Scores; model: boolean }) {
 	);
 }
 
+export function ScoreHeader() {
+	return (
+		<TableHeader>
+			<TableRow className="*:text-xs *:font-normal *:text-muted-foreground">
+				<TableHead className="pl-0">Forecast</TableHead>
+				<TableHead className="px-1">Accuracy</TableHead>
+				<TableHead className="px-1 text-right">Brier</TableHead>
+				<TableHead className="pr-0 pl-1 text-right">Log loss</TableHead>
+			</TableRow>
+		</TableHeader>
+	);
+}
+
+export function ScoreCells({
+	scores,
+	model,
+}: {
+	scores: Scores;
+	model: boolean;
+}) {
+	return (
+		<>
+			<TableCell className="w-1/2 px-1 py-3 whitespace-normal">
+				<Accuracy scores={scores} model={model} />
+			</TableCell>
+			<TableCell className="px-1 text-right font-mono text-xs sm:text-sm">
+				{scores.brier.toFixed(3)}
+			</TableCell>
+			<TableCell className="pr-0 pl-1 text-right font-mono text-xs sm:text-sm">
+				{scores.log_loss.toFixed(3)}
+			</TableCell>
+		</>
+	);
+}
+
 function ScoreRow({
 	label,
 	scores,
@@ -94,25 +135,19 @@ function ScoreRow({
 			>
 				{label}
 			</TableHead>
-			<TableCell className="w-1/2 px-1 py-3 whitespace-normal">
-				<Accuracy scores={scores} model={model} />
-			</TableCell>
-			<TableCell className="px-1 text-right font-mono text-xs sm:text-sm">
-				{scores.brier.toFixed(3)}
-			</TableCell>
-			<TableCell className="pr-0 pl-1 text-right font-mono text-xs sm:text-sm">
-				{scores.log_loss.toFixed(3)}
-			</TableCell>
+			<ScoreCells scores={scores} model={model} />
 		</TableRow>
 	);
 }
 
-function ScoresTable({
+export function ScoresTable({
+	modelLabel = "Model",
 	model,
 	reference,
 	label,
 	title,
 }: {
+	modelLabel?: string;
 	model: Scores;
 	reference: Scores;
 	label: string;
@@ -125,16 +160,9 @@ function ScoresTable({
 				<Sample n={model.n} />
 			</div>
 			<Table aria-label={title}>
-				<TableHeader>
-					<TableRow className="*:text-xs *:font-normal *:text-muted-foreground">
-						<TableHead className="pl-0">Forecast</TableHead>
-						<TableHead className="px-1">Accuracy</TableHead>
-						<TableHead className="px-1 text-right">Brier</TableHead>
-						<TableHead className="pr-0 pl-1 text-right">Log loss</TableHead>
-					</TableRow>
-				</TableHeader>
+				<ScoreHeader />
 				<TableBody>
-					<ScoreRow label="Model" scores={model} model />
+					<ScoreRow label={modelLabel} scores={model} model />
 					<ScoreRow label={label} scores={reference} />
 				</TableBody>
 			</Table>
