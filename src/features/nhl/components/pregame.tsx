@@ -191,7 +191,6 @@ export function Pregame({
 	const estimate = gameDay
 		? gameDayEstimate(detail, game.start_time, latest)
 		: undefined;
-	const fallback = estimate ?? (!latest ? detail.pregame : null);
 	const daily =
 		latest?.forecast_date === day && matchesStart(latest, game.start_time)
 			? latest
@@ -225,12 +224,12 @@ export function Pregame({
 			{rows?.length ? (
 				<ForecastHistory rows={rows} game={game} estimate={estimate} />
 			) : (
-				fallback && (
+				estimate && (
 					<Chances
 						game={game}
-						model={fallback}
+						model={estimate}
 						label={
-							fallback.prediction_stage === "closing"
+							estimate.prediction_stage === "closing"
 								? "Closing estimate"
 								: "Pregame estimate"
 						}
@@ -262,10 +261,8 @@ export function Pregame({
 				<div className="mt-5 border-t pt-4">
 					<PregameComparison
 						game={game}
-						detail={detail}
 						odds={odds}
-						daily={daily}
-						estimate={estimate}
+						model={estimate ?? daily}
 					/>
 				</div>
 			) : (
@@ -282,7 +279,7 @@ export function Pregame({
 				</div>
 			)}
 			{snapshot && <Form snapshot={snapshot} />}
-			{fallback && !fallback.prediction_source && (
+			{estimate && !estimate.prediction_source && (
 				<p className="mt-3 text-xs text-muted-foreground">
 					The source of the pregame estimate is unverified.
 				</p>

@@ -439,7 +439,7 @@ export function LiveNhlDashboard() {
 				<h1 className="font-serif text-3xl italic tracking-tight sm:text-4xl">
 					Live NHL
 				</h1>
-				{!scheduleOnly && !upcoming && (
+				{!scheduleOnly && !exception && !upcoming && (
 					<fieldset
 						disabled={!hasPlays}
 						className={cn(
@@ -594,16 +594,20 @@ export function LiveNhlDashboard() {
 								</CardHeader>
 							</Card>
 						)}
-						{gameDetail && selectedGame && !exception && upcoming && gameDate && (
-							<Pregame
-								key={selectedGame.game_id}
-								game={selectedGame}
-								day={gameDate}
-								detail={gameDetail}
-								odds={gameOdds}
-								forecasts={forecasts}
-							/>
-						)}
+						{gameDetail &&
+							selectedGame &&
+							!exception &&
+							upcoming &&
+							gameDate && (
+								<Pregame
+									key={selectedGame.game_id}
+									game={selectedGame}
+									day={gameDate}
+									detail={gameDetail}
+									odds={gameOdds}
+									forecasts={forecasts}
+								/>
+							)}
 						{gameDetail && selectedGame && !exception && !upcoming && (
 							<Card
 								size="flush"
@@ -738,7 +742,12 @@ export function LiveNhlDashboard() {
 										</summary>
 										<PregameComparison
 											game={selectedGame}
-											detail={gameDetail}
+											model={
+												gameOdds?.is_closing &&
+												gameDetail.closing?.prediction_source === "live"
+													? gameDetail.closing
+													: gameDetail.pregame
+											}
 											odds={gameOdds}
 										/>
 									</details>

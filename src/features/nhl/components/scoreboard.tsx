@@ -202,23 +202,13 @@ export function Scoreboard({
 
 export function PregameComparison({
 	game,
-	detail,
 	odds,
-	daily,
-	estimate,
+	model,
 }: {
 	game: Game;
-	detail: GameDetail;
 	odds: GameOdds | null;
-	daily?: DailyForecast;
-	estimate?: Prediction;
+	model: Prediction | DailyForecast | null | undefined;
 }) {
-	const model =
-		estimate ??
-		daily ??
-		(odds?.is_closing && detail.closing?.prediction_source === "live"
-			? detail.closing
-			: detail.pregame);
 	const closing =
 		model &&
 		"prediction_stage" in model &&
@@ -256,7 +246,7 @@ export function PregameComparison({
 						<th className="w-2/5 font-normal text-muted-foreground">
 							{closing
 								? "Closing model"
-								: daily && !estimate
+								: model && "forecast_date" in model
 									? "Game-day model"
 									: "Pregame model"}
 						</th>

@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import test from "node:test";
 import { createClient } from "@supabase/supabase-js";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createServer } from "vite";
 
 const hook = registerHooks({
 	resolve(specifier, context, next) {
@@ -332,4 +335,131 @@ test("a published forecast waits for the next Eastern morning, including across 
 		overdueForecast("2026-12-13", Date.parse("2026-12-14T15:00:00Z")),
 		true,
 	);
+});
+
+test("a postponed game's old estimates cannot reappear in the headline or market comparison", async (t) => {
+	const vite = await createServer({
+		server: { middlewareMode: true, hmr: false, watch: null },
+	});
+	t.after(() => vite.close());
+	const { Pregame } = await vite.ssrLoadModule(
+		"/src/features/nhl/components/pregame.tsx",
+	);
+	const { ThemeProvider } = await vite.ssrLoadModule(
+		"/src/components/theme-provider.tsx",
+	);
+	t.mock.timers.enable({
+		apis: ["Date"],
+		now: Date.parse("2026-12-14T16:00:00Z"),
+	});
+	const game = {
+		start_time: "2026-12-15T00:00:00Z",
+		away: { abbrev: "BUF", name: "Buffalo Sabres" },
+		home: { abbrev: "OTT", name: "Ottawa Senators" },
+	};
+	const old = {
+		prediction_stage: "pregame",
+		prediction_source: "live",
+		predicted_at: "2026-12-01T18:00:00Z",
+		away_win_probability: 0.7,
+		home_win_probability: 0.3,
+	};
+	const closing = { ...old, prediction_stage: "closing" };
+	function render(data, pregame = old, odds = null) {
+		return renderToStaticMarkup(
+			createElement(
+				ThemeProvider,
+				null,
+				createElement(Pregame, {
+					day: "2026-12-14",
+					game,
+					detail: { pregame, closing },
+					odds,
+					forecasts: { data },
+				}),
+			),
+		);
+	}
+	const moved = {
+		...row(1),
+		forecast_date: "2026-12-01",
+		predicted_at: "2026-12-01T12:00:00Z",
+		scheduled_start: "2026-12-02T00:00:00Z",
+	};
+	for (const data of [null, [], [moved]]) {
+		assert.doesNotMatch(render(data), /70\.0%|30\.0%/);
+		assert.doesNotMatch(
+			render(data, old, {
+				is_closing: true,
+				away_moneyline: 2,
+				home_moneyline: 2,
+			}),
+			/70\.0%|30\.0%/,
+		);
+		assert.match(
+			render(data, { ...old, predicted_at: "2026-12-14T05:00:00Z" }),
+			/70\.0%/,
+		);
+	}
+	assert.match(render([moved]), /Dec 1 forecast/);
+});
+
+test("a schedule delta reranks odds by Eastern day without changing the final archive", async () => {
+	const game = {
+		id: String(id),
+		game_date: "2026-12-02T00:00:00Z",
+		status: "scheduled",
+		home_team: "Vancouver Canucks",
+		away_team: "Washington Capitals",
+	};
+	const base = {
+		game,
+		clock: null,
+		history_revision: "h",
+		prediction_revision: "p",
+		odds_revision: "o",
+	};
+	const closing = {
+		id: 1,
+		bookmaker: "Book",
+		is_placeholder: false,
+		is_closing: true,
+		away_moneyline: 2.1,
+		home_moneyline: 1.9,
+		captured_at: "2026-12-01T23:55:00Z",
+	};
+	const opening = {
+		...closing,
+		id: 2,
+		is_closing: false,
+		captured_at: "2026-12-14T05:00:00Z",
+	};
+	const moved = { ...game, game_date: "2026-12-15T00:00:00Z" };
+	const full = {
+		...base,
+		play_by_play: null,
+		predictions_mode: "replace",
+		predictions: [],
+		odds: [
+			closing,
+			{ ...closing, captured_at: null },
+			{ ...closing, captured_at: "invalid" },
+			{ ...closing, captured_at: "2026-12-14T04:59:59Z" },
+		],
+	};
+	const replies = [
+		full,
+		{ ...base, game: moved },
+		{ ...base, game: moved, odds_revision: "o2", odds: [opening, closing] },
+		{ ...full, game: { ...moved, status: "final" }, odds: [opening, closing] },
+	];
+	const db = client(async () => Response.json(replies.shift()));
+	const first = await loadGame(db, id, signal);
+	assert.deepEqual(first.odds, closing);
+	const second = await loadGame(db, id, signal, first);
+	assert.equal(second.odds, null);
+	const third = await loadGame(db, id, signal, second);
+	assert.deepEqual(third.odds, opening);
+	const final = await loadGame(db, id, signal, third);
+	assert.deepEqual(final.odds, closing);
 });

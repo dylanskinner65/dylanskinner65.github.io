@@ -14,7 +14,7 @@ import {
 import { isNhlDate, nhlDate, nhlDayBounds } from "@/features/nhl/utils/links";
 import { isListed } from "@/features/nhl/utils/matchup";
 import { normalizeDetail, normalizeGame } from "@/features/nhl/utils/normalize";
-import { isFinal } from "@/features/nhl/utils/plays";
+import { isFinal, isPregame } from "@/features/nhl/utils/plays";
 import { selectOdds } from "@/features/nhl/utils/predictions";
 
 type GameRow = Parameters<typeof normalizeGame>[0];
@@ -436,6 +436,17 @@ function linkedGame(
 		game,
 		date,
 		detail: normalizeDetail(game, feed, predictions),
-		odds: selectOdds(lines),
+		// The snapshot retains all captures across a move. Filter before
+		// ranking so an old closing line cannot hide today's opening line.
+		odds: selectOdds(
+			isPregame(game) && !feed.plays?.length
+				? lines.filter(
+						({ captured_at }) =>
+							captured_at &&
+							Number.isFinite(Date.parse(captured_at)) &&
+							nhlDate(captured_at) === date,
+					)
+				: lines,
+		),
 	};
 }
