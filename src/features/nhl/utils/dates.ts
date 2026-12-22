@@ -1,5 +1,9 @@
 import type { Game } from "@/features/nhl/types";
-import { isLiveStatus, shiftNhlDate } from "@/features/nhl/utils/links";
+import {
+	isLiveStatus,
+	nhlDate,
+	shiftNhlDate,
+} from "@/features/nhl/utils/links";
 import { isPregame } from "@/features/nhl/utils/plays";
 
 // Calendar keys already represent Eastern dates. Keep them stable in the
@@ -27,21 +31,19 @@ export function nearbyDays(days: string[], day: string) {
 }
 
 export const LIVE_INTERVAL = 15_000;
-export const PREGAME_WINDOW = 60 * 60_000;
+export const PREGAME_INTERVAL = 5 * 60_000;
 
-/** Wake at puck drop even when a tab has been open for hours. */
+/** Check for morning odds on game day and accelerate at puck drop. */
 export function pollInterval(game: Game, now = Date.now()): number | false {
 	if (isLiveStatus(game.status)) return LIVE_INTERVAL;
 	if (!isPregame(game)) return false;
 	const untilStart = Date.parse(game.start_time) - now;
 	// Avoid polling stale scheduled games indefinitely. Live games keep updating through overtime.
-	if (
-		!Number.isFinite(untilStart) ||
-		untilStart > PREGAME_WINDOW ||
-		untilStart < -6 * 60 * 60_000
-	)
+	if (!Number.isFinite(untilStart) || untilStart < -6 * 60 * 60_000)
 		return false;
-	return Math.max(LIVE_INTERVAL, Math.min(5 * 60_000, untilStart));
+	if (untilStart > 0 && nhlDate(game.start_time) !== nhlDate(new Date(now)))
+		return false;
+	return Math.max(LIVE_INTERVAL, Math.min(PREGAME_INTERVAL, untilStart));
 }
 
 export function scheduleLabel(day: string, weekday = true) {

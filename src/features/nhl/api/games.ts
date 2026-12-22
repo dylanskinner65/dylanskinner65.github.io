@@ -407,8 +407,10 @@ function linkedGame(
 	lines: GameOdds[],
 ): LinkedGame {
 	const { game, feed } = normalizeGame(gameRow);
+	// A reschedule updates game_date independently of an empty pregame
+	// feed. A played game's official date can still span midnight.
 	const date =
-		feed.gameDate && isNhlDate(feed.gameDate)
+		feed.plays?.length && feed.gameDate && isNhlDate(feed.gameDate)
 			? feed.gameDate
 			: nhlDate(gameRow.game_date);
 	return {

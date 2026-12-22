@@ -243,13 +243,16 @@ export function DateStrip({
 		</fieldset>
 	);
 }
-export function EmptyDay({
+
+export function NearbyGames({
+	confirmed,
 	search,
 	onNavigate,
 	selectedDate,
 	availableDates,
 }: {
 	selectedDate: string;
+	confirmed: boolean;
 	availableDates: string[];
 	search: string;
 	onNavigate: (day: string) => void;
@@ -257,8 +260,15 @@ export function EmptyDay({
 	const location = useLocation();
 	const { previous, next } = nearbyDays(availableDates, selectedDate);
 	return (
-		<div className="py-5 text-center text-sm text-muted-foreground">
-			<p role="status">No games scheduled for {dateLabel(selectedDate)}.</p>
+		<div
+			className={cn(
+				"text-center text-sm text-muted-foreground",
+				confirmed && "py-5",
+			)}
+		>
+			{confirmed && (
+				<p role="status">No games scheduled for {dateLabel(selectedDate)}.</p>
+			)}
 			<div className="mt-2 flex flex-col items-center">
 				{[previous, next].map(
 					(day, i) =>

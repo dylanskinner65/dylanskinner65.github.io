@@ -8,7 +8,7 @@ import {
 } from "react";
 import { Link } from "react-router-dom";
 import { Skeleton } from "@/components/ui/skeleton";
-import { DateStrip, EmptyDay } from "@/features/nhl/components/date-strip";
+import { DateStrip, NearbyGames } from "@/features/nhl/components/date-strip";
 import { TeamLogo } from "@/features/nhl/components/team-logo";
 import type { useLiveNhl } from "@/features/nhl/hooks/use-live-nhl";
 import type { Game } from "@/features/nhl/types";
@@ -188,27 +188,32 @@ export function GameSchedule({
 		returnGame,
 		selectedGameId,
 		games,
-		empty,
+		showNearby,
+		slateError,
 		availableDates,
 		calendar,
 		status,
 		nearbyError,
 		gameDate,
 	} = data;
-	const { row } = calendar.coverage(selectedDate);
+	const { row, failed, missing } = calendar.coverage(selectedDate);
 	const expected = row?.game_count;
-	const notice =
-		status === "unavailable"
-			? "Schedule unavailable for this day."
-			: status === "stale"
-				? "The schedule may be out of date."
-				: status === "partial"
-					? expected == null
-						? "Calendar unavailable. More games may be scheduled."
-						: "The game list and calendar don’t match yet."
-					: nearbyError
-						? "Couldn’t find nearby game days."
-						: null;
+	let notice: string | undefined;
+	if (slateError)
+		notice = games.length
+			? "Couldn’t update games. Showing the last available list."
+			: "Couldn’t load the game list. Try refreshing.";
+	else if (failed || missing)
+		notice = games.length
+			? "Calendar unavailable. The game list may be incomplete."
+			: "Calendar unavailable. We can’t confirm whether there are games on this date.";
+	else if (status === "unavailable")
+		notice = "Schedule unavailable for this day.";
+	else if (status === "stale") notice = "The schedule may be out of date.";
+	else if (status === "partial")
+		notice = !row?.synced_at
+			? "These listings may be incomplete."
+			: "The game list and calendar don’t match yet.";
 	const header = useRef<HTMLDivElement>(null);
 	const list = useRef<HTMLDivElement>(null);
 	const focusDay = useRef<string>(null);
@@ -306,8 +311,14 @@ export function GameSchedule({
 						{notice}
 					</p>
 				)}
-				{empty && (
-					<EmptyDay
+				{nearbyError && (
+					<p role="status" className="pb-3 text-sm text-muted-foreground">
+						Couldn’t load nearby game dates.
+					</p>
+				)}
+				{showNearby && (
+					<NearbyGames
+						confirmed={status === "empty"}
 						search={links.daySearch}
 						onNavigate={(day) => {
 							focusDay.current = day;

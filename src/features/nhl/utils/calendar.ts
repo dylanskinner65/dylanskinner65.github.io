@@ -1,3 +1,5 @@
+import { nhlDate } from "@/features/nhl/utils/links";
+
 export interface CalendarDay {
 	day: string;
 	game_count: number | null;
@@ -25,6 +27,7 @@ export function gameCount(count: number) {
 const syncTime = new Intl.DateTimeFormat("en-US", {
 	timeZone: "America/New_York",
 	month: "short",
+	year: "numeric",
 	day: "numeric",
 	hour: "numeric",
 	minute: "2-digit",
@@ -34,12 +37,15 @@ export function syncLabel(value: string) {
 	return `Synced ${syncTime.format(new Date(value))} ET`;
 }
 
-// The daily import has a 12-hour grace period.
+// A completed import after Eastern midnight covers the whole preceding
+// day. Its history stays valid even after the next season takes over.
 export function calendarStatus(row: CalendarDay | undefined, now = Date.now()) {
 	if (row?.game_count == null || !row.synced_at) return "unknown";
 	const synced = Date.parse(row.synced_at);
 	if (!Number.isFinite(synced)) return "unknown";
-	return now - synced > 36 * 60 * 60_000 ? "stale" : "known";
+	return now - synced > 36 * 60 * 60_000 && nhlDate(row.synced_at) <= row.day
+		? "stale"
+		: "known";
 }
 
 // An empty games table alone is never evidence of an off day. Conversely,

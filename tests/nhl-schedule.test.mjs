@@ -80,7 +80,7 @@ test("pregame polling approaches puck drop, follows late starts and stops at fin
 	const scheduled = { status: "scheduled", start_time: game.game_date };
 	const start = Date.parse(game.game_date);
 	assert.equal(pollInterval(scheduled, start - 120 * 86400000), false);
-	assert.equal(pollInterval(scheduled, start - 3600001), false);
+	assert.equal(pollInterval(scheduled, start - 3600001), 300000);
 	assert.equal(pollInterval(scheduled, start - 3600000), 300000);
 	assert.equal(pollInterval(scheduled, start - 25000), 25000);
 	assert.equal(pollInterval(scheduled, start + 60000), 15000);
@@ -93,6 +93,18 @@ test("pregame polling approaches puck drop, follows late starts and stops at fin
 		assert.equal(pollInterval({ ...scheduled, status }, start), 15000);
 	for (const status of ["OFF", "final", "cancelled", "postponed"])
 		assert.equal(pollInterval({ ...scheduled, status }, start), false);
+});
+
+test("scheduled games begin slow polling at Eastern midnight even across DST", () => {
+	for (const [start, midnight] of [
+		["2026-12-17T00:00:00Z", "2026-12-16T05:00:00Z"],
+		["2026-03-08T23:00:00Z", "2026-03-08T05:00:00Z"],
+		["2026-11-02T04:59:00Z", "2026-11-01T04:00:00Z"],
+	]) {
+		const scheduled = { status: "scheduled", start_time: start };
+		assert.equal(pollInterval(scheduled, Date.parse(midnight) - 1), false);
+		assert.equal(pollInterval(scheduled, Date.parse(midnight)), 300000);
+	}
 });
 
 test("nearest games use actual Eastern dates past the API cap, including across seasons", async () => {
@@ -274,6 +286,7 @@ test("calendar reads use Eastern month keys and preserve unknown days across lea
 	const rows = [
 		{ day: days[0], game_count: 0, synced_at },
 		{ day: days[1], game_count: null, synced_at: null },
+		{ day: days[4], game_count: 2, synced_at: null },
 		{ day: days.at(-1), game_count: 1, synced_at },
 	];
 	const { db, calls } = rpcFixture([
@@ -359,7 +372,30 @@ test("calendar syncs expire after 36 hours and display Eastern timestamps", () =
 	const limit = Date.parse(row.synced_at) + 36 * 3600000;
 	assert.equal(calendarStatus(row, limit), "known");
 	assert.equal(calendarStatus(row, limit + 1), "stale");
-	assert.equal(syncLabel(row.synced_at), "Synced Dec 23, 11:59 PM ET");
+	assert.equal(syncLabel(row.synced_at), "Synced Dec 23, 2026, 11:59 PM ET");
+});
+
+test("historical coverage settles after the entire Eastern date, including the repeated hour", () => {
+	const now = Date.parse("2027-07-01T12:00:00Z");
+	for (const game_count of [0, 1]) {
+		const day = { day: "2026-11-01", game_count };
+		assert.equal(
+			calendarStatus({ ...day, synced_at: "2026-11-02T04:59:59Z" }, now),
+			"stale",
+		);
+		const confirmed = { ...day, synced_at: "2026-11-02T05:00:00Z" };
+		assert.equal(calendarStatus(confirmed, now), "known");
+		assert.equal(
+			scheduleStatus(game_count, confirmed, false, false),
+			game_count ? "ready" : "empty",
+		);
+	}
+	const stored = { day: "2025-12-03", game_count: 1, synced_at: null };
+	assert.equal(scheduleStatus(1, stored, false, false), "partial");
+	assert.equal(
+		scheduleStatus(0, { ...stored, game_count: null }, false, false),
+		"unavailable",
+	);
 });
 
 test("schedule excludes cancelled and unconfirmed rows while retaining held games", async () => {
@@ -433,6 +469,31 @@ const full = {
 	predictions: [prediction],
 	predictions_mode: "replace",
 };
+
+test("a rescheduled game follows its Eastern start until a played feed supplies the official date", async () => {
+	const moved = {
+		...game,
+		game_date: "2026-12-17T00:00:00Z",
+		status: "scheduled",
+	};
+	const feed = { gameDate: "2026-12-10", plays: [] };
+	for (const { db } of [
+		rpcFixture({ ...full, game: moved, play_by_play: feed }),
+		fixture({
+			games: [{ ...moved, play_by_play: feed }],
+			predictions: [],
+			game_odds: [],
+		}),
+	]) {
+		assert.equal((await loadGame(db, id, signal)).date, "2026-12-16");
+	}
+	const played = rpcFixture({
+		...full,
+		game: { ...moved, status: "live" },
+		play_by_play: { ...full.play_by_play, gameDate: "2026-12-15" },
+	});
+	assert.equal((await loadGame(played.db, id, signal)).date, "2026-12-15");
+});
 
 test("clock-only patches retain odds and predictions, then same-length corrections and late inserts reconcile", async () => {
 	const { db, calls } = rpcFixture(
