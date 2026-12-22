@@ -107,7 +107,7 @@ function Form({ snapshot }: { snapshot: DailyForecast["feature_snapshot"] }) {
 		<section className="mt-5 border-t pt-4">
 			<div className="flex items-center justify-between gap-2">
 				<h2 className="font-serif text-xl italic tracking-tight @md:text-2xl">
-					Team form
+					Recent team stats
 				</h2>
 				{through &&
 					isNhlDate(through) &&
