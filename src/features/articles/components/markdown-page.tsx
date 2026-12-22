@@ -51,6 +51,13 @@ export function MarkdownPage({
 	useLayoutEffect(() => {
 		if (location.hash) {
 			const id = location.hash.replace("#", "");
+			// Interactive figures reserve their own space. A second scroll can
+			// interrupt a reader who has already started using the controls.
+			const target = document.getElementById(id);
+			if (target?.dataset.scroll === "start") {
+				target.scrollIntoView({ block: "start", behavior: "instant" });
+				return;
+			}
 
 			const scrollToElement = () => {
 				const element = document.getElementById(id);
