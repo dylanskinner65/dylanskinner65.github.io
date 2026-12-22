@@ -17,15 +17,11 @@ import { useCalendar } from "@/features/nhl/hooks/use-calendar";
 import type { Game } from "@/features/nhl/types";
 import { scheduleStatus } from "@/features/nhl/utils/calendar";
 import {
-	LIVE_INTERVAL,
-	PREGAME_INTERVAL,
+	atNextNhlMidnight,
 	pollInterval,
+	scheduleStaleTime,
 } from "@/features/nhl/utils/dates";
-import {
-	isLiveStatus,
-	nhlDate,
-	nhlDayBounds,
-} from "@/features/nhl/utils/links";
+import { isLiveStatus, nhlDate } from "@/features/nhl/utils/links";
 import { isListed } from "@/features/nhl/utils/matchup";
 import { isPregame } from "@/features/nhl/utils/plays";
 import { getSupabase } from "@/lib/supabase";
@@ -82,11 +78,9 @@ export function useLiveNhl({
 		enabled: enabled && watch && selectedGameId !== null,
 		retry: false,
 		staleTime: ({ state }) =>
-			!isPolling
-				? Infinity
-				: state.data && isLiveStatus(state.data.game.status)
-					? LIVE_INTERVAL
-					: PREGAME_INTERVAL,
+			isPolling
+				? scheduleStaleTime(state.data ? [state.data.game] : [])
+				: Infinity,
 		gcTime: 10 * 60_000,
 		refetchInterval: ({ state }) =>
 			automatic && watch && state.data ? pollInterval(state.data.game) : false,
@@ -123,11 +117,7 @@ export function useLiveNhl({
 		enabled: enabled && needSlate,
 		retry: false,
 		staleTime: ({ state }) =>
-			!isPolling
-				? Infinity
-				: state.data?.some((game) => isLiveStatus(game.status))
-					? LIVE_INTERVAL
-					: PREGAME_INTERVAL,
+			isPolling ? scheduleStaleTime(state.data) : Infinity,
 		refetchInterval: ({ state }) => automatic && slateInterval(state.data),
 		refetchOnWindowFocus: automatic && needSlate,
 	});
@@ -158,9 +148,9 @@ export function useLiveNhl({
 		slateQuery.isLoading || coverage.loading,
 		offline || slateQuery.isError || coverage.failed,
 	);
-	// Nearby dates come from the games table even when the importer
-	// cannot certify the day as empty (for example between seasons).
-	const showNearby = slateQuery.isSuccess && slate?.length === 0;
+	// A failed refresh keeps the cached slate. Keep its navigation too,
+	// but only a successful, covered zero can confirm an off day.
+	const showNearby = slate?.length === 0;
 	// Seed another empty day inside a known gap without extending its lifetime.
 	const gap = showNearby
 		? client
@@ -207,11 +197,10 @@ export function useLiveNhl({
 	});
 	useEffect(() => {
 		if (!automatic) return;
-		const midnight = Date.parse(nhlDayBounds(today).end) + 1;
-		const timer = window.setTimeout(checkDay, midnight - Date.now());
+		const cancelMidnight = atNextNhlMidnight(today, checkDay);
 		document.addEventListener("visibilitychange", checkDay);
 		return () => {
-			window.clearTimeout(timer);
+			cancelMidnight();
 			document.removeEventListener("visibilitychange", checkDay);
 		};
 	}, [today, automatic]);

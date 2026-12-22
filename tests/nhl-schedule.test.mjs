@@ -23,6 +23,8 @@ const {
 } = await import("../src/features/nhl/api/games.ts");
 const { matchup } = await import("../src/features/nhl/utils/matchup.ts");
 const {
+	atNextNhlMidnight,
+	scheduleStaleTime,
 	pollInterval,
 	dateLabel,
 	nearbyDays,
@@ -93,6 +95,59 @@ test("pregame polling approaches puck drop, follows late starts and stops at fin
 		assert.equal(pollInterval({ ...scheduled, status }, start), 15000);
 	for (const status of ["OFF", "final", "cancelled", "postponed"])
 		assert.equal(pollInterval({ ...scheduled, status }, start), false);
+});
+
+test("an early Eastern midnight timer rechecks the corrected clock and wakes once", (t) => {
+	t.mock.timers.enable({ apis: ["setTimeout"] });
+	const midnight = Date.parse("2026-12-15T05:00:00Z");
+	let now = midnight - 3600000;
+	t.mock.method(Date, "now", () => now);
+	const wake = t.mock.fn();
+	const cancel = atNextNhlMidnight("2026-12-14", wake);
+	// One elapsed hour, but the wall clock was corrected back a second.
+	now = midnight - 1000;
+	t.mock.timers.tick(3600000);
+	assert.equal(wake.mock.callCount(), 0);
+	now = midnight;
+	t.mock.timers.tick(1000);
+	assert.equal(wake.mock.callCount(), 1);
+	t.mock.timers.tick(3600000);
+	assert.equal(wake.mock.callCount(), 1);
+	cancel();
+});
+
+test("cancelling updates clears a rearmed Eastern midnight timer", (t) => {
+	t.mock.timers.enable({ apis: ["setTimeout"] });
+	const midnight = Date.parse("2026-03-09T04:00:00Z");
+	let now = midnight - 2000;
+	t.mock.method(Date, "now", () => now);
+	const wake = t.mock.fn();
+	const cancel = atNextNhlMidnight("2026-03-08", wake);
+	now = midnight - 1000;
+	t.mock.timers.tick(2000);
+	cancel();
+	now = midnight;
+	t.mock.timers.tick(1000);
+	assert.equal(wake.mock.callCount(), 0);
+});
+
+test("a hidden game or slate is stale after 15 seconds near puck drop", () => {
+	const scheduled = {
+		...game,
+		status: "scheduled",
+		start_time: game.game_date,
+	};
+	const start = Date.parse(scheduled.start_time);
+	for (const games of [[scheduled], [game, scheduled]]) {
+		assert.equal(scheduleStaleTime(games, start - 3600000), 300000);
+		assert.equal(scheduleStaleTime(games, start - 290000), 15000);
+		assert.equal(scheduleStaleTime(games, start - 150000), 15000);
+		assert.equal(scheduleStaleTime(games, start + 5000), 15000);
+		assert.equal(scheduleStaleTime(games, start + 7 * 3600000), 300000);
+	}
+	assert.equal(scheduleStaleTime([{ ...scheduled, status: "live" }]), 15000);
+	assert.equal(scheduleStaleTime([game]), 300000);
+	assert.equal(scheduleStaleTime([]), 300000);
 });
 
 test("scheduled games begin slow polling at Eastern midnight even across DST", () => {
