@@ -455,11 +455,16 @@ export function LiveNhlDashboard() {
 			}
 		>
 			{redirect}
-			<header className="-mt-6 mb-1 flex min-h-11 flex-wrap items-center justify-between gap-1 sm:mt-0 sm:mb-4 @[41rem]/dashboard:min-h-13 @[50rem]/dashboard:gap-x-6">
+			<header
+				className={cn(
+					"-mt-6 mb-1 flex flex-wrap items-center justify-between gap-1 sm:mt-0 sm:mb-4 @[50rem]/dashboard:gap-x-6",
+					split ? "min-h-13" : "min-h-11",
+				)}
+			>
 				<h1 className="font-serif text-3xl italic tracking-tight sm:text-4xl">
 					Live NHL
 				</h1>
-				{!scheduleOnly && (!split || (!exception && !upcoming)) && (
+				{!scheduleOnly && !exception && !upcoming && (
 					<fieldset
 						disabled={!hasPlays}
 						className={cn(
