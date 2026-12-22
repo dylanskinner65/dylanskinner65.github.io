@@ -133,7 +133,11 @@ export function Plot(props: PlotProps) {
 	}
 	function start(e: PointerEvent<SVGSVGElement>) {
 		if (!e.isPrimary || e.button !== 0) return;
-		if (props.view === "histogram") inspect(e);
+		if (props.view === "histogram") {
+			// Clear keyboard focus before setting the new pointer selection.
+			inspector.current?.blur();
+			inspect(e);
+		}
 		if (props.view !== "build") return;
 		const v = value(e);
 		const rect = e.currentTarget.getBoundingClientRect();
