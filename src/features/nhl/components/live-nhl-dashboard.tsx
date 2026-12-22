@@ -113,7 +113,7 @@ export function LiveNhlDashboard() {
 		lastUpdated,
 		showSchedule,
 		isScheduleLoading,
-		isRefreshing,
+		isRefreshing: refreshingGame,
 		isGameLoading,
 		errorMsg,
 	} = data;
@@ -121,8 +121,9 @@ export function LiveNhlDashboard() {
 	const scheduleOnly = !split && showSchedule;
 	const forecasts = useForecasts(
 		scheduleOnly ? undefined : selectedGame,
-		isPolling,
+		isPolling && !offline,
 	);
+	const isRefreshing = refreshingGame || forecasts.isFetching;
 	function refresh() {
 		data.refresh();
 		if (!scheduleOnly && selectedGame) forecasts.refetch();
@@ -598,11 +599,6 @@ export function LiveNhlDashboard() {
 								key={selectedGame.game_id}
 								game={selectedGame}
 								day={gameDate}
-								showInSchedule={
-									split && gameDate !== selectedDate
-										? showInSchedule
-										: undefined
-								}
 								detail={gameDetail}
 								odds={gameOdds}
 								forecasts={forecasts}

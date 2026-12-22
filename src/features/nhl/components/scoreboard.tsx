@@ -1,5 +1,11 @@
 import { TeamLogo } from "@/features/nhl/components/team-logo";
-import type { Game, GameDetail, GameOdds, Team } from "@/features/nhl/types";
+import type {
+	Game,
+	GameDetail,
+	GameOdds,
+	Prediction,
+	Team,
+} from "@/features/nhl/types";
 import type { DailyForecast } from "@/features/nhl/utils/forecasts";
 import {
 	formatAmericanOdds,
@@ -199,15 +205,24 @@ export function PregameComparison({
 	detail,
 	odds,
 	daily,
+	estimate,
 }: {
 	game: Game;
 	detail: GameDetail;
 	odds: GameOdds | null;
 	daily?: DailyForecast;
+	estimate?: Prediction;
 }) {
+	const model =
+		estimate ??
+		daily ??
+		(odds?.is_closing && detail.closing?.prediction_source === "live"
+			? detail.closing
+			: detail.pregame);
 	const closing =
-		odds?.is_closing && detail.closing?.prediction_source === "live";
-	const model = closing ? detail.closing : (daily ?? detail.pregame);
+		model &&
+		"prediction_stage" in model &&
+		model.prediction_stage === "closing";
 	// Divide each implied probability by their sum to remove the bookmaker's margin.
 	const away = odds
 		? odds.home_moneyline / (odds.home_moneyline + odds.away_moneyline)
@@ -241,7 +256,7 @@ export function PregameComparison({
 						<th className="w-2/5 font-normal text-muted-foreground">
 							{closing
 								? "Closing model"
-								: daily
+								: daily && !estimate
 									? "Game-day model"
 									: "Pregame model"}
 						</th>

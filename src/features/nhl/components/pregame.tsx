@@ -1,5 +1,4 @@
 import { ChevronDown, Clock } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
 	Chances,
@@ -12,7 +11,11 @@ import type { Game, GameDetail, GameOdds, Team } from "@/features/nhl/types";
 import { scheduleLabel } from "@/features/nhl/utils/dates";
 import {
 	type DailyForecast,
+	gameDayEstimate,
+	hasFullWindow,
 	matchesStart,
+	overdueForecast,
+	rollingWins,
 	type TeamForm,
 } from "@/features/nhl/utils/forecasts";
 import { isNhlDate, nhlDate } from "@/features/nhl/utils/links";
@@ -56,7 +59,7 @@ function Side({
 				{form && (
 					<p className="mt-0.5 font-mono text-xs text-muted-foreground">
 						<span className="sr-only">
-							Record, wins, losses and overtime losses{" "}
+							Season record, wins, losses and overtime losses{" "}
 						</span>
 						{form.wins}–{form.losses}–{form.ot_losses}
 					</p>
@@ -77,7 +80,7 @@ function Recent({ team }: { team?: TeamForm }) {
 					className={cn(
 						"inline-grid h-6 w-4 place-items-center rounded-sm text-xs font-semibold @xs:w-5",
 						result === "W"
-							? "bg-accent text-accent-foreground"
+							? "bg-success/15 text-[color:color-mix(in_srgb,var(--success)_55%,var(--foreground))]"
 							: "bg-muted text-muted-foreground",
 					)}
 				>
@@ -86,20 +89,6 @@ function Recent({ team }: { team?: TeamForm }) {
 			))}
 		</div>
 	);
-}
-
-function wins(team?: TeamForm) {
-	const rate = team?.rolling_win_pct;
-	if (
-		!team ||
-		rate == null ||
-		!Number.isFinite(rate) ||
-		rate < 0 ||
-		rate > 1 ||
-		team.wins + team.losses + team.ot_losses < 10
-	)
-		return "—";
-	return Math.round(rate * 10);
 }
 
 function differential(team?: TeamForm) {
@@ -112,6 +101,7 @@ function differential(team?: TeamForm) {
 function Form({ snapshot }: { snapshot: DailyForecast["feature_snapshot"] }) {
 	const { away, home } = snapshot ?? {};
 	if (!away && !home) return null;
+	const full = hasFullWindow(away) && hasFullWindow(home);
 	const through = away?.as_of ?? home?.as_of;
 	return (
 		<section className="mt-5 border-t pt-4">
@@ -141,7 +131,10 @@ function Form({ snapshot }: { snapshot: DailyForecast["feature_snapshot"] }) {
 							<Recent team={away} />
 						</td>
 						<th>
-							Last 5<span className="sr-only">, oldest to newest</span>
+							{away?.last_five?.length === 5 && home?.last_five?.length === 5
+								? "Last 5"
+								: "Recent"}
+							<span className="sr-only">, oldest to newest</span>
 						</th>
 						<td>
 							<div className="flex justify-end">
@@ -150,11 +143,13 @@ function Form({ snapshot }: { snapshot: DailyForecast["feature_snapshot"] }) {
 						</td>
 					</tr>
 					<tr className="[&>*]:pt-2.5">
-						<td>{wins(away)}</td>
+						<td>{rollingWins(away, full)}</td>
 						<th>
-							<span className="block -mx-6">Wins in last 10</span>
+							<span className="block -mx-6">
+								{full ? "Wins in last 10" : "Rolling win rate"}
+							</span>
 						</th>
-						<td>{wins(home)}</td>
+						<td>{rollingWins(home, full)}</td>
 					</tr>
 					<tr className="[&>*]:pt-2.5">
 						<td>{differential(away)}</td>
@@ -165,6 +160,12 @@ function Form({ snapshot }: { snapshot: DailyForecast["feature_snapshot"] }) {
 					</tr>
 				</tbody>
 			</table>
+			{!full && (
+				<p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+					Records and recent results cover this season. Win rate and goal
+					difference use up to 10 games and may include last season.
+				</p>
+			)}
 		</section>
 	);
 }
@@ -172,24 +173,29 @@ function Form({ snapshot }: { snapshot: DailyForecast["feature_snapshot"] }) {
 export function Pregame({
 	game,
 	day,
-	showInSchedule,
 	detail,
 	odds,
 	forecasts,
 }: {
 	game: Game;
 	day: string;
-	showInSchedule?: () => void;
 	detail: GameDetail;
 	odds: GameOdds | null;
 	forecasts: Forecasts;
 }) {
 	const rows = forecasts.data;
 	const latest = rows?.at(-1);
-	const rescheduled = latest && !matchesStart(latest, game.start_time);
-	const snapshot = rescheduled ? null : latest?.feature_snapshot;
+	const snapshot = latest?.feature_snapshot;
 	const today = nhlDate();
 	const gameDay = day === today;
+	const estimate = gameDay
+		? gameDayEstimate(detail, game.start_time, latest)
+		: undefined;
+	const fallback = estimate ?? (!latest ? detail.pregame : null);
+	const daily =
+		latest?.forecast_date === day && matchesStart(latest, game.start_time)
+			? latest
+			: undefined;
 	return (
 		<Card
 			size="flush"
@@ -199,11 +205,6 @@ export function Pregame({
 				<time className="font-medium" dateTime={day}>
 					{scheduleLabel(day)}
 				</time>
-				{showInSchedule && (
-					<Button size="sm" variant="link" onClick={showInSchedule}>
-						Show in schedule
-					</Button>
-				)}
 				<span className="text-muted-foreground">{game.venue}</span>
 			</div>
 			<div className="mt-4 mb-3 grid grid-cols-[1fr_auto_1fr] items-center gap-1 @md:mt-5 @md:mb-4">
@@ -221,22 +222,28 @@ export function Pregame({
 				</div>
 				<Side home team={game.home} form={snapshot?.home} />
 			</div>
-			{rescheduled && (
-				<p className="mb-3 text-center text-sm text-muted-foreground">
-					No forecast for the new start yet.
-				</p>
-			)}
 			{rows?.length ? (
-				<ForecastHistory rows={rows} game={game} />
+				<ForecastHistory rows={rows} game={game} estimate={estimate} />
 			) : (
-				detail.pregame && (
+				fallback && (
 					<Chances
 						game={game}
-						model={detail.pregame}
-						label="Pregame estimate"
+						model={fallback}
+						label={
+							fallback.prediction_stage === "closing"
+								? "Closing estimate"
+								: "Pregame estimate"
+						}
 					/>
 				)
 			)}
+			{latest &&
+				overdueForecast(latest.forecast_date) &&
+				!forecasts.isError && (
+					<p className="mt-2 text-xs text-muted-foreground">
+						Today’s daily forecast is unavailable.
+					</p>
+				)}
 			{(!latest || forecasts.isError) && (
 				<p
 					role="status"
@@ -255,13 +262,10 @@ export function Pregame({
 				<div className="mt-5 border-t pt-4">
 					<PregameComparison
 						game={game}
-						detail={
-							rescheduled ? { ...detail, pregame: null, closing: null } : detail
-						}
+						detail={detail}
 						odds={odds}
-						daily={
-							!rescheduled && latest?.forecast_date === day ? latest : undefined
-						}
+						daily={daily}
+						estimate={estimate}
 					/>
 				</div>
 			) : (
@@ -278,7 +282,7 @@ export function Pregame({
 				</div>
 			)}
 			{snapshot && <Form snapshot={snapshot} />}
-			{!latest && detail.pregame && !detail.pregame.prediction_source && (
+			{fallback && !fallback.prediction_source && (
 				<p className="mt-3 text-xs text-muted-foreground">
 					The source of the pregame estimate is unverified.
 				</p>
@@ -310,7 +314,7 @@ export function ArchivedForecasts({
 					<span>{game.away.abbrev}</span>
 					<span>{game.home.abbrev}</span>
 				</div>
-				<ForecastHistory game={game} rows={rows} />
+				<ForecastHistory game={game} rows={rows} archived />
 			</Card>
 		</details>
 	);

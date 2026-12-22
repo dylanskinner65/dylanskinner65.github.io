@@ -8,6 +8,7 @@ import {
 	forecastWindow,
 	matchesStart,
 } from "@/features/nhl/utils/forecasts";
+import { nhlDate } from "@/features/nhl/utils/links";
 import { cn } from "@/lib/utils";
 
 const originalStart = new Intl.DateTimeFormat("en-US", {
@@ -67,9 +68,13 @@ export function Chances({
 export function ForecastHistory({
 	game,
 	rows,
+	estimate,
+	archived = false,
 }: {
 	game: Game;
 	rows: DailyForecast[];
+	estimate?: Prediction;
+	archived?: boolean;
 }) {
 	const [all, setAll] = useState(false);
 	const [selection, setSelection] = useState<string>();
@@ -91,14 +96,24 @@ export function ForecastHistory({
 	const index = active < 0 ? last : active;
 	const current = visible[index];
 	const { away, home } = game;
-	const previousStart = !matchesStart(current, game.start_time);
+	const differentStart = !matchesStart(current, game.start_time);
 	const hasReschedule = visible.some(
 		(row) => !matchesStart(row, game.start_time),
 	);
-	const original = previousStart
+	const original = differentStart
 		? originalStart.format(new Date(current.scheduled_start))
 		: null;
 	const day = scheduleLabel(current.forecast_date, false);
+	const headline = index === last ? estimate : undefined;
+	const label = headline
+		? headline.prediction_stage === "closing"
+			? "Closing estimate"
+			: "Game-day estimate"
+		: archived
+			? `Pregame · ${day}`
+			: index !== last || differentStart || current.forecast_date !== nhlDate()
+				? `${day} forecast`
+				: "Win probability";
 	const difference =
 		(current.away_win_probability - visible[0].away_win_probability) * 100;
 	const movement =
@@ -120,22 +135,12 @@ export function ForecastHistory({
 	}
 	return (
 		<section aria-label="Daily forecast">
-			<Chances
-				game={game}
-				model={current}
-				label={
-					previousStart
-						? "Previous start"
-						: index === last
-							? "Win probability"
-							: `${day} forecast`
-				}
-			/>
+			<Chances game={game} model={headline ?? current} label={label} />
 			{hasReschedule && (
 				<p className="mt-2 text-xs text-muted-foreground">
 					{original
-						? `Forecast for the original start on ${original} ET.`
-						: "The start time changed during this period."}
+						? `The ${day} forecast used a different start time (${original} ET).`
+						: "Start times differ across these forecasts."}
 				</p>
 			)}
 			<div className="mt-4 mb-1 flex min-h-9 flex-wrap items-center justify-between gap-x-2">
@@ -160,11 +165,14 @@ export function ForecastHistory({
 				)}
 				{last > 0 && (
 					<span
-						className="text-xs font-medium text-(--away) @md:text-sm"
+						className="text-right text-xs font-medium text-(--away) @md:text-sm"
 						title={`Change in percentage points since ${baseline}`}
 					>
 						{away.abbrev} {movement} <span aria-hidden="true">pp</span>
-						<span className="sr-only">percentage points since {baseline}</span>
+						<span className="sr-only">percentage points</span>{" "}
+						<span className="block text-xs font-normal text-muted-foreground @md:inline">
+							since {baseline}
+						</span>
 					</span>
 				)}
 			</div>
@@ -194,7 +202,7 @@ export function ForecastHistory({
 						aria-valuemin={1}
 						aria-valuemax={visible.length}
 						aria-valuenow={index + 1}
-						aria-valuetext={`${dateLabel(current.forecast_date)}, ${away.abbrev} ${percentage(current.away_win_probability)}, ${home.abbrev} ${percentage(current.home_win_probability)}${original ? `, originally scheduled for ${original} Eastern` : ""}`}
+						aria-valuetext={`${dateLabel(current.forecast_date)}, ${away.abbrev} ${percentage(current.away_win_probability)}, ${home.abbrev} ${percentage(current.home_win_probability)}${original ? `, forecast assumed a start of ${original} Eastern` : ""}`}
 						aria-describedby={help}
 						className="mt-1 cursor-crosshair touch-pan-y touch-pinch-zoom select-none rounded-sm pt-3 pr-11 pb-8 pl-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 						onKeyDown={(event) => {

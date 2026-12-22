@@ -13,9 +13,20 @@ const hook = registerHooks({
 		return next(specifier, context);
 	},
 });
-const { loadForecasts } = await import("../src/features/nhl/api/games.ts");
-const { dailyForecasts, forecastPlot, forecastWindow, matchesStart } =
-	await import("../src/features/nhl/utils/forecasts.ts");
+const { loadForecasts, loadGame } = await import(
+	"../src/features/nhl/api/games.ts"
+);
+const {
+	dailyForecasts,
+	forecastPlot,
+	forecastWindow,
+	matchesStart,
+	forecastDelay,
+	overdueForecast,
+	gameDayEstimate,
+	hasFullWindow,
+	rollingWins,
+} = await import("../src/features/nhl/utils/forecasts.ts");
 hook.deregister();
 
 const id = 2026020485;
@@ -149,4 +160,176 @@ test("a reschedule preserves historical starts and accepts equivalent timestamps
 	assert.equal(matchesStart(history[0], "2026-12-08T21:00:00-05:00"), false);
 	assert.equal(matchesStart(history[1], "2026-12-08T21:00:00-05:00"), true);
 	assert.deepEqual(history[0].feature_snapshot.away, snapshot);
+});
+
+test("pregame metadata travels on full and delta snapshots independently of the play feed", async () => {
+	const fields = {
+		homeTeam: { id: 23, abbrev: "VAN", logo: "canucks.svg" },
+		awayTeam: { id: 15, abbrev: "WSH", darkLogo: "caps.svg" },
+		venue: { default: "Rogers Arena" },
+	};
+	const game = {
+		id: String(id),
+		game_date: "2026-12-08T02:00:00Z",
+		status: "scheduled",
+		home_team: "Vancouver Canucks",
+		away_team: "Washington Capitals",
+		schedule_fields: fields,
+	};
+	const base = {
+		game,
+		clock: null,
+		history_revision: "h",
+		prediction_revision: "p",
+		odds_revision: "o",
+	};
+	const full = {
+		...base,
+		play_by_play: null,
+		predictions_mode: "replace",
+		predictions: [],
+		odds: [],
+	};
+	const replies = [
+		full,
+		{
+			...base,
+			game: {
+				...game,
+				schedule_fields: {
+					...fields,
+					venue: { default: "New arena" },
+					homeTeam: { id: 23, abbrev: "VAN", logo: "updated.svg" },
+				},
+			},
+		},
+		{
+			...full,
+			play_by_play: {
+				plays: [],
+				gameDate: "2026-12-06",
+				venue: { default: "Old arena" },
+				homeTeam: { id: 100 },
+			},
+		},
+		{
+			...full,
+			game: { ...game, status: "live" },
+			play_by_play: {
+				homeTeam: { id: 23, logo: "live.svg" },
+				venue: { default: "Live arena" },
+			},
+		},
+		{
+			...full,
+			game: { ...game, schedule_fields: null },
+			play_by_play: { venue: { default: "Legacy arena" } },
+		},
+	];
+	const db = client(async () => Response.json(replies.shift()));
+	const first = await loadGame(db, id, signal);
+	assert.equal(first.game.venue, "Rogers Arena");
+	assert.equal(first.game.home.id, 23);
+	assert.equal(first.game.away.darkLogo, "caps.svg");
+	const next = await loadGame(db, id, signal, first);
+	assert.equal(next.game.venue, "New arena");
+	assert.equal(next.game.home.logo, "updated.svg");
+	assert.equal(next.snapshot.play_by_play, null);
+	const moved = await loadGame(db, id, signal, next);
+	assert.equal(moved.date, "2026-12-07");
+	assert.equal(moved.game.venue, "Rogers Arena");
+	assert.equal(moved.game.home.id, 23);
+	const live = await loadGame(db, id, signal, moved);
+	assert.equal(live.game.home.logo, "live.svg");
+	assert.equal(live.game.away.id, 15);
+	assert.equal(live.game.venue, "Live arena");
+	assert.equal((await loadGame(db, id, signal)).game.venue, "Legacy arena");
+});
+
+test("early-season rolling percentages are independent of this season’s record and empty last five", () => {
+	for (let count = 0; count < 10; count++) {
+		const form = {
+			wins: 0,
+			losses: count,
+			ot_losses: 0,
+			last_five: Array(Math.min(5, count)).fill("L"),
+			rolling_win_pct: 0.625,
+			rolling_goal_diff: 1,
+		};
+		const saved = dailyForecasts(
+			[{ ...row(1), feature_snapshot: { home: form, away: form } }],
+			id,
+		)[0].feature_snapshot.home;
+		assert.equal(hasFullWindow(saved), false);
+		assert.equal(rollingWins(saved, false), "62.5%");
+		assert.deepEqual(saved.last_five, form.last_five);
+	}
+	const full = { wins: 5, losses: 4, ot_losses: 1, rolling_win_pct: 0.5 };
+	assert.equal(hasFullWindow(full), true);
+	assert.equal(rollingWins(full, true), "5");
+	assert.equal(rollingWins({ ...full, rolling_win_pct: null }, false), "—");
+});
+
+test("stale daily history never masks a newer game-day estimate or closing line", () => {
+	const start = "2026-11-04T01:00:00Z";
+	const latest = { ...row(3), scheduled_start: start };
+	const pregame = {
+		prediction_stage: "pregame",
+		predicted_at: "2026-11-03T18:00:00Z",
+	};
+	const closing = {
+		prediction_stage: "closing",
+		predicted_at: "2026-11-04T00:56:00Z",
+		prediction_source: "live",
+	};
+	assert.equal(gameDayEstimate({ pregame }, start, latest), pregame);
+	assert.equal(gameDayEstimate({ pregame, closing }, start, row(3)), closing);
+	assert.equal(gameDayEstimate({ pregame, closing }, start, row(2)), closing);
+	assert.equal(
+		gameDayEstimate({ pregame }, start, {
+			...latest,
+			predicted_at: "2026-11-03T19:00:00Z",
+		}),
+		undefined,
+	);
+	assert.equal(
+		gameDayEstimate(
+			{ pregame: { ...pregame, predicted_at: start } },
+			start,
+			latest,
+		),
+		undefined,
+	);
+});
+
+test("a published forecast waits for the next Eastern morning, including across DST", () => {
+	const hour = 3_600_000;
+	assert.equal(
+		forecastDelay("2026-03-07", Date.parse("2026-03-07T17:00:00Z")),
+		17 * hour,
+	);
+	assert.equal(
+		forecastDelay("2026-10-31", Date.parse("2026-10-31T16:00:00Z")),
+		19 * hour,
+	);
+	assert.equal(
+		forecastDelay(undefined, Date.parse("2026-12-14T10:00:00Z")),
+		hour,
+	);
+	assert.equal(
+		forecastDelay(undefined, Date.parse("2026-12-14T12:00:00Z")),
+		hour / 2,
+	);
+	assert.equal(
+		forecastDelay(undefined, Date.parse("2026-12-14T15:00:00Z")),
+		20 * hour,
+	);
+	assert.equal(
+		overdueForecast("2026-12-13", Date.parse("2026-12-14T14:59:00Z")),
+		false,
+	);
+	assert.equal(
+		overdueForecast("2026-12-13", Date.parse("2026-12-14T15:00:00Z")),
+		true,
+	);
 });

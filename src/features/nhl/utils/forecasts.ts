@@ -1,4 +1,10 @@
-import { isNhlDate, shiftNhlDate } from "@/features/nhl/utils/links";
+import type { GameDetail, Prediction } from "@/features/nhl/types";
+import {
+	isNhlDate,
+	nhlDate,
+	nhlDayBounds,
+	shiftNhlDate,
+} from "@/features/nhl/utils/links";
 import { usablePrediction } from "@/features/nhl/utils/predictions";
 
 export interface TeamForm {
@@ -6,6 +12,7 @@ export interface TeamForm {
 	losses: number;
 	ot_losses: number;
 	last_five: ("W" | "L")[];
+	rolling_games?: number;
 	rolling_win_pct: number | null;
 	rolling_goal_diff: number | null;
 	as_of: string;
@@ -24,6 +31,86 @@ export interface DailyForecast {
 
 export function matchesStart(row: DailyForecast, start: string) {
 	return Date.parse(row.scheduled_start) === Date.parse(start);
+}
+
+// The rolling sample may span two seasons. The public projection may
+// omit its size, so only display counts for a known full window.
+export function hasFullWindow(team?: TeamForm) {
+	if (!team) return false;
+	return (
+		team.wins + team.losses + team.ot_losses >= 10 &&
+		(team.rolling_games == null || team.rolling_games === 10)
+	);
+}
+
+export function rollingWins(team: TeamForm | undefined, counts: boolean) {
+	const rate = team?.rolling_win_pct;
+	if (
+		rate == null ||
+		!Number.isFinite(rate) ||
+		rate < 0 ||
+		rate > 1 ||
+		team?.rolling_games === 0
+	)
+		return "—";
+	return counts
+		? String(Math.round(rate * 10))
+		: `${Number((rate * 100).toFixed(1))}%`;
+}
+
+// A daily observation and the tracker's estimates are independent. A
+// schedule correction doesn't invalidate a later game-day estimate.
+export function gameDayEstimate(
+	detail: GameDetail,
+	start: string,
+	latest?: DailyForecast,
+): Prediction | undefined {
+	const day = nhlDate(start);
+	const since =
+		latest && matchesStart(latest, start)
+			? Date.parse(latest.predicted_at)
+			: -Infinity;
+	return [detail.closing, detail.pregame]
+		.filter((row): row is Prediction => {
+			if (
+				!row?.predicted_at ||
+				(row.prediction_stage === "closing" && row.prediction_source !== "live")
+			)
+				return false;
+			const at = Date.parse(row.predicted_at);
+			return (
+				at > since &&
+				at < Date.parse(start) &&
+				nhlDate(row.predicted_at) === day
+			);
+		})
+		.sort(
+			(a, b) =>
+				Date.parse(b.predicted_at ?? "") - Date.parse(a.predicted_at ?? ""),
+		)[0];
+}
+
+const HOUR = 3_600_000;
+// Count back from the next midnight so the morning after a DST change
+// is still 6 a.m. Eastern. Today's immutable row needs no more polling.
+function morning(day: string) {
+	return Date.parse(nhlDayBounds(day).end) + 1 - 18 * HOUR;
+}
+
+export function forecastDelay(latest: string | undefined, now = Date.now()) {
+	const today = nhlDate(new Date(now));
+	const publication = morning(today);
+	if (latest !== today && now < publication) return publication - now;
+	if (latest !== today && now < publication + 4 * HOUR) return 30 * 60_000;
+	return morning(shiftNhlDate(today, 1)) - now;
+}
+
+export function overdueForecast(latest: string, now = Date.now()) {
+	const today = nhlDate(new Date(now));
+	return (
+		latest < today &&
+		(latest < shiftNhlDate(today, -1) || now >= morning(today) + 4 * HOUR)
+	);
 }
 
 export function dailyForecasts(rows: DailyForecast[], gameId: number) {

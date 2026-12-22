@@ -284,7 +284,7 @@ export function isFinal(game: Game) {
 	return /^(final|off)$/i.test(game.status);
 }
 
-export function isPregame(game: Game) {
+export function isPregame(game: Pick<Game, "status">) {
 	return /^(pre|fut|future|scheduled|pregame|pre-game|upcoming)$/i.test(
 		game.status,
 	);
