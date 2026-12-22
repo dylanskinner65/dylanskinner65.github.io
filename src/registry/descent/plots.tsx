@@ -1,6 +1,5 @@
 import { RotateCcw } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useTheme } from "@/components/theme-provider";
 import { Button } from "@/components/ui/button";
 import { METHODS, type Point, STEPS } from "@/registry/descent/model";
 import { contours, surface, type XY } from "@/registry/descent/terrain";
@@ -95,7 +94,6 @@ export function Landscape({
 	width,
 	tilted,
 }: { tilted: boolean } & Props) {
-	const { resolvedTheme } = useTheme();
 	const [angle, setAngle] = useState(initialAngle);
 	const drag = useRef<{ x: number; angle: number } | null>(null);
 	const ref = useRef<HTMLCanvasElement>(null);
@@ -114,12 +112,25 @@ export function Landscape({
 		const el = ref.current,
 			ctx = el?.getContext("2d");
 		if (!el || !ctx) return;
-		const ratio = Math.min(devicePixelRatio, 2);
-		el.width = Math.round(width * ratio);
-		el.height = Math.round(height * ratio);
-		ctx.scale(ratio, ratio);
-		terrain.paint(ctx, getComputedStyle(el).color, resolvedTheme === "dark");
-	}, [terrain, width, height, resolvedTheme]);
+		const root = document.documentElement;
+		const paint = () => {
+			const ratio = Math.min(devicePixelRatio, 2);
+			el.width = Math.round(width * ratio);
+			el.height = Math.round(height * ratio);
+			ctx.scale(ratio, ratio);
+			terrain.paint(
+				ctx,
+				getComputedStyle(el).color,
+				root.dataset.theme === "dark",
+			);
+		};
+		paint();
+		// ThemeProvider updates the root after layout. Read the new CSS ink
+		// only once the attribute that controls it has changed.
+		const observer = new MutationObserver(paint);
+		observer.observe(root, { attributeFilter: ["data-theme"] });
+		return () => observer.disconnect();
+	}, [terrain, width, height]);
 	const points = useMemo(
 		() => paths.map((path) => path.map(terrain.project)),
 		[paths, terrain],
@@ -147,7 +158,6 @@ export function Landscape({
 		>
 			<canvas
 				ref={ref}
-				data-theme={resolvedTheme}
 				onPointerDown={(e) => {
 					if (!tilted || !e.isPrimary) return;
 					e.preventDefault();

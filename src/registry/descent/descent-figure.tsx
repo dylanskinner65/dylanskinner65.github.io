@@ -1,5 +1,5 @@
 import { Box, Orbit, Pause, Play, Scan, StepForward } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
 	caption,
@@ -43,7 +43,10 @@ function Parameter({
 				<span className="text-muted-foreground">
 					Starting <i>x</i>, with <i>y</i> fixed at 5
 				</span>
-				<div className="flex w-full gap-2 @lg:w-auto">
+				<fieldset
+					aria-label="Starting x"
+					className="flex w-full gap-2 @lg:w-auto"
+				>
 					{[-6.3, -6.2, -6.1].map((x) => (
 						<button
 							type="button"
@@ -55,7 +58,7 @@ function Parameter({
 							{x.toFixed(1).replace("-", "−")}
 						</button>
 					))}
-				</div>
+				</fieldset>
 			</div>
 		);
 	return (
@@ -93,9 +96,11 @@ export default function DescentFigure({ view }: { view: View }) {
 	const paths = useMemo(() => experiment(view, parameter), [view, parameter]);
 	const plot = { paths, step, hidden, width };
 	const single = view === "surface";
-	useEffect(() => {
+	useLayoutEffect(() => {
 		const el = ref.current;
 		if (!el) return;
+		// Size both plots before the first paint, including the loss chart.
+		setWidth(el.clientWidth);
 		const resize = new ResizeObserver(([entry]) =>
 			setWidth(Math.round(entry.contentRect.width)),
 		);
@@ -177,11 +182,7 @@ export default function DescentFigure({ view }: { view: View }) {
 			) : (
 				<Parameter view={view} value={parameter} change={setParameter} />
 			)}
-			{width > 0 ? (
-				<Landscape {...plot} tilted={tilted} />
-			) : (
-				<div className="h-60 sm:h-84" />
-			)}
+			{width > 0 && <Landscape {...plot} tilted={tilted} />}
 			{!single && (
 				<div className="flex items-start justify-evenly gap-1 pt-2 pb-4">
 					{paths.map((path, i) => (

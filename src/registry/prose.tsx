@@ -34,6 +34,13 @@ import type { View } from "@/registry/descent/model";
 
 const DescentFigure = lazy(() => import("@/registry/descent/descent-figure"));
 
+// Reserve the plot, controls and caption while the figure chunk loads.
+const figureHeight: Record<View, string> = {
+	surface: "h-[35rem] sm:h-[37.25rem]",
+	momentum: "h-[36.5rem] sm:h-[38rem] lg:h-[36.75rem]",
+	compare: "h-[55rem] sm:h-[56rem] lg:h-[52.75rem]",
+};
+
 interface DisclosureProps {
 	summary?: string;
 	children?: React.ReactNode;
@@ -222,7 +229,7 @@ const markdownComponents: Components & {
 			<Suspense
 				fallback={
 					<figure
-						className="h-96 animate-pulse bg-muted motion-reduce:animate-none"
+						className={`${figureHeight[view]} animate-pulse bg-muted motion-reduce:animate-none`}
 						aria-label="Loading interactive figure"
 					/>
 				}

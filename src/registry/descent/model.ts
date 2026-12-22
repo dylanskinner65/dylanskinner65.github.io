@@ -97,8 +97,8 @@ export function caption(
 		return "At zero momentum the two updates are identical. The paths coincide.";
 	if (step <= 1)
 		return "All methods start at rest and take the same first step.";
-	if (step < 18)
-		return "The paths nearly overlap. Compare how far the points have traveled down the same slope.";
+	if (step < 18 && view === "compare")
+		return "Compare how far the three methods have moved from the same starting point.";
 	if (view === "momentum") {
 		const ball = paths[1][step];
 		if (ball.x > 8.35 || ball.x < -19.35)

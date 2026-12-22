@@ -82,7 +82,8 @@ export function surface(width: number, height: number, angle: number) {
 }
 
 export function contours(width: number, height: number) {
-	const k = Math.min((width - 8) / 61, (height - 24) / 34);
+	// The outer contour reaches y ≈ 36.6, nearly 20 units above the center.
+	const k = Math.min((width - 8) / 61, (height - 24) / 40);
 	const project = ({ x, y }: XY) => ({
 		x: width / 2 + (x + 5.5) * k,
 		y: height / 2 + (17 - y) * k,
