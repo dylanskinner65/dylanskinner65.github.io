@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { type UseQueryResult, useQuery } from "@tanstack/react-query";
 import { ArrowLeft, RefreshCw } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -177,8 +177,8 @@ function Results({ rows }: { rows: PerformanceRow[] }) {
 	);
 }
 
-function Report() {
-	const { data, isPending, isError, refetch, isFetching, error } = useQuery({
+function Reports() {
+	const checkpointQuery = useQuery({
 		queryKey: ["nhl", "performance"],
 		queryFn: ({ signal }) => {
 			const client = getSupabase();
@@ -188,6 +188,20 @@ function Report() {
 		staleTime: 5 * 60_000,
 		retry: false,
 	});
+	return (
+		<>
+			<CheckpointReport query={checkpointQuery} />
+			<ForecastReport checkpointsPending={checkpointQuery.isPending} />
+		</>
+	);
+}
+
+function CheckpointReport({
+	query,
+}: {
+	query: UseQueryResult<PerformanceRow[]>;
+}) {
+	const { data, isPending, isError, refetch, isFetching, error } = query;
 	if (isPending)
 		return (
 			<div className="space-y-4" aria-busy="true">
@@ -277,10 +291,7 @@ export function NhlPerformance() {
 				</div>
 			</PageHeader>
 			{isSupabaseConfigured() ? (
-				<>
-					<Report />
-					<ForecastReport />
-				</>
+				<Reports />
 			) : (
 				<Alert>
 					<AlertTitle>Performance data unavailable</AlertTitle>

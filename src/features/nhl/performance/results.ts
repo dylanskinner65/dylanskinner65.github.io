@@ -208,14 +208,6 @@ export async function loadPerformance(
 	}
 }
 
-export function closingChange(early: Scores, closing: Scores) {
-	const points = (closing.accuracy - early.accuracy) * 100;
-	if (points === 0) return "Accuracy was unchanged at closing.";
-	const magnitude = Math.abs(points).toFixed(1);
-	const amount = magnitude === "0.0" ? "less than 0.1" : magnitude;
-	return `Accuracy was ${amount} percentage ${amount === "1.0" ? "point" : "points"} ${points > 0 ? "higher" : "lower"} at closing.`;
-}
-
 const horizons = [
 	{ id: "30d", label: "30 days" },
 	{ id: "14d", label: "14 days" },
@@ -228,6 +220,7 @@ const horizons = [
 
 export type Horizon = (typeof horizons)[number]["id"];
 export interface ForecastRow {
+	updated_at?: string;
 	model_version: string;
 	horizon: Horizon;
 	model: Scores;
@@ -238,12 +231,36 @@ export interface ForecastRow {
 	paired_closing: Scores | null;
 }
 
+// Rank coverage only for the default selection. A game can contribute at
+// several horizons, so these totals are never displayed as distinct games.
+function forecastVersions(rows: ForecastRow[]) {
+	return modelVersions(rows)
+		.map((version) => {
+			const group = rows.filter((row) => row.model_version === version);
+			let matchedDaily = 0;
+			let observations = 0;
+			for (const row of group) {
+				if (row.horizon !== "closing" && row.horizon !== "pregame")
+					matchedDaily += row.paired_model?.n ?? 0;
+				observations += row.model.n;
+			}
+			return { version, matchedDaily, horizons: group.length, observations };
+		})
+		.sort(
+			(a, b) =>
+				b.matchedDaily - a.matchedDaily ||
+				b.horizons - a.horizons ||
+				b.observations - a.observations,
+		)
+		.map(({ version }) => version);
+}
+
 export function selectForecasts(
 	rows: ForecastRow[],
 	requestedVersion?: string,
 	horizon?: Horizon,
 ) {
-	const versions = modelVersions(rows);
+	const versions = forecastVersions(rows);
 	const version =
 		requestedVersion && versions.includes(requestedVersion)
 			? requestedVersion
@@ -262,12 +279,19 @@ export function selectForecasts(
 	return { versions, version, series, selected };
 }
 
+function knownHorizon(value: string): value is Horizon {
+	return horizons.some((h) => h.id === value);
+}
+
 function validForecast(row: ForecastRow) {
 	const { model, paired_model, paired_closing } = row;
 	return (
 		typeof row.model_version === "string" &&
 		row.model_version.trim().length > 0 &&
-		horizons.some((h) => h.id === row.horizon) &&
+		(row.updated_at === undefined ||
+			(typeof row.updated_at === "string" &&
+				/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$/.test(row.updated_at) &&
+				Number.isFinite(Date.parse(row.updated_at)))) &&
 		validScores(model) &&
 		validCalibration(row.calibration, model.n) &&
 		((row.paired_model_calibration == null &&
@@ -288,7 +312,11 @@ function validForecast(row: ForecastRow) {
 
 // The checkpoint-style response puts calibration beside the scores.
 // Also accept an RPC that includes it directly in the model block.
-type ForecastResponse = Omit<ForecastRow, "model" | "calibration"> & {
+type ForecastResponse = Omit<
+	ForecastRow,
+	"model" | "calibration" | "horizon"
+> & {
+	horizon: string;
 	model: Scores & { calibration?: CalibrationBin[] };
 	calibration?: CalibrationBin[];
 };
@@ -304,15 +332,22 @@ export async function loadForecasts(
 	if (error) throw error;
 	if (!Array.isArray(data)) throw new Error("Invalid forecast results");
 	const seen = new Set<string>();
-	return data.map((item) => {
+	const rows: ForecastRow[] = [];
+	for (const item of data) {
+		if (typeof item?.horizon !== "string" || !item.horizon.trim())
+			throw new Error("Invalid forecast results");
+		// A newer RPC can publish additional horizons before the UI supports them.
+		if (!knownHorizon(item.horizon)) continue;
 		const row = {
 			...item,
-			calibration: item?.calibration ?? item?.model?.calibration ?? [],
+			horizon: item.horizon,
+			calibration: item.calibration ?? item.model?.calibration ?? [],
 		};
 		const key = JSON.stringify([row.model_version, row.horizon]);
 		if (seen.has(key) || !validForecast(row))
 			throw new Error("Invalid forecast results");
 		seen.add(key);
-		return row;
-	});
+		rows.push(row);
+	}
+	return rows;
 }

@@ -16,7 +16,6 @@ const { outputText } = ts.transpileModule(source, {
 });
 const {
 	checkpoints,
-	closingChange,
 	loadForecasts,
 	selectForecasts,
 	limited,
@@ -222,7 +221,7 @@ const forecasts = [
 	unmatched,
 ];
 
-test("all-time forecasts keep the calendar order, gaps, model versions and distinct samples", () => {
+test("recorded forecasts keep the calendar order, gaps, model versions and distinct samples", () => {
 	const { versions, version, series, selected } = selectForecasts(forecasts);
 	assert.deepEqual(versions, ["v1.10", "v1.9"]);
 	assert.equal(version, "v1.10");
@@ -245,18 +244,79 @@ test("all-time forecasts keep the calendar order, gaps, model versions and disti
 	assert.equal(selectForecasts([]).selected, undefined);
 });
 
-test("closing accuracy change uses percentage points and preserves direction", () => {
-	const scores = (accuracy) => ({ ...pooled.model, accuracy });
-	assert.match(
-		closingChange(scores(0.5), scores(0.51)),
-		/1.0 percentage point higher/,
+test("daily matches outrank fallback labels, even with many pregame and closing pairs", () => {
+	const form = "v1.0.0+form1";
+	const stale = "v1.0.0+form1stale";
+	const neutral = "v1.0.0+neutral1";
+	const paired = (model_version, horizon, n) => {
+		const scores = { ...pooled.model, n };
+		const bins = [{ ...pooled.calibration[0], n }];
+		return {
+			model_version,
+			horizon,
+			model: scores,
+			paired_model: scores,
+			paired_closing: scores,
+			calibration: bins,
+			paired_model_calibration: bins,
+			paired_closing_calibration: bins,
+		};
+	};
+	const rows = [
+		paired(neutral, "1d", 1),
+		paired(stale, "1d", 6),
+		paired(stale, "closing", 100),
+		paired(stale, "pregame", 100),
+		paired(form, "7d", 4),
+		paired(form, "1d", 4),
+	];
+	assert.equal(selectForecasts(rows).version, form);
+	assert.equal(selectForecasts(rows, neutral).version, neutral);
+	assert.equal(selectForecasts(rows, stale, "pregame").selected.row, rows[3]);
+});
+
+test("tied daily matches prefer broader coverage, then more observations", () => {
+	const narrow = { ...unmatched, model_version: "v2" };
+	const wide = { ...unmatched, model_version: "v1" };
+	const second = { ...wide, horizon: "pregame" };
+	assert.equal(selectForecasts([narrow, wide, second]).version, "v1");
+	const larger = {
+		...wide,
+		model: forecast.model,
+		calibration: forecast.calibration,
+	};
+	assert.equal(selectForecasts([narrow, larger]).version, "v1");
+	assert.equal(selectForecasts([narrow, wide]).version, "v2");
+});
+
+test("forecast timestamps come from the selected cache row and can be absent", async () => {
+	const updated_at = "2026-12-22T10:33:46.129433+00:00";
+	const rows = await query(
+		async () => Response.json([{ ...forecast, updated_at }, unmatched]),
+		loadForecasts,
 	);
-	assert.match(
-		closingChange(scores(0.625), scores(0.5)),
-		/12.5 percentage points lower/,
+	assert.equal(selectForecasts(rows).selected.row.updated_at, updated_at);
+	assert.equal(
+		selectForecasts(rows, "v1.10", "30d").selected.row.updated_at,
+		undefined,
 	);
-	assert.match(closingChange(scores(0.5), scores(0.5001)), /less than 0.1/);
-	assert.match(closingChange(scores(0.5), scores(0.5)), /unchanged/);
+});
+
+test("future horizons never hide known scores or mask invalid known rows", async () => {
+	const future = { ...forecast, model_version: "v2", horizon: "2d" };
+	const rows = await query(
+		async () => Response.json([future, forecast, unmatched]),
+		loadForecasts,
+	);
+	assert.deepEqual(rows, [forecast, unmatched]);
+	assert.deepEqual(selectForecasts(rows).versions, ["v1.10"]);
+	await assert.rejects(
+		query(
+			async () => Response.json([future, { ...forecast, model: null }]),
+			loadForecasts,
+		),
+		/Invalid forecast/,
+	);
 });
 
 test("forecast RPC sends no filters and reads independent full and paired calibration", async () => {
@@ -308,7 +368,11 @@ test("rejects invalid horizons, duplicate rows, partial pairs and inconsistent c
 		[null],
 		...[
 			{ model_version: " " },
-			{ horizon: "2d" },
+			{ horizon: "" },
+			{ horizon: 2 },
+			{ horizon: null },
+			{ updated_at: "invalid" },
+			{ updated_at: 2026 },
 			{ model: { ...forecast.model, accuracy: 62 } },
 			{ calibration: [] },
 			{ calibration: [null] },

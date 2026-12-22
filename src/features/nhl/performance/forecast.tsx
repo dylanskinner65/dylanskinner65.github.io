@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,7 +18,6 @@ import {
 	ScoresTable,
 } from "@/features/nhl/performance/comparison";
 import {
-	closingChange,
 	type ForecastRow,
 	type Horizon,
 	loadForecasts,
@@ -99,22 +98,40 @@ function ForecastResults({ rows }: { rows: ForecastRow[] }) {
 	if (!selected?.row)
 		return (
 			<p className="max-w-[64ch] text-sm text-muted-foreground" role="status">
-				No verified forecasts to score yet. As games finish, I’ll show how often
-				I picked the winner from 30 days out through closing, grouped by model
-				version.
+				No verified forecasts to score yet. Results appear as games finish with
+				a recorded forecast and a matching scheduled start.
 			</p>
 		);
 	const { row, label } = selected;
 	return (
 		<>
 			<div className="flex flex-wrap items-end justify-between gap-4">
-				<p className="max-w-[64ch] text-sm leading-relaxed">
-					Choose a forecast to compare it with closing on the same games. I
-					count days by Eastern calendar date. These all-time results use their
-					own model version filter.
-				</p>
+				<div className="space-y-2">
+					<p className="max-w-[64ch] text-sm leading-relaxed">
+						Choose a forecast to compare it with closing on the same games. I
+						count days by Eastern calendar date and include all recorded months
+						for the version selected here.
+					</p>
+					{row.updated_at && (
+						<p className="text-xs text-muted-foreground">
+							Forecast history updated{" "}
+							<time dateTime={row.updated_at} className="font-mono">
+								{new Date(row.updated_at).toLocaleString("en-US", {
+									timeZone: "UTC",
+									month: "short",
+									day: "numeric",
+									year: "numeric",
+									hour: "2-digit",
+									minute: "2-digit",
+									hourCycle: "h23",
+								})}
+							</time>{" "}
+							UTC
+						</p>
+					)}
+				</div>
 				<label className="grid w-full min-w-0 gap-1.5 text-sm sm:w-auto">
-					All-time model version
+					Forecast model version
 					<select
 						className={selectStyle}
 						value={version}
@@ -129,53 +146,58 @@ function ForecastResults({ rows }: { rows: ForecastRow[] }) {
 			<div className="grid gap-10 lg:grid-cols-[1.15fr_1fr] lg:gap-12">
 				<div className="min-w-0">
 					<h3 className="text-xl italic">All eligible games</h3>
-					<Table
-						aria-label={`All-time accuracy and probability scores for ${version}`}
-					>
-						<ScoreHeader />
-						<TableBody>
-							{series.map(({ id, label, row }) => (
-								<TableRow
-									key={id}
-									data-state={id === selected.id ? "selected" : undefined}
-								>
-									<TableHead
-										scope="row"
-										className="py-2 pr-1 pl-0 font-normal max-sm:text-xs"
+					<fieldset className="min-w-0">
+						<legend className="sr-only">
+							Forecast time for comparison and calibration
+						</legend>
+						<Table
+							aria-label={`Recorded accuracy and probability scores for ${version}`}
+						>
+							<ScoreHeader />
+							<TableBody>
+								{series.map(({ id, label, row }) => (
+									<TableRow
+										key={id}
+										data-state={id === selected.id ? "selected" : undefined}
 									>
-										{row ? (
-											<label className="block cursor-pointer py-1">
-												<span className="flex items-center gap-1.5">
-													<input
-														type="radio"
-														name="forecast-horizon"
-														checked={id === selected.id}
-														onChange={() => setHorizon(id)}
-														aria-label={label}
-														className="size-4 accent-primary focus-visible:outline-ring dark:scheme-dark"
-													/>
-													{label}
-												</span>
-												<Sample n={row.model.n} compact />
-											</label>
-										) : (
-											label
-										)}
-									</TableHead>
-									{row ? (
-										<ScoreCells scores={row.model} model />
-									) : (
-										<TableCell
-											className="px-1 text-xs text-muted-foreground"
-											colSpan={3}
+										<TableHead
+											scope="row"
+											className="py-2 pr-1 pl-0 font-normal max-sm:text-xs"
 										>
-											No eligible games yet
-										</TableCell>
-									)}
-								</TableRow>
-							))}
-						</TableBody>
-					</Table>
+											{row ? (
+												<label className="block cursor-pointer py-1">
+													<span className="flex items-center gap-1.5">
+														<input
+															type="radio"
+															name="forecast-horizon"
+															checked={id === selected.id}
+															onChange={() => setHorizon(id)}
+															aria-label={label}
+															className="size-4 accent-primary focus-visible:outline-ring dark:scheme-dark"
+														/>
+														{label}
+													</span>
+													<Sample n={row.model.n} compact />
+												</label>
+											) : (
+												label
+											)}
+										</TableHead>
+										{row ? (
+											<ScoreCells scores={row.model} model />
+										) : (
+											<TableCell
+												className="px-1 text-xs text-muted-foreground"
+												colSpan={3}
+											>
+												No eligible games yet
+											</TableCell>
+										)}
+									</TableRow>
+								))}
+							</TableBody>
+						</Table>
+					</fieldset>
 					<p className="mt-3 max-w-[64ch] text-xs leading-relaxed text-muted-foreground">
 						Accuracy runs from 0% to 100%, with a tick at 50%. Lines show 95%
 						Wilson intervals. Higher accuracy and lower Brier scores and log
@@ -184,12 +206,19 @@ function ForecastResults({ rows }: { rows: ForecastRow[] }) {
 					<p className="mt-3 max-w-[64ch] text-sm leading-relaxed">
 						I use only forecasts saved at the time. A missed day leaves a gap,
 						so each row can cover different games. Pregame is the first daily
-						setup prediction. Closing is the first tracker prediction in the
-						last five minutes before the scheduled start.
+						setup prediction.
 					</p>
 				</div>
 				<div className="min-w-0 space-y-8">
-					<div className="space-y-2" aria-live="polite">
+					<div className="space-y-2">
+						<p className="sr-only" role="status">
+							{version}, {label}. {row.model.n} eligible{" "}
+							{row.model.n === 1 ? "game" : "games"}.
+							{row.horizon !== "closing" &&
+								(row.paired_model
+									? ` ${row.paired_model.n} matched with closing.`
+									: " No closing matches.")}
+						</p>
 						{row.horizon === "closing" ? (
 							<p className="text-sm">
 								Closing is the reference forecast for comparisons with earlier
@@ -205,8 +234,7 @@ function ForecastResults({ rows }: { rows: ForecastRow[] }) {
 									title={`${label} vs. closing`}
 								/>
 								<p className="max-w-[64ch] text-xs leading-relaxed text-muted-foreground">
-									{closingChange(row.paired_model, row.paired_closing)} Both
-									rows use {version} on the same games.
+									Both rows use {version} on the same games.
 								</p>
 							</>
 						) : (
@@ -223,7 +251,11 @@ function ForecastResults({ rows }: { rows: ForecastRow[] }) {
 	);
 }
 
-export function ForecastReport() {
+export function ForecastReport({
+	checkpointsPending,
+}: {
+	checkpointsPending: boolean;
+}) {
 	const { data, isPending, isError, error, refetch, isFetching } = useQuery({
 		queryKey: ["nhl", "forecast-performance"],
 		queryFn: ({ signal }) => {
@@ -234,6 +266,17 @@ export function ForecastReport() {
 		staleTime: 5 * 60_000,
 		retry: false,
 	});
+	// On direct links, the lazy route and the report above this anchor
+	// can both finish after the browser has tried to follow the fragment.
+	useEffect(() => {
+		if (
+			!checkpointsPending &&
+			!isPending &&
+			window.location.hash === "#before-puck-drop"
+		) {
+			document.getElementById("before-puck-drop")?.scrollIntoView();
+		}
+	}, [checkpointsPending, isPending]);
 	const missing =
 		error &&
 		"code" in error &&
@@ -244,12 +287,20 @@ export function ForecastReport() {
 			className="scroll-mt-20 space-y-5 border-t pt-8"
 			aria-labelledby="forecast-title"
 		>
-			<h2 id="forecast-title" className="text-2xl italic">
-				Accuracy as game day approaches
-			</h2>
+			<div className="space-y-2">
+				<h2 id="forecast-title" className="text-2xl italic">
+					Accuracy as game day approaches
+				</h2>
+				<p className="max-w-[64ch] text-sm leading-relaxed">
+					I only count forecasts since I began recording each game’s scheduled
+					start. That leaves out older pregame and closing picks included above.
+					Closing also has a tighter window here. I use the first tracker
+					prediction in the five minutes before the scheduled start.
+				</p>
+			</div>
 			{isPending && (
 				<p role="status" className="text-sm text-muted-foreground">
-					Loading all-time forecasts…
+					Loading forecast history…
 				</p>
 			)}
 			{isError && (
@@ -263,7 +314,7 @@ export function ForecastReport() {
 						<p>
 							{missing
 								? "This deployment doesn’t have the forecast history function yet."
-								: "The latest all-time results couldn’t be retrieved."}{" "}
+								: "The latest forecast results couldn’t be retrieved."}{" "}
 							{data && "Showing the last saved results."}
 						</p>
 						<Button
