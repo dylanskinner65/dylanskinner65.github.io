@@ -58,7 +58,7 @@ function LiveDot() {
 
 function RouteFallback() {
 	return (
-		<div className="min-h-[60vh] space-y-4 pt-8">
+		<div className="min-h-screen space-y-4 pt-8">
 			<Skeleton className="h-10 w-2/3" />
 			<Skeleton className="h-4 w-full max-w-xl" />
 			<Skeleton className="h-4 w-full max-w-lg" />

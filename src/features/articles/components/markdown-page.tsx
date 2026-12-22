@@ -3,6 +3,7 @@ import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { BlogPostLayout } from "@/features/articles/components/article-layout";
 import { useDocumentMeta } from "@/hooks/use-document-meta";
 import type { ContentMetadata } from "@/lib/content";
@@ -100,7 +101,19 @@ export function MarkdownPage({
 						)}
 					</div>
 				)}
-				{content !== null && <Prose content={content} />}
+				{content !== null ? (
+					<Prose content={content} />
+				) : !contentError ? (
+					// Keep the article footer below the fold while the Markdown loads.
+					<div className="mx-auto min-h-screen max-w-[64ch] space-y-4">
+						<span role="status" className="sr-only">
+							Loading article…
+						</span>
+						<Skeleton className="h-4" />
+						<Skeleton className="h-4 w-5/6" />
+						<Skeleton className="h-4 w-2/3" />
+					</div>
+				) : null}
 			</BlogPostLayout>
 		</div>
 	);

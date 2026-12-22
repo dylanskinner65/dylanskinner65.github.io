@@ -1,4 +1,5 @@
-import React from "react";
+import { ChevronDown } from "lucide-react";
+import React, { lazy, Suspense, useState } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import { Link } from "react-router-dom";
 import rehypeKatex from "rehype-katex";
@@ -29,6 +30,45 @@ import {
 	type CompareTone,
 } from "@/registry/compare";
 import { CopyButton } from "@/registry/copy-button";
+import type { View } from "@/registry/descent/model";
+
+const DescentFigure = lazy(() => import("@/registry/descent/descent-figure"));
+
+// Reserve the plot, controls and caption while the figure chunk loads.
+const figureHeight: Record<View, string> = {
+	surface: "h-[35rem] sm:h-[37.25rem]",
+	momentum: "h-[36.5rem] sm:h-[38rem] lg:h-[36.75rem]",
+	compare: "h-[55rem] sm:h-[56rem] lg:h-[52.75rem]",
+};
+
+interface DisclosureProps {
+	summary?: string;
+	children?: React.ReactNode;
+}
+
+function Disclosure({ summary, children }: DisclosureProps) {
+	// Keep the original GIFs and syntax highlighters off the initial load.
+	const [open, setOpen] = useState(false);
+	return (
+		<details
+			className="group rounded-lg border"
+			onToggle={(event) => setOpen(event.currentTarget.open)}
+		>
+			<summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-4 py-2 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+				{summary}
+				<ChevronDown
+					aria-hidden="true"
+					className="size-4 shrink-0 text-muted-foreground group-open:rotate-180"
+				/>
+			</summary>
+			{open && (
+				<div className="border-t [&>.not-prose]:my-0 [&>figure]:p-3">
+					{children}
+				</div>
+			)}
+		</details>
+	);
+}
 
 function CopyCodeBlock({
 	language,
@@ -178,9 +218,25 @@ interface CompareDirectiveProps {
 }
 
 const markdownComponents: Components & {
+	descent: React.FC<{ view?: View }>;
+	disclosure: React.FC<DisclosureProps>;
 	"code-tabs": React.FC<CodeTabsDirectiveProps>;
 	compare: React.FC<CompareDirectiveProps>;
 } = {
+	disclosure: Disclosure,
+	descent: ({ view }) =>
+		view && ["surface", "momentum", "compare"].includes(view) ? (
+			<Suspense
+				fallback={
+					<figure
+						className={`${figureHeight[view]} animate-pulse bg-muted motion-reduce:animate-none`}
+						aria-label="Loading interactive figure"
+					/>
+				}
+			>
+				<DescentFigure view={view} />
+			</Suspense>
+		) : null,
 	"code-tabs": ({ children, paramkey }) => {
 		const blocks = (Array.isArray(children) ? children : [children])
 			.filter(isFencedPreElement)

@@ -5,6 +5,7 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import Markdown from "react-markdown";
+import { MemoryRouter } from "react-router-dom";
 import { visit } from "unist-util-visit";
 import { runnerImport } from "vite";
 
@@ -61,4 +62,26 @@ test("math in article captions reaches KaTeX", () => {
 	const html = renderToStaticMarkup(createElement(Prose, { content: figure }));
 	assert.equal(html.match(/class="katex"/g)?.length, 3);
 	assert.doesNotMatch(html, /katex-error|\$/);
+});
+
+test("Gradient Descent mounts three experiments and keeps the original media and code on demand", () => {
+	const content = readFileSync(
+		"src/content/blog/gradient-descent.md",
+		"utf8",
+	).replace(/^---[\s\S]*?\n---\n/, "");
+	const html = renderToStaticMarkup(
+		createElement(MemoryRouter, {}, createElement(Prose, { content })),
+	);
+	assert.equal(
+		html.match(/aria-label="Loading interactive figure"/g)?.length,
+		3,
+	);
+	assert.equal(html.match(/<summary\b/g)?.length, 9);
+	assert.doesNotMatch(
+		html,
+		/<img\b|<pre\b|:::disclosure|:::code-tabs|katex-error/,
+	);
+	assert.match(html, /Original mountain photograph/);
+	assert.match(html, /Nesterov in Python/);
+	assert.match(html, /I hope you enjoyed this blog post/);
 });
