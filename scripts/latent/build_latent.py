@@ -105,6 +105,10 @@ def clean_inline(line: str) -> str:
     line = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", line)  # images
     line = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", line)  # links -> text
     line = re.sub(r"<[^>]+>", " ", line)  # html tags
+    # \indicator is site-only notation for \mathbb{I}. Embed the usual TeX, so
+    # the choice of macro doesn't move the map or change search. A pair of
+    # backslashes is a line break, not the start of a command.
+    line = re.sub(r"(?<!\\)((?:\\\\)*)\\indicator(?![A-Za-z])", r"\1\\mathbb{I}", line)
     line = re.sub(r"[*_`]{1,3}", "", line)  # emphasis / inline code ticks
     return line
 

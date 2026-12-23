@@ -268,6 +268,8 @@ Hovering a row tints it with Wash and lights the related dots on the map. These 
 Markdown posts with KaTeX maths:
 - Display equations are centred and scroll sideways on phones instead of overflowing.
 - All maths, inline and display, uses the text colour, like a textbook. Maths is never periwinkle.
+- The indicator function is `\indicator`, a double-struck 1: `$\indicator_{B_i}(x)$`. Never write it as `\mathbb{I}`, `\mathbf{1}` or a plain `I`; those stay ordinary letters and numbers for everything else. It takes subscripts, superscripts and accents, and matches the size and colour of the maths around it, including an outer `\textcolor`.
+- House notation lives in `src/registry/rehype-math.ts`. A new Markdown renderer uses `rehypeMath`, not `rehype-katex`, so the macros work everywhere.
 - Code blocks use mono at 0.85em on Wash.
 - Figures and comparisons use the `flush` card.
 - The thesis callout uses a periwinkle left rule.
