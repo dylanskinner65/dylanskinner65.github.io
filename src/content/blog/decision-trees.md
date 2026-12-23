@@ -8,12 +8,10 @@ quoteAuthor: "Carl Sagan"
 category: "Algorithms & Optimization"
 ---
 
-In the vast world of machine learning, decision trees are like the Swiss Army knives - versatile and surprisingly straightforward. These nifty tools mimic the way humans make decisions, breaking down big problems into smaller, more manageable chunks. In this blog post, we break down how decision trees work for classification, how the Gini index plays a cruitial role in constructing decision trees, and we work through an example of building a decision tree using the Gini index.
+:::tree{view="index"}
+:::
 
-<figure>
-    <img src="/media/blog/decision-trees/futuristic-decision-tree.webp" alt="Futuristic Decision Tree." />
-    <figcaption>We will create a decision tree as cool as this one!</figcaption>
-</figure>
+In the vast world of machine learning, decision trees are like the Swiss Army knives - versatile and surprisingly straightforward. These nifty tools mimic the way humans make decisions, breaking down big problems into smaller, more manageable chunks. In this blog post, we break down how decision trees work for classification, how the Gini index plays a cruitial role in constructing decision trees, and we work through an example of building a decision tree using the Gini index.
 
 ### Classification Trees
 
@@ -83,33 +81,25 @@ Let's first consider the `Chest Pain` feature. We can split the data into two gr
 
 Above, I have highlighted the rows that have chest pain. We can see that there are $3$ patients who have chest pain, and $3$ patients who do not. Now, we build a mini tree for each of these groups to help keep track of who did and who did not have a heart attack based off chest pain.
 
-<figure>
-    <img src="/media/blog/decision-trees/chest-pain-1.png" alt="Decision Tree 1" />
-</figure>
-
 Looking patient 1, we see that they do have chest pain, and did have a heart attack. We take that information, follow the branches of the tree, and end up with the following tree.
 
-<figure>
-    <img src="/media/blog/decision-trees/chest-pain-2.png" alt="Decision Tree 2" />
-</figure>
+:::tree{view="patient-1"}
+:::
 
 Looking at patient 2, we again see that they do have chest pain, and did have a heart attack. We take that information, follow the branches of the tree, and end up with the following tree.
 
-<figure>
-    <img src="/media/blog/decision-trees/chest-pain-3.png" alt="Decision Tree 3" />
-</figure>
+:::tree{view="patient-2"}
+:::
 
 Now, moving on to patient 3, we see that they did not have chest pain, and did have a heart attack. Taking that information, we follow the branches of the tree, and end up with the following tree.
 
-<figure>
-    <img src="/media/blog/decision-trees/chest-pain-4.png" alt="Decision Tree 4" />
-</figure>
+:::tree{view="patient-3"}
+:::
 
 Continuing this process all the way through for each patient, we end up with the following tree.
 
-<figure>
-    <img src="/media/blog/decision-trees/chest-pain-final.png" alt="Decision Tree 5" />
-</figure>
+:::tree{view="sort"}
+:::
 
 With these data points sorted out, we now calculate the Gini index for each leaf. For the leaf with chest pain, we have
 
@@ -150,6 +140,7 @@ Thus, we have that the total cost to split our tree on the `Chest Pain` feature 
 
 We now repeat this process for each feature, and choose the feature that has the lowest cost. Consider next the `Male` feature. Looking at our table we have
 
+:::disclosure{summary="Patient table, split by male"}
 | Patient ID | Chest Pain | Male | Smokes | Exercises | Heart Attack |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **1** | **Yes** | **Yes** | **No** | **Yes** | **Yes** |
@@ -158,12 +149,12 @@ We now repeat this process for each feature, and choose the feature that has the
 | **4** | **No** | **Yes** | **No** | **Yes** | **No** |
 | 5 | Yes | No | Yes | Yes | Yes |
 | **6** | **No** | **Yes** | **Yes** | **Yes** | **No** |
+:::
 
 Building our tree for this feature (filling in all the values), we get
 
-<figure>
-    <img src="/media/blog/decision-trees/male-final.png" alt="Decision Tree 6" />
-</figure>
+:::tree{view="male"}
+:::
 
 Calculating the Gini index for each leaf (using the exact same process as above), we get the Gini index for male is $\frac{1}{2}$, and the Gini index for female is $0$.
 
@@ -171,6 +162,7 @@ Calculating the total cost to our classification for this split, we get (again, 
 
 Next, we consider the `Smokes` feature. Our tables looks like:
 
+:::disclosure{summary="Patient table, split by smokes"}
 | Patient ID | Chest Pain | Male | Smokes | Exercises | Heart Attack |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | 1 | Yes | Yes | No | Yes | Yes |
@@ -179,17 +171,18 @@ Next, we consider the `Smokes` feature. Our tables looks like:
 | 4 | No | Yes | No | Yes | No |
 | **5** | **Yes** | **No** | **Yes** | **Yes** | **Yes** |
 | **6** | **No** | **Yes** | **Yes** | **Yes** | **No** |
+:::
 
 Building our tree for this feature (filling in all the values), we get
 
-<figure>
-    <img src="/media/blog/decision-trees/smokes-final.png" alt="Decision Tree 7" />
-</figure>
+:::tree{view="smokes"}
+:::
 
 Calculating the Gini index for each leaf we get the Gini index for smokes is $\frac{3}{8}$, and the Gini index for does not smoke is $\frac{1}{2}$. Calculating the total cost to our classification for this split, we get $\frac{5}{12}$. Thus, our total cost to split our tree on the `Smokes` feature is $\frac{5}{12}$.
 
 Finally, we consider the `Exercises` feature. Our tables looks like
 
+:::disclosure{summary="Patient table, split by exercises"}
 | Patient ID | Chest Pain | Male | Smokes | Exercises | Heart Attack |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **1** | **Yes** | **Yes** | **No** | **Yes** | **Yes** |
@@ -198,14 +191,17 @@ Finally, we consider the `Exercises` feature. Our tables looks like
 | **4** | **No** | **Yes** | **No** | **Yes** | **No** |
 | **5** | **Yes** | **No** | **Yes** | **Yes** | **Yes** |
 | **6** | **No** | **Yes** | **Yes** | **Yes** | **No** |
+:::
 
 Building our tree for this feature (filling in all the values), we get
 
-<figure>
-    <img src="/media/blog/decision-trees/exercises-final.png" alt="Decision Tree 8" />
-</figure>
+:::tree{view="exercises"}
+:::
 
 Calculating the Gini index for each leaf we get the Gini index for exercises is $\frac{1}{2}$, and the Gini index for does not exercise is $0$. Calculating the total cost to our classification for this split, we get $\frac{1}{3}$. Thus, our total cost to split our tree on the `Exercises` feature is $\frac{1}{3}$.
+
+:::tree{view="gini"}
+:::
 
 Comparing our total costs for each feature, we see that the `Chest Pain` feature has the lowest cost, so we split our tree on that feature. Thus, our root node is the `Chest Pain` feature.
 
@@ -213,14 +209,14 @@ Now, we repeat this process for each branch of the tree. Luckily for us, in this
 
 This means that the only branch we need to split is the 'no' branch. Our tree now looks like this:
 
-<figure>
-    <img src="/media/blog/decision-trees/first-split-tree.png" alt="Decision Tree 9" />
-</figure>
+:::tree{view="first-split"}
+:::
 
 We now begin the same process as splitting the root node. We consider each feature, and calculate the total cost to our classification for each feature.
 
 We first consider `Male`. Our table looks like
 
+:::disclosure{summary="No chest pain table, split by male"}
 | Patient ID | Chest Pain | Male | Smokes | Exercises | Heart Attack |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | 1 | Yes | Yes | No | Yes | Yes |
@@ -229,17 +225,18 @@ We first consider `Male`. Our table looks like
 | **4** | **No** | **Yes** | **No** | **Yes** | **No** |
 | 5 | Yes | No | Yes | Yes | Yes |
 | **6** | **No** | **Yes** | **Yes** | **Yes** | **No** |
+:::
 
 Where patients 4 and 6 are male and do not have chest pain, and patient 3 is female and does not have chest pain. Looking at our tree, we have
 
-<figure>
-    <img src="/media/blog/decision-trees/chest-male-final.png" alt="Decision Tree 10" />
-</figure>
+:::tree{view="second-male"}
+:::
 
 We see that both of these leafs are pure splits. A pure split gives a Gini index of 0, and having both leaves have Gini index of $0$ gives a total cost to our classification of $0$. This is wonderful news and is an ideal split. While we would typically stop here, we will continue on for the sake of the tutorial.
 
 Continuing on, we now look at the `Smokes` feature. Looking at our table, we see
 
+:::disclosure{summary="No chest pain table, split by smokes"}
 | Patient ID | Chest Pain | Male | Smokes | Exercises | Heart Attack |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | 1 | Yes | Yes | No | Yes | Yes |
@@ -248,17 +245,18 @@ Continuing on, we now look at the `Smokes` feature. Looking at our table, we see
 | **4** | **No** | **Yes** | **No** | **Yes** | **No** |
 | 5 | Yes | No | Yes | Yes | Yes |
 | **6** | **No** | **Yes** | **Yes** | **Yes** | **No** |
+:::
 
 Where patients 3 and 6 do smoke and do not have chest pain, and patient 4 does not smoke and does not have chest pain. Looking at our tree, we have
 
-<figure>
-    <img src="/media/blog/decision-trees/chest-smokes-final.png" alt="Decision Tree 11" />
-</figure>
+:::tree{view="second-smokes"}
+:::
 
 Calculating the Gini index for each leaf we get the Gini index for does not have chest pain and does smoke is $\frac{1}{2}$, and the Gini index for does not have chest pain and does not smoke is $0$. Calculating the total cost to our classification for this split, we get $\frac{1}{3}$. Thus, our total cost to split our tree on the `Smokes` feature is $\frac{1}{6}$.
 
 Finally, looking `Exercises` feature, our table is
 
+:::disclosure{summary="No chest pain table, split by exercises"}
 | Patient ID | Chest Pain | Male | Smokes | Exercises | Heart Attack |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | 1 | Yes | Yes | No | Yes | Yes |
@@ -267,18 +265,17 @@ Finally, looking `Exercises` feature, our table is
 | **4** | **No** | **Yes** | **No** | **Yes** | **No** |
 | 5 | Yes | No | Yes | Yes | Yes |
 | **6** | **No** | **Yes** | **Yes** | **Yes** | **No** |
+:::
 
 Where patient 3 does not exercise and does not have chest pain, and patients 4 and 6 do exercise and do not have chest pain. Looking at our tree, we have
 
-<figure>
-    <img src="/media/blog/decision-trees/chest-exercises-final.png" alt="Decision Tree 12" />
-</figure>
+:::tree{view="second-exercises"}
+:::
 
 Parallel to the split made by the `Male` feature, this split is completely pure, again giving us a total cost to our classification of $0$. This tells us that making a split on `Male` or `Exercises` will yield the same results. Without loss of generality, we decide to split on `Exercises`. Thus, our final decision tree is
 
-<figure>
-    <img src="/media/blog/decision-trees/final-tree.png" alt="Final Classification Tree" />
-</figure>
+:::tree{view="final"}
+:::
 
 Thus, if we are given a new piece of data to classify, say
 
@@ -288,9 +285,8 @@ Thus, if we are given a new piece of data to classify, say
 
 We can run this individual through our decision tree
 
-<figure>
-    <img src="/media/blog/decision-trees/new-classification.png" alt="New Classification Path" />
-</figure>
+:::tree{view="trace"}
+:::
 
 And would classify them as having a heart attack!
 
@@ -302,6 +298,9 @@ One of the first things we can do is set a minimum number of samples per leaf. T
 
 Another way to avoid overfitting is setting a maximum depth of our decision tree. In our toy example, we arrived at pure splits pretty early, but if our data has more data points and more features, that is not always the case. Allowing the decision tree to continue splitting for as long as it wants can lead to severe overfitting. Thus, setting a maximum depth will overcome this.
 
+:::tree{view="overfit"}
+:::
+
 There are additional ways to avoid overfitting in our decision trees, but we stop here for now.
 
 ### Quick Example in Python
@@ -310,6 +309,7 @@ While knowing how to build decision trees by hand is nice, you will never actual
 
 Firstly, here are our necessary imports.
 
+::::disclosure{summary="Import the libraries in Python"}
 :::code-tabs
 ```python
 # Necessary Imports
@@ -317,9 +317,11 @@ import pandas as pd
 from sklearn.tree import DecisionTreeClassifier, plot_tree
 ```
 :::
+::::
 
 Now that we have everything imported, we will want to create our data frame.
 
+::::disclosure{summary="Create the data frame in Python"}
 :::code-tabs
 ```python
 # Load in our data
@@ -332,18 +334,22 @@ df = pd.DataFrame({
 })
 ```
 :::
+::::
 
 Once we have our data loaded in, we now need to create our `DecisionTreeClassifier`, specifying `criterion='gini'` so we insure that this tree will be built the same way we built our tree.
 
+::::disclosure{summary="Create the decision tree model in Python"}
 :::code-tabs
 ```python
 # Create our decision tree model
 dtc = DecisionTreeClassifier(criterion='gini')
 ```
 :::
+::::
 
 Now that this is done, we need to create our `X` and `y` dataframes. This is essentially for us to fit our model.
 
+::::disclosure{summary="Separate the features and labels in Python"}
 :::code-tabs
 ```python
 # Separate our data into X and y
@@ -351,26 +357,31 @@ X = df.drop(columns=['Patient ID', 'Heart Attack'])
 y = df['Heart Attack']
 ```
 :::
+::::
 
 With our `X` and `y` dataframes created, we can now fit our `DecisionTreeClassifier`.
 
+::::disclosure{summary="Fit the model in Python"}
 :::code-tabs
 ```python
 # Fit our model
 dtc.fit(X, y)
 ```
 :::
+::::
 
 Our tree is now fit! (Remarkably faster than it took us to 'fit' our tree.)
 
 With our newly fit tree, we can now use `sklearn`'s nifty function `plot_tree` to see what our decision tree looks like! Running it is quite simple.
 
+::::disclosure{summary="Plot the fitted tree in Python"}
 :::code-tabs
 ```python
 # Plot our tree to see what it looks like.
 plot_tree(dtc, feature_names=['Chest Pain', 'Male', 'Exercises'])
 ```
 :::
+::::
 
 This produces this tree!
 
