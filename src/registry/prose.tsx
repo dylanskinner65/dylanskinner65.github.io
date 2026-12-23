@@ -30,11 +30,14 @@ import {
 } from "@/registry/compare";
 import { CopyButton } from "@/registry/copy-button";
 import type { View } from "@/registry/descent/model";
+import type { ForestView } from "@/registry/forest/forest";
+import { ForestSession } from "@/registry/forest/session";
 import type { KdeView } from "@/registry/kde/kde";
 import { rehypeMath } from "@/registry/rehype-math";
 import type { TreeView } from "@/registry/tree/tree";
 
 const DescentFigure = lazy(() => import("@/registry/descent/descent-figure"));
+const Forest = lazy(() => import("@/registry/forest/forest"));
 const Kde = lazy(() => import("@/registry/kde/kde"));
 const Tree = lazy(() => import("@/registry/tree/tree"));
 
@@ -125,6 +128,26 @@ function NumberedFigure({
 			{children}
 		</figure>
 	);
+}
+
+const forestLayout = {
+	index: { id: undefined, height: "h-24 md:h-32" },
+	sample: { id: "figure-1", height: "h-[39rem]" },
+	grow: { id: "figure-2", height: "h-[42rem]" },
+	vote: { id: "figure-3", height: "h-[39rem]" },
+	oob: { id: "figure-4", height: "h-[38rem]" },
+	digits: { id: "figure-5", height: "h-[38rem]" },
+} satisfies Record<ForestView, { id?: string; height: string }>;
+
+function ForestBlock({ view }: { view?: ForestView }) {
+	if (!view || !Object.hasOwn(forestLayout, view)) return null;
+	const { id, height } = forestLayout[view];
+	const content = (
+		<LazyFigure view={view} id={id} height={height}>
+			<Forest view={view} />
+		</LazyFigure>
+	);
+	return id ? <NumberedFigure id={id}>{content}</NumberedFigure> : content;
 }
 
 function KdeBlock({ view }: { view?: KdeView }) {
@@ -347,6 +370,7 @@ function isFencedPreElement(
 interface CodeTabsDirectiveProps {
 	children?: React.ReactNode;
 	paramkey?: string;
+	wrap?: string;
 }
 
 interface CompareDirectiveProps {
@@ -359,6 +383,7 @@ interface CompareDirectiveProps {
 }
 
 const markdownComponents: Components & {
+	forest: React.FC<{ view?: ForestView }>;
 	kde: React.FC<{ view?: KdeView }>;
 	tree: React.FC<{ view?: TreeView }>;
 	descent: React.FC<{ view?: View }>;
@@ -366,6 +391,7 @@ const markdownComponents: Components & {
 	"code-tabs": React.FC<CodeTabsDirectiveProps>;
 	compare: React.FC<CompareDirectiveProps>;
 } = {
+	forest: ForestBlock,
 	kde: KdeBlock,
 	tree: TreeBlock,
 	disclosure: Disclosure,
@@ -384,7 +410,7 @@ const markdownComponents: Components & {
 				</FigureBoundary>
 			</Suspense>
 		) : null,
-	"code-tabs": ({ children, paramkey }) => {
+	"code-tabs": ({ children, paramkey, wrap }) => {
 		const blocks = (Array.isArray(children) ? children : [children])
 			.filter(isFencedPreElement)
 			.map((pre) => {
@@ -400,7 +426,13 @@ const markdownComponents: Components & {
 				};
 			})
 			.filter((block): block is NonNullable<typeof block> => block !== null);
-		return <CodeTabs blocks={blocks} paramKey={paramkey || "lang"} />;
+		return (
+			<CodeTabs
+				blocks={blocks}
+				paramKey={paramkey || "lang"}
+				wrap={wrap === "true"}
+			/>
+		);
 	},
 	compare: ({ children, leftlabel, lefttone, rightlabel, righttone, kind }) => {
 		const codeBlocks = (Array.isArray(children) ? children : [children])
@@ -495,9 +527,9 @@ const markdownComponents: Components & {
 		</TableCell>
 	),
 	pre: MarkdownPre,
-	code: ({ className, children, ...props }: any) => (
+	code: ({ className = "", children, node: _node, ...props }) => (
 		<code
-			className={`${className} px-1.5 py-0.5 rounded bg-foreground/10 text-primary font-semibold text-xs md:text-sm`}
+			className={`${className} px-1.5 py-0.5 rounded bg-muted text-primary font-semibold text-xs md:text-sm`}
 			{...props}
 		>
 			{children}
@@ -577,8 +609,14 @@ const markdownComponents: Components & {
  * (upright body text, maths in the text colour).
  */
 export function Prose({ content }: { content: string }) {
-	return (
-		<div className="prose">
+	const hasForest = content.includes(":::forest");
+	// Fit the out-of-bag equation in a 320px viewport without horizontal scrolling.
+	const article = (
+		<div
+			className={
+				hasForest ? "prose max-[360px]:[&>.katex-display]:text-sm" : "prose"
+			}
+		>
 			<ReactMarkdown
 				remarkPlugins={[
 					remarkGfm,
@@ -593,4 +631,5 @@ export function Prose({ content }: { content: string }) {
 			</ReactMarkdown>
 		</div>
 	);
+	return hasForest ? <ForestSession>{article}</ForestSession> : article;
 }

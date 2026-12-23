@@ -141,3 +141,27 @@ test("Decision Trees draws each diagram beside its paragraph and keeps the origi
 	assert.match(after("trace"), /^We can run this individual/);
 	assert.match(html, /decision-trees\.ipynb/);
 });
+
+test("Random Forests places five lazy figures among the original examples", () => {
+	const article = readFileSync("src/content/blog/random-forests.md", "utf8");
+	assert.doesNotMatch(article, /mnist|forest-image\.webp/i);
+	assert.equal(article.match(/^```python$/gm)?.length, 6);
+	// The Python tabs use the browser's theme. Check the surrounding article
+	// and its hash targets before any of the figure code arrives.
+	const content = article
+		.replace(/^---[\s\S]*?\n---\n/, "")
+		.replace(/:::code-tabs[^\n]*\n[\s\S]*?\n:::/g, "");
+	const html = renderToStaticMarkup(
+		createElement(MemoryRouter, {}, createElement(Prose, { content })),
+	);
+	assert.deepEqual(
+		[...html.matchAll(/<figure id="(figure-\d+)"/g)].map((m) => m[1]),
+		["figure-1", "figure-2", "figure-3", "figure-4", "figure-5"],
+	);
+	assert.equal(html.match(/Loading interactive figure/g)?.length, 6);
+	assert.doesNotMatch(html, /:::forest|katex-error/);
+	assert.match(html, /load_digits/);
+	assert.match(html, /sample-digits\.png/);
+	assert.match(html, /confusion-matrix\.png/);
+	assert.match(html, /random-forests\.ipynb/);
+});

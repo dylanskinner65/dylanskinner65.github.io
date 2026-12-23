@@ -14,7 +14,7 @@
     "perplexity": 15,
     "iters": 1000,
     "seed": 7,
-    "finalKL": 0.21110157687012682
+    "finalKL": 0.213194515912832
   },
   "sources": {
     "src/content/blog/agents-are-just-a-while-loop.md": "8ff22c863a5339d97a3a033b314adfbb6fea254191a87af1cfa86044b6d1ddb6",
@@ -36,7 +36,7 @@
     "src/content/blog/ppo.md": "2569cb2d4d246366ff655728173b293f851fb51327e265be2051aaf7cb64cf00",
     "src/content/blog/prime-spiral.md": "3f9dc5e80d4c53ba7209fb9de4490d591baef061cfd6ab0e86cf2f7f5628a108",
     "src/content/blog/prompting-an-agent.md": "a266ab56fc3c57f415a271cebe344b5a86a9fd5b50bdd47fb002033f46089402",
-    "src/content/blog/random-forests.md": "ba38dcb24bd0800bacd3e132b696d5dfd1aaf976da9a26276864eb75887553db",
+    "src/content/blog/random-forests.md": "1f90b4360d77448e8150c1121f0b5a8bbf5e72adce597ae77fa710d5075ff4be",
     "src/content/blog/slice-surface-genus.md": "1fb3e1624175e2b65d87239444475827c31f2a5202145778c2c180fd1d9ef61f",
     "src/content/blog/summer-blog-plans.md": "a91b4db8aefee8c903752a9e5eff08c01a863d7fc31191a226f6668a70165e6d",
     "src/content/blog/tools-as-ux-for-the-model.md": "c510d3aea928b3ba550f1f51f6331bcb7826f62411ba3159697255c4bdbc7268",

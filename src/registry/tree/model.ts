@@ -77,7 +77,7 @@ export type Node =
 	| { leaf: true; a: boolean }
 	| { leaf: false; key: "x" | "y"; cut: number; low: Node; high: Node };
 
-function generator(seed: number) {
+export function generator(seed: number) {
 	let state = seed;
 	return () => {
 		state = (Math.imul(1664525, state) + 1013904223) >>> 0;
