@@ -183,11 +183,13 @@ export function OverfitFigure() {
 				training and unseen test points.{" "}
 				{depth < 3
 					? "Increase depth to let the tree split each region again."
-					: leaf > 4
-						? "Larger leaves keep the tree from isolating individual points."
-						: depth > 5
-							? "Compare the training and test scores. Does every extra split help on unseen points?"
-							: "Try depth 8, then raise the minimum leaf size."}
+					: leaf > 8
+						? "With leaves this large, the tree misses part of the pattern, so test accuracy falls too."
+						: leaf > 4
+							? "Larger leaves keep the tree from isolating individual points."
+							: depth > 5
+								? "Compare the training and test scores. Does every extra split help on unseen points?"
+								: "Try depth 8, then raise the minimum leaf size."}
 			</Caption>
 		</>
 	);

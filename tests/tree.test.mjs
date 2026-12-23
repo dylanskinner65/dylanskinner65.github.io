@@ -12,6 +12,7 @@ const load = async (path) =>
 const {
 	accuracy,
 	classify,
+	describeGroups,
 	features,
 	gini,
 	grow,
@@ -68,6 +69,17 @@ test("the second split is pure for Male and Exercises, and 1/3 for Smokes", () =
 	close(split(noChestPain, 1).cost, 0);
 	close(split(noChestPain, 2).cost, 1 / 3);
 	close(split(noChestPain, 3).cost, 0);
+});
+
+test("group descriptions keep patient IDs apart from counts", () => {
+	assert.equal(
+		describeGroups(split(patients, 0).groups, "branch"),
+		"Yes branch: patient IDs 1, 2, 5. With a heart attack, 3. Without, 0. No branch: patient IDs 3, 4, 6. With a heart attack, 1. Without, 2.",
+	);
+	assert.equal(
+		describeGroups([patients.slice(0, 1), []], "tray"),
+		"Yes tray: patient ID 1. With a heart attack, 1. Without, 0. No tray: no patients.",
+	);
 });
 
 test("the final tree classifies every patient, and patient 7 lands with patient 3", () => {
@@ -210,6 +222,10 @@ test("the overfitting example keeps its approved scores", () => {
 	const [train, unseen] = score(8, 1);
 	assert.equal(train, 100);
 	assert.ok(unseen < train);
+	// The caption says very large leaves cost test accuracy at any real depth.
+	for (let depth = 3; depth <= 9; depth++)
+		for (let leaf = 9; leaf <= 15; leaf++)
+			assert.ok(score(depth, leaf)[1] < score(depth, 8)[1]);
 });
 
 test("the shaded regions tile the plot, match predictions and respect the leaf size", () => {

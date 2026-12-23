@@ -25,6 +25,7 @@ import {
 } from "@/registry/tree/layout";
 import {
 	attacks,
+	describeGroups,
 	type Feature,
 	features,
 	names,
@@ -33,14 +34,6 @@ import {
 	patients,
 	yes,
 } from "@/registry/tree/model";
-
-const groupSummary = (groups: readonly (readonly Patient[])[]) =>
-	groups
-		.map(
-			(group, k) =>
-				`${yes(!k)} branch: patients ${names(group)}, ${attacks(group)} with a heart attack and ${group.length - attacks(group)} without.`,
-		)
-		.join(" ");
 
 /** The Chest pain tree just after one patient has been added. */
 export function AddPatient({ id }: { id: number }) {
@@ -61,7 +54,7 @@ export function AddPatient({ id }: { id: number }) {
 						<Drawing
 							width={width}
 							height={layout.height}
-							label={`Chest pain tree after patient ${id}. ${groupSummary(groups)}`}
+							label={`Chest pain tree after patient ${id}. ${describeGroups(groups, "branch")}`}
 						>
 							{trayX.map((x, k) => (
 								<Branch
@@ -151,7 +144,7 @@ export function RootSplit({ feature }: { feature: Feature }) {
 					<Drawing
 						width={width}
 						height={layout.height}
-						label={`All six patients split by ${features[feature]}. ${groupSummary(groups)}`}
+						label={`All six patients split by ${features[feature]}. ${describeGroups(groups, "branch")}`}
 					>
 						{tokens.map((t) => (
 							<Strand key={t.id} path={t} attack={t.patient.attack} />
@@ -190,7 +183,7 @@ export function SecondSplit({ feature }: { feature: Feature }) {
 					<Drawing
 						width={width}
 						height={layout.height}
-						label={`Chest pain first. Patients ${names(layout.pain)} answer Yes and are already sorted. The other three split by ${features[feature]}. ${groupSummary(groups)}`}
+						label={`Chest pain first. Patient IDs ${names(layout.pain)} answer Yes and are already sorted. The other three split by ${features[feature]}. ${describeGroups(groups, "branch")}`}
 					>
 						{tokens.map((t) => (
 							<Strand
