@@ -20,9 +20,8 @@ import {
 } from "@/registry/tree/drawing";
 import { bottom, curve, route, sortLayout } from "@/registry/tree/layout";
 import {
-	attacks,
+	describeGroups,
 	features,
-	names,
 	type Patient,
 	patients,
 	yes,
@@ -38,15 +37,6 @@ type Step = {
 	moving: boolean;
 };
 const finished: Step = { count: total, fresh: null, moving: false };
-
-function summary(groups: readonly (readonly Patient[])[]) {
-	return groups
-		.map(
-			(g, k) =>
-				`${yes(!k)} tray: patients ${names(g)}, ${attacks(g)} with a heart attack and ${g.length - attacks(g)} without.`,
-		)
-		.join(" ");
-}
 
 function Trays({
 	width,
@@ -73,7 +63,7 @@ function Trays({
 			<Drawing
 				width={width}
 				height={layout.height}
-				label={`Chest pain split with ${count} of ${total} patients sorted. ${summary(layout.groups)}`}
+				label={`Chest pain split with ${count} of ${total} patients sorted. ${describeGroups(layout.groups, "tray")}`}
 			>
 				{fresh === null && count === total
 					? layout.strands.map((path) => (

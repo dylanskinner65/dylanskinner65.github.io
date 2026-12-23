@@ -28,7 +28,21 @@ export const outcome = (value: boolean) =>
 export const attacks = (group: readonly Patient[]) =>
 	group.filter((p) => p.attack).length;
 export const names = (group: readonly Patient[]) =>
-	group.map((p) => p.id).join(", ") || "none";
+	group.map((p) => p.id).join(", ");
+
+/** Alt text for a Yes and a No group. Keeps patient IDs apart from counts. */
+export const describeGroups = (
+	groups: readonly (readonly Patient[])[],
+	place: string,
+) =>
+	groups
+		.map((group, k) => {
+			const name = `${yes(!k)} ${place}`;
+			if (!group.length) return `${name}: no patients.`;
+			const sick = attacks(group);
+			return `${name}: patient ${group.length === 1 ? "ID" : "IDs"} ${names(group)}. With a heart attack, ${sick}. Without, ${group.length - sick}.`;
+		})
+		.join(" ");
 
 export function gini(group: readonly Patient[]) {
 	if (!group.length) return 0;

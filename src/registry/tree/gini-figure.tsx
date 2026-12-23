@@ -12,9 +12,9 @@ import {
 import { Caption, Heading, Toggle } from "@/registry/tree/figure-parts";
 import { splitLayout } from "@/registry/tree/layout";
 import {
+	describeGroups,
 	type Feature,
 	features,
-	names,
 	noChestPain,
 	outcome,
 	patients,
@@ -24,8 +24,17 @@ import {
 
 const three = (value: number) => value.toFixed(3);
 
-function SplitPlot({ second, feature }: { second: boolean; feature: Feature }) {
-	const [pinned, pin] = useState<number | null>(null);
+function SplitPlot({
+	second,
+	feature,
+	pinned,
+	pin,
+}: {
+	second: boolean;
+	feature: Feature;
+	pinned: number | null;
+	pin: (id: number | null) => void;
+}) {
 	const [hovered, hover] = useState<number | null>(null);
 	const rows = second ? noChestPain : patients;
 	// Mouse and focus preview a patient. A click or tap keeps them highlighted.
@@ -45,7 +54,7 @@ function SplitPlot({ second, feature }: { second: boolean; feature: Feature }) {
 						<Drawing
 							width={width}
 							height={layout.height}
-							label={`${features[feature]} split. Yes group: patients ${names(groups[0])}. No group: patients ${names(groups[1])}.`}
+							label={`${features[feature]} split. ${describeGroups(groups, "group")}`}
 						>
 							{tokens.map((t) => (
 								<g key={t.id} opacity={fade(t.id)}>
@@ -79,34 +88,41 @@ function SplitPlot({ second, feature }: { second: boolean; feature: Feature }) {
 								</g>
 							))}
 						</Drawing>
-						{tokens.flatMap((t) =>
-							[t.start, t.home].map(([x, y], end) => (
-								<button
-									key={`${t.id}-${y}`}
-									type="button"
-									// One tab stop per patient. The lower copy is for pointers.
-									tabIndex={end ? -1 : undefined}
-									aria-label={`Patient ${t.id}, ${features[feature]} ${yes(t.patient.values[feature])}, ${outcome(t.patient.attack === true)}`}
-									aria-pressed={pinned === t.id}
-									className="absolute h-11 -translate-1/2 rounded-md focus-visible:outline-2 focus-visible:outline-ring"
-									style={{ left: x, top: y, width: Math.min(44, gap) }}
-									onPointerEnter={(e) => {
-										if (e.pointerType === "mouse") hover(t.id);
-									}}
-									onPointerLeave={() => hover(null)}
-									onFocus={(e) => {
-										if (e.currentTarget.matches(":focus-visible")) hover(t.id);
-									}}
-									onBlur={() => hover(null)}
-									onClick={() => pin(pinned === t.id ? null : t.id)}
-									onKeyDown={(e) => {
-										if (e.key !== "Escape") return;
-										pin(null);
-										hover(null);
-									}}
+						{tokens.map(({ id, patient, start, home }) => (
+							<button
+								key={id}
+								type="button"
+								aria-label={`Patient ${id}, ${features[feature]} ${yes(patient.values[feature])}, ${outcome(patient.attack === true)}`}
+								aria-pressed={pinned === id}
+								className="absolute h-11 -translate-1/2 rounded-md focus-visible:outline-2 focus-visible:outline-ring"
+								style={{
+									left: start[0],
+									top: start[1],
+									width: Math.min(44, gap),
+								}}
+								onPointerEnter={(e) => {
+									if (e.pointerType === "mouse") hover(id);
+								}}
+								onPointerLeave={() => hover(null)}
+								onFocus={(e) => {
+									if (e.currentTarget.matches(":focus-visible")) hover(id);
+								}}
+								onBlur={() => hover(null)}
+								onClick={() => pin(pinned === id ? null : id)}
+								onKeyDown={(e) => {
+									if (e.key !== "Escape") return;
+									pin(null);
+									hover(null);
+								}}
+							>
+								{/* The same button also covers the patient's lower token. */}
+								<span
+									aria-hidden="true"
+									className="absolute size-full"
+									style={{ left: home[0] - start[0], top: home[1] - start[1] }}
 								/>
-							)),
-						)}
+							</button>
+						))}
 					</>
 				);
 			}}
@@ -117,11 +133,13 @@ function SplitPlot({ second, feature }: { second: boolean; feature: Feature }) {
 export function GiniFigure() {
 	const [second, setSecond] = useState(false);
 	const [feature, setFeature] = useState<Feature>(0);
+	const [pinned, pin] = useState<number | null>(null);
 	const rows = second ? noChestPain : patients;
 	const options: Feature[] = second ? [1, 2, 3] : [0, 1, 2, 3];
 	const { groups, impurity, cost } = split(rows, feature);
 	function change(value: boolean) {
 		if (value === second) return;
+		pin(null);
 		setSecond(value);
 		setFeature(value ? 3 : 0);
 	}
@@ -131,6 +149,7 @@ export function GiniFigure() {
 			<Heading
 				number={1}
 				reset={() => {
+					pin(null);
 					setSecond(false);
 					setFeature(0);
 				}}
@@ -143,7 +162,13 @@ export function GiniFigure() {
 					change={change}
 				/>
 			</Heading>
-			<SplitPlot key={String(second)} second={second} feature={feature} />
+			<SplitPlot
+				key={String(second)}
+				second={second}
+				feature={feature}
+				pinned={pinned}
+				pin={pin}
+			/>
 			<p className="mt-2 mb-4 flex flex-wrap items-baseline justify-center gap-x-3 text-center text-xs @lg:text-sm">
 				<strong className="w-full font-semibold @lg:w-auto">
 					Weighted Gini
