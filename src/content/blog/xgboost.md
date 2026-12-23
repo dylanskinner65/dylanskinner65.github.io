@@ -240,7 +240,7 @@ Before getting into our python example, let's first look at the cost functions o
 Recall from my blog post about [decision trees](/blog/decision-trees) that one way to build our trees is to use the Gini index as our cost function. The Gini index is a good cost function for building random forests and is given by
 
 $$
-G_{\mathbb{D}_{\ell}} = 1 - \sum_{c\in\mathscr{Y}}\left(\frac{1}{N_{\ell}}\sum_{(\mathbf{x}_i, y_i)\in\mathbb{D}_{\ell}}\mathbb{I}_{(y_i=c)}\right)^2
+G_{\mathbb{D}_{\ell}} = 1 - \sum_{c\in\mathscr{Y}}\left(\frac{1}{N_{\ell}}\sum_{(\mathbf{x}_i, y_i)\in\mathbb{D}_{\ell}}\indicator_{(y_i=c)}\right)^2
 $$
 
 Now, the cost function for gradient boosted trees is given by

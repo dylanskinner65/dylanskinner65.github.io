@@ -2,7 +2,6 @@ import { ChevronDown } from "lucide-react";
 import React, { lazy, Suspense, useState } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import { Link } from "react-router-dom";
-import rehypeKatex from "rehype-katex";
 import rehypeRaw from "rehype-raw";
 import remarkDirective from "remark-directive";
 import remarkGfm from "remark-gfm";
@@ -32,6 +31,7 @@ import {
 import { CopyButton } from "@/registry/copy-button";
 import type { View } from "@/registry/descent/model";
 import type { KdeView } from "@/registry/kde/kde";
+import { rehypeMath } from "@/registry/rehype-math";
 import type { TreeView } from "@/registry/tree/tree";
 
 const DescentFigure = lazy(() => import("@/registry/descent/descent-figure"));
@@ -586,7 +586,7 @@ export function Prose({ content }: { content: string }) {
 					remarkDirective,
 					remarkDirectiveTransformer,
 				]}
-				rehypePlugins={[rehypeRaw, rehypeKatex]}
+				rehypePlugins={[rehypeRaw, rehypeMath]}
 				components={markdownComponents}
 			>
 				{content}

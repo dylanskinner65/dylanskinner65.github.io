@@ -208,6 +208,23 @@ body {
 	display: block !important;
 }
 
+/* The \indicator numeral (src/registry/rehype-math.ts). KaTeX stretches and fills any svg inside it; this one sits in the line like a letter. */
+.katex .math-indicator {
+	position: static;
+	display: inline-block;
+	width: 0.53em;
+	height: 0.67em;
+	overflow: visible;
+	vertical-align: baseline;
+	fill: none;
+	stroke-width: 9;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+.katex .math-indicator path {
+	stroke: currentColor;
+}
+
 /* Custom Scrollbars for Overflow Containers */
 .overflow-x-auto {
 	scrollbar-width: thin;

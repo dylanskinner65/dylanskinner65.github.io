@@ -39,15 +39,15 @@ Thus, we can get the starting and ending locations of each bin! Now, we need to 
 We can do this by simply getting the average number of points that fall into each bin, defined as
 
 $$
-\widehat{p}_i = \frac{1}{n}\sum_{m=1}^{n}\mathbb{I}_{B_i}(x_m)
+\widehat{p}_i = \frac{1}{n}\sum_{m=1}^{n}\indicator_{B_i}(x_m)
 $$
 
-where $\mathbb{I}$ is the indicator function.
+where $\indicator$ is the indicator function.
 
 With all of this, we can now define our histogram to be the function
 
 $$
-\widehat{f}_n(x) = \sum_{i=1}^m \widehat{p}_i\mathbb{I}_{B_i}(x).
+\widehat{f}_n(x) = \sum_{i=1}^m \widehat{p}_i\indicator_{B_i}(x).
 $$
 
 How fun! I bet you've never thought about histograms this way before!
@@ -133,19 +133,19 @@ There are four main kernels that are used in practice: the uniform kernel, the t
 The uniform kernel is given by
 
 $$
-K(x) = \frac{1}{2}\mathbb{I}_{[-1,1]}(x),
+K(x) = \frac{1}{2}\indicator_{[-1,1]}(x),
 $$
 
 the triangular kernel is given by
 
 $$
-K(x) = (1-|x|)\mathbb{I}_{[-1,1]}(x),
+K(x) = (1-|x|)\indicator_{[-1,1]}(x),
 $$
 
 the Epanechnikov kernel is given by
 
 $$
-K(x) = \frac{3}{4}(1-x^2)\mathbb{I}_{[-1,1]}(x),
+K(x) = \frac{3}{4}(1-x^2)\indicator_{[-1,1]}(x),
 $$
 
 and the Gaussian kernel is given by

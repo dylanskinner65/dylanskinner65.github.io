@@ -1,6 +1,6 @@
 import ReactMarkdown from "react-markdown";
-import rehypeKatex from "rehype-katex";
 import remarkMath from "remark-math";
+import { rehypeMath } from "@/registry/rehype-math";
 
 interface MarkdownTextProps {
 	content: string;
@@ -22,7 +22,7 @@ export function MarkdownText({
 		<Component className={className}>
 			<ReactMarkdown
 				remarkPlugins={[remarkMath]}
-				rehypePlugins={[rehypeKatex]}
+				rehypePlugins={[rehypeMath]}
 				components={{
 					// If inline is true, we don't want the default <p> wrapper to break styling
 					p: ({ children }) => (inline ? children : <p>{children}</p>),
