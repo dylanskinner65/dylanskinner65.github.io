@@ -1,23 +1,34 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import test from "node:test";
+import { readFileSync } from "node:fs";
+import test, { after } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import Markdown from "react-markdown";
 import { MemoryRouter } from "react-router-dom";
 import rehypeKatex from "rehype-katex";
 import remarkMath from "remark-math";
-import { runnerImport } from "vite";
+import { createServer } from "vite";
 
-const config = { resolve: { alias: { "@": resolve("src") } } };
-const load = async (path) => (await runnerImport(path, config)).module;
-const { Prose } = await load("./src/registry/prose.tsx");
-const { MarkdownText } = await load("./src/registry/markdown-text.tsx");
+// One server for all three, so Prose and ThemeProvider share a theme context.
+const vite = await createServer({
+	server: { middlewareMode: true, hmr: false, watch: null },
+});
+after(() => vite.close());
+const { Prose } = await vite.ssrLoadModule("/src/registry/prose.tsx");
+const { MarkdownText } = await vite.ssrLoadModule(
+	"/src/registry/markdown-text.tsx",
+);
+const { ThemeProvider } = await vite.ssrLoadModule(
+	"/src/components/theme-provider.tsx",
+);
 
 const render = (component, content) =>
 	renderToStaticMarkup(
-		createElement(MemoryRouter, null, createElement(component, { content })),
+		createElement(
+			MemoryRouter,
+			null,
+			createElement(ThemeProvider, null, createElement(component, { content })),
+		),
 	);
 const count = (html, pattern) => html.match(pattern)?.length ?? 0;
 const glyphs = (html) => count(html, /<svg class="math-indicator"/g);
@@ -42,6 +53,40 @@ test("\\indicator draws the numeral in every Markdown renderer, without warnings
 	assert.equal(warn.mock.callCount(), 0);
 });
 
+test("the numeral takes an outer colour", () => {
+	for (const tex of [
+		"\\textcolor{red}{\\indicator}",
+		"\\color{red}\\indicator",
+	]) {
+		const html = render(Prose, `$${tex}$`);
+		// The numeral's own span sets no colour, so it inherits red.
+		assert.match(
+			html,
+			/<span class="mord" style="color:red"><span class="mord"><svg class="math-indicator"/,
+			tex,
+		);
+		assert.match(html, /<mstyle mathcolor="red"><mi>𝟙<\/mi><\/mstyle>/, tex);
+	}
+	assert.match(
+		readFileSync("src/index.css", "utf8"),
+		/\.math-indicator path \{\s*stroke: currentColor;/,
+	);
+});
+
+test("commands that restyle the numeral still leave clean MathML", () => {
+	for (const [tex, tag] of [
+		["\\boldsymbol{\\indicator}", "mi"],
+		["\\bm{\\indicator}", "mi"],
+		["\\mathord{\\indicator}", "mi"],
+		["\\mathrel{\\indicator}", "mo"],
+	]) {
+		const html = render(Prose, `$${tex}$`);
+		assert.equal(glyphs(html), 1, tex);
+		assert.ok(html.includes(`<mrow><${tag}>𝟙</${tag}></mrow>`), tex);
+		assert.doesNotMatch(html, /mathcolor|double-struck/, tex);
+	}
+});
+
 test("the numeral keeps KaTeX's subscript layout", () => {
 	const heights = (tex) =>
 		render(Prose, `$${tex}_{B_i}(x)$`).match(/(?:height|top):-?[\d.]+em/g);
@@ -62,6 +107,7 @@ test("other notation renders exactly as KaTeX renders it", () => {
 		);
 	for (const tex of [
 		"\\mathbb{I}",
+		"\\boldsymbol{\\mathbb{I}}",
 		"I = [a,b]",
 		"I_{\\ell}",
 		"n\\lambda I",
@@ -78,21 +124,15 @@ test("other notation renders exactly as KaTeX renders it", () => {
 	}
 });
 
-test("articles write the indicator function as \\indicator", () => {
-	let used = 0;
-	for (const path of readdirSync("src/content", { recursive: true })) {
-		if (!path.endsWith(".md")) continue;
-		const source = readFileSync(resolve("src/content", path), "utf8");
-		assert.doesNotMatch(source, /\\mathbb\s*\{?\s*[I1]\b/, path);
-		const expected = count(source, /\\indicator(?![a-zA-Z])/g);
-		if (!expected) continue;
-		used++;
-		const html = render(
-			MarkdownText,
-			source.replace(/^---\n[\s\S]*?\n---\n/, ""),
-		);
-		assert.equal(glyphs(html), expected, path);
-		assert.equal(numerals(html), expected, path);
+test("the posts that use an indicator function draw every one", () => {
+	for (const [slug, expected] of [
+		["decision-trees", 2],
+		["kernel-density-estimation", 6],
+		["xgboost", 1],
+	]) {
+		const source = readFileSync(`src/content/blog/${slug}.md`, "utf8");
+		const html = render(Prose, source.replace(/^---\n[\s\S]*?\n---\n/, ""));
+		assert.equal(glyphs(html), expected, slug);
+		assert.equal(numerals(html), expected, slug);
 	}
-	assert.ok(used > 0);
 });

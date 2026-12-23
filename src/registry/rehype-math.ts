@@ -41,11 +41,12 @@ export function rehypeMath() {
 			if (!parent || index === undefined) return;
 			const { className, mathcolor, style } = node.properties;
 
-			// What screen readers get: a real 𝟙 in the MathML.
-			if (node.tagName === "mstyle" && mathcolor === TAG) {
+			// What screen readers get: a real 𝟙 in the MathML. KaTeX puts the tag
+			// on an mstyle, or on the mi or mo that \boldsymbol or \mathrel makes.
+			if (mathcolor === TAG) {
 				parent.children[index] = {
 					type: "element",
-					tagName: "mi",
+					tagName: node.tagName === "mo" ? "mo" : "mi",
 					properties: {},
 					children: [{ type: "text", value: "𝟙" }],
 				};
