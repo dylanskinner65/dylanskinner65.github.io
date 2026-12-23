@@ -108,3 +108,36 @@ test("KDE keeps three jump targets available while loading and preserves the ori
 	assert.match(html, /So we know that our optimal number of bins is 14!/);
 	assert.match(html, /kde\.ipynb/);
 });
+
+test("Decision Trees draws each diagram beside its paragraph and keeps the original data", () => {
+	const content = readFileSync(
+		"src/content/blog/decision-trees.md",
+		"utf8",
+	).replace(/^---[\s\S]*?\n---\n/, "");
+	const html = renderToStaticMarkup(
+		createElement(MemoryRouter, {}, createElement(Prose, { content })),
+	);
+	assert.deepEqual(
+		[...html.matchAll(/<figure id="(figure-\d+)"/g)].map((m) => m[1]),
+		["figure-1", "figure-2", "figure-3"],
+	);
+	assert.equal(html.match(/Loading interactive figure/g)?.length, 16);
+	assert.equal(html.match(/<summary\b/g)?.length, 12);
+	// The first two tables and the new patient stay open. So does the sklearn tree.
+	assert.equal(html.match(/<table\b/g)?.length, 3);
+	assert.equal(html.match(/<img\b/g)?.length, 1);
+	assert.match(html, /<img src="[^"]*\/decision-tree-image\.png"/);
+	assert.doesNotMatch(
+		html,
+		/<pre\b|:::tree|:::disclosure|:::code-tabs|katex-error/,
+	);
+	const after = (view) =>
+		content.split(`:::tree{view="${view}"}`)[0].trim().split("\n").pop();
+	assert.match(after("patient-1"), /^Looking patient 1,/);
+	assert.match(after("patient-2"), /^Looking at patient 2,/);
+	assert.match(after("patient-3"), /^Now, moving on to patient 3,/);
+	assert.match(after("sort"), /^Continuing this process/);
+	assert.match(after("final"), /our final decision tree is$/);
+	assert.match(after("trace"), /^We can run this individual/);
+	assert.match(html, /decision-trees\.ipynb/);
+});

@@ -32,9 +32,11 @@ import {
 import { CopyButton } from "@/registry/copy-button";
 import type { View } from "@/registry/descent/model";
 import type { KdeView } from "@/registry/kde/kde";
+import type { TreeView } from "@/registry/tree/tree";
 
 const DescentFigure = lazy(() => import("@/registry/descent/descent-figure"));
 const Kde = lazy(() => import("@/registry/kde/kde"));
+const Tree = lazy(() => import("@/registry/tree/tree"));
 
 // Isolate each lazy figure so a missing bundle or a render failure leaves
 // the article and its original examples available.
@@ -71,10 +73,19 @@ const kdeLayout = {
 	bandwidth: { id: "figure-3", height: "h-[43rem] md:h-[41rem]" },
 } satisfies Record<KdeView, { id?: string; height: string }>;
 
-function KdeBlock({ view }: { view?: KdeView }) {
-	if (!view || !Object.hasOwn(kdeLayout, view)) return null;
-	const { id, height } = kdeLayout[view];
-	const content = (
+// The heading inside a figure names it, so the fallback message keeps its id.
+function LazyFigure({
+	view,
+	id,
+	height,
+	children,
+}: {
+	view: string;
+	id?: string;
+	height: string;
+	children: React.ReactNode;
+}) {
+	return (
 		<Suspense
 			fallback={
 				<div
@@ -87,14 +98,23 @@ function KdeBlock({ view }: { view?: KdeView }) {
 		>
 			<FigureBoundary
 				key={view}
-				optional={!id}
+				optional={view === "index"}
 				headingId={id ? `${id}-heading` : undefined}
 			>
-				<Kde view={view} />
+				{children}
 			</FigureBoundary>
 		</Suspense>
 	);
-	return id ? (
+}
+
+function NumberedFigure({
+	id,
+	children,
+}: {
+	id: string;
+	children: React.ReactNode;
+}) {
+	return (
 		<figure
 			id={id}
 			data-scroll="start"
@@ -102,10 +122,56 @@ function KdeBlock({ view }: { view?: KdeView }) {
 			tabIndex={-1}
 			className="@container scroll-mt-4 border-y pb-4 text-sm tabular-nums focus-visible:outline-2 focus-visible:outline-ring"
 		>
-			{content}
+			{children}
 		</figure>
-	) : (
-		content
+	);
+}
+
+function KdeBlock({ view }: { view?: KdeView }) {
+	if (!view || !Object.hasOwn(kdeLayout, view)) return null;
+	const { id, height } = kdeLayout[view];
+	const content = (
+		<LazyFigure view={view} id={id} height={height}>
+			<Kde view={view} />
+		</LazyFigure>
+	);
+	return id ? <NumberedFigure id={id}>{content}</NumberedFigure> : content;
+}
+
+const treeLayout = {
+	index: { id: undefined, height: "h-28 md:h-32" },
+	"patient-1": { id: undefined, height: "h-56" },
+	"patient-2": { id: undefined, height: "h-48" },
+	"patient-3": { id: undefined, height: "h-48" },
+	sort: { id: undefined, height: "h-[26rem] md:h-[22.5rem]" },
+	male: { id: undefined, height: "h-56" },
+	smokes: { id: undefined, height: "h-56" },
+	exercises: { id: undefined, height: "h-56" },
+	gini: { id: "figure-1", height: "h-[40.5rem] md:h-[36rem]" },
+	"first-split": { id: undefined, height: "h-40" },
+	"second-male": { id: undefined, height: "h-72" },
+	"second-smokes": { id: undefined, height: "h-72" },
+	"second-exercises": { id: undefined, height: "h-72" },
+	final: { id: undefined, height: "h-[16.5rem]" },
+	trace: { id: "figure-2", height: "h-[38.5rem] md:h-[37.25rem]" },
+	overfit: { id: "figure-3", height: "h-[40rem] md:h-[38rem]" },
+} satisfies Record<TreeView, { id?: string; height: string }>;
+
+function TreeBlock({ view }: { view?: TreeView }) {
+	if (!view || !Object.hasOwn(treeLayout, view)) return null;
+	const { id, height } = treeLayout[view];
+	const content = (
+		<LazyFigure view={view} id={id} height={height}>
+			<Tree view={view} />
+		</LazyFigure>
+	);
+	if (id) return <NumberedFigure id={id}>{content}</NumberedFigure>;
+	if (view === "index") return content;
+	// Diagrams between paragraphs stay within the reading column.
+	return (
+		<figure className="mx-auto w-full max-w-[64ch] tabular-nums">
+			<div className="@container text-sm">{content}</div>
+		</figure>
 	);
 }
 
@@ -294,12 +360,14 @@ interface CompareDirectiveProps {
 
 const markdownComponents: Components & {
 	kde: React.FC<{ view?: KdeView }>;
+	tree: React.FC<{ view?: TreeView }>;
 	descent: React.FC<{ view?: View }>;
 	disclosure: React.FC<DisclosureProps>;
 	"code-tabs": React.FC<CodeTabsDirectiveProps>;
 	compare: React.FC<CompareDirectiveProps>;
 } = {
 	kde: KdeBlock,
+	tree: TreeBlock,
 	disclosure: Disclosure,
 	descent: ({ view }) =>
 		view && ["surface", "momentum", "compare"].includes(view) ? (
