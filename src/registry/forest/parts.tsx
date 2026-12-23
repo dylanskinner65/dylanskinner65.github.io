@@ -1,5 +1,5 @@
 import { ArrowRight, RotateCcw, Shuffle } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { seeds } from "@/registry/forest/model";
 import { useSession } from "@/registry/forest/session";
@@ -28,8 +28,17 @@ export function Frame({
 	caption: ReactNode;
 	next?: { label: string; click?: () => void };
 }) {
+	// A new sample changes several captions. Only announce the one being used.
+	const [focused, setFocused] = useState(false);
 	return (
-		<div className="mx-auto max-w-190 pt-3 @lg:pt-4">
+		<div
+			className="mx-auto max-w-190 pt-3 @lg:pt-4"
+			onFocusCapture={() => setFocused(true)}
+			onBlurCapture={(event) => {
+				if (!event.currentTarget.contains(event.relatedTarget))
+					setFocused(false);
+			}}
+		>
 			<div className="flex items-center justify-between gap-1 mb-2">
 				<h2
 					id={`figure-${number}-heading`}
@@ -53,7 +62,11 @@ export function Frame({
 			</div>
 			{children}
 			<div className="mt-4 border-t pt-3 text-sm leading-relaxed text-muted-foreground">
-				<div className="text-pretty" aria-live="polite" aria-atomic="true">
+				<div
+					className="text-pretty"
+					aria-live={focused ? "polite" : "off"}
+					aria-atomic="true"
+				>
 					<strong className="font-semibold text-foreground">
 						Figure {number}.
 					</strong>{" "}

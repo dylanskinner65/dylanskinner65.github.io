@@ -132,11 +132,14 @@ function NumberedFigure({
 
 const forestLayout = {
 	index: { id: undefined, height: "h-24 md:h-32" },
-	sample: { id: "figure-1", height: "h-[39rem]" },
-	grow: { id: "figure-2", height: "h-[42rem]" },
-	vote: { id: "figure-3", height: "h-[39rem]" },
-	oob: { id: "figure-4", height: "h-[38rem]" },
-	digits: { id: "figure-5", height: "h-[38rem]" },
+	sample: {
+		id: "figure-1",
+		height: "h-[38rem] md:h-[35.75rem] lg:h-[34.5rem]",
+	},
+	grow: { id: "figure-2", height: "h-[40.5rem] md:h-[38.75rem]" },
+	vote: { id: "figure-3", height: "h-[35.5rem] md:h-[36rem]" },
+	oob: { id: "figure-4", height: "h-[36rem] md:h-[36.5rem] lg:h-[35rem]" },
+	digits: { id: "figure-5", height: "h-[38rem] md:h-[37.5rem] lg:h-[36rem]" },
 } satisfies Record<ForestView, { id?: string; height: string }>;
 
 function ForestBlock({ view }: { view?: ForestView }) {
