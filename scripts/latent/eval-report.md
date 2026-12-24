@@ -5,13 +5,13 @@ search uses a static Model2Vec table that runs in the browser. This compares whi
 each static variant ranks highest against bge-base, at the document level.
 
 Corpus: 35 documents, 270 sections. Shipped search model: `potion-8M-128`.
-t-SNE: perplexity 15, 1000 iterations, final KL 0.213.
+t-SNE: perplexity 15, 1000 iterations, final KL 0.221.
 
 | variant | top-1 agrees | bge top-1 in top 3 | overlap of top 5 |
 |---|---|---|---|
 | potion-2M | 90% | 97% | 61% |
 | potion-8M-128 | 93% | 100% | 65% |
-| potion-8M | 93% | 100% | 64% |
+| potion-8M | 93% | 100% | 63% |
 
 ## Per-query top 3 (bge-base vs `potion-8M-128`)
 
@@ -25,12 +25,12 @@ t-SNE: perplexity 15, 1000 iterations, final KL 0.213.
 | bellman equation value function | Introduction to Reinforcement Learning: the Markov Decision Process and the Bellman Equation<br>Proximal Policy Optimization: A Scenic Tour<br>Labor Economy Dynamics ODE Model | Introduction to Reinforcement Learning: the Markov Decision Process and the Bellman Equation<br>Maximum Likelihood Estimation<br>Creating One-Factor ANOVA Tables in R |
 | reinforcement learning for knot theory | Using Deep Reinforcement Learning to Generate Slice Surfaces from Knots in Braid Notation<br>Deep Knots RL<br>Leveraging Deep Reinforcement Learning and Braid Representations to Explore Knot Theory | Using Deep Reinforcement Learning to Generate Slice Surfaces from Knots in Braid Notation<br>Deep Knots RL<br>Leveraging Deep Reinforcement Learning and Braid Representations to Explore Knot Theory |
 | momentum and nesterov acceleration | Gradient Descent<br>Deep Knots RL<br>A Gentle Introduction and Mathematical Foundations of XGBoost | Gradient Descent<br>MLB Pitch Predictor<br>Labor Economy Dynamics ODE Model |
-| convex optimization in python | Convex Linear Optimization Using CVXPY<br>A Gentle Introduction and Mathematical Foundations of XGBoost<br>Proximal Policy Optimization: A Scenic Tour | Convex Linear Optimization Using CVXPY<br>Gradient Descent<br>A Gentle Introduction and Mathematical Foundations of XGBoost |
+| convex optimization in python | Convex Linear Optimization Using CVXPY<br>Proximal Policy Optimization: A Scenic Tour<br>A Gentle Introduction and Mathematical Foundations of XGBoost | Convex Linear Optimization Using CVXPY<br>Gradient Descent<br>A Gentle Introduction and Mathematical Foundations of XGBoost |
 | newton's method and line search | A Gentle Introduction and Mathematical Foundations of XGBoost<br>Gradient Descent<br>Convex Linear Optimization Using CVXPY | A Gentle Introduction and Mathematical Foundations of XGBoost<br>Gradient Descent<br>Convex Linear Optimization Using CVXPY |
 | how does xgboost work | A Gentle Introduction and Mathematical Foundations of XGBoost<br>Gradient Boosting in Machine Learning<br>NHL Live Win Predictor | A Gentle Introduction and Mathematical Foundations of XGBoost<br>NHL Live Win Predictor<br>Kernel Density Estimation |
-| random forest bagging | Random Forests for Classification<br>Gradient Boosting in Machine Learning<br>A Gentle Introduction and Mathematical Foundations of XGBoost | Random Forests for Classification<br>Gradient Boosting in Machine Learning<br>A Gentle Introduction and Mathematical Foundations of XGBoost |
+| random forest bagging | Random Forests for Classification<br>Gradient Boosting in Machine Learning<br>Decision Trees for Classification | Random Forests for Classification<br>Gradient Boosting in Machine Learning<br>A Gentle Introduction and Mathematical Foundations of XGBoost |
 | splitting criteria gini entropy | Decision Trees for Classification<br>A Gentle Introduction and Mathematical Foundations of XGBoost<br>Akaike and Bayesian Information Criterion | Decision Trees for Classification<br>Maximum Likelihood Estimation<br>Causal Inference with Graph Neural Networks |
-| boosting with weak learners | Gradient Boosting in Machine Learning<br>A Gentle Introduction and Mathematical Foundations of XGBoost<br>Random Forests for Classification | Gradient Boosting in Machine Learning<br>Gradient Descent<br>A Gentle Introduction and Mathematical Foundations of XGBoost |
+| boosting with weak learners | Gradient Boosting in Machine Learning<br>A Gentle Introduction and Mathematical Foundations of XGBoost<br>Random Forests for Classification | Gradient Boosting in Machine Learning<br>A Gentle Introduction and Mathematical Foundations of XGBoost<br>Gradient Descent |
 | least squares regression | Linear Regression<br>Feature Selection Using L1 Regularization and Stepwise Feature Removal<br>A Gentle Introduction and Mathematical Foundations of XGBoost | Linear Regression<br>Convex Linear Optimization Using CVXPY<br>Feature Selection Using L1 Regularization and Stepwise Feature Removal |
 | maximum likelihood estimator | Maximum Likelihood Estimation<br>Akaike and Bayesian Information Criterion<br>Kernel Density Estimation | Maximum Likelihood Estimation<br>NHL Live Win Predictor<br>Akaike and Bayesian Information Criterion |
 | model selection with AIC | Akaike and Bayesian Information Criterion<br>Feature Selection Using L1 Regularization and Stepwise Feature Removal<br>Tools as UX for the Model | Akaike and Bayesian Information Criterion<br>Choosing an Agent Framework<br>Feature Selection Using L1 Regularization and Stepwise Feature Removal |
@@ -45,5 +45,5 @@ t-SNE: perplexity 15, 1000 iterations, final KL 0.213.
 | baseball pitch prediction neural network | MLB Pitch Predictor<br>NHL Live Win Predictor<br>Causal Inference with Graph Neural Networks | MLB Pitch Predictor<br>Causal Inference with Graph Neural Networks<br>NHL Live Win Predictor |
 | object detection yolo | Trash Detector with YOLOv8<br>A Gentle Introduction and Mathematical Foundations of XGBoost<br>Gradient Boosting in Machine Learning | Trash Detector with YOLOv8<br>Random Forests for Classification<br>A Gentle Introduction and Mathematical Foundations of XGBoost |
 | graph neural networks for causality | Causal Inference with Graph Neural Networks<br>NHL Live Win Predictor<br>MLB Pitch Predictor | Causal Inference with Graph Neural Networks<br>NHL Live Win Predictor<br>Kernel Density Estimation |
-| differential equations economics model ⚠ | Labor Economy Dynamics ODE Model<br>Introduction to Reinforcement Learning: the Markov Decision Process and the Bellman Equation<br>A Gentle Introduction and Mathematical Foundations of XGBoost | Linear Regression<br>Labor Economy Dynamics ODE Model<br>A Gentle Introduction and Mathematical Foundations of XGBoost |
+| differential equations economics model ⚠ | Labor Economy Dynamics ODE Model<br>Introduction to Reinforcement Learning: the Markov Decision Process and the Bellman Equation<br>Proximal Policy Optimization: A Scenic Tour | Linear Regression<br>Labor Economy Dynamics ODE Model<br>A Gentle Introduction and Mathematical Foundations of XGBoost |
 | prime numbers spiral plot | Prime Spiral in Python<br>Deep Knots RL<br>Using Deep Reinforcement Learning to Generate Slice Surfaces from Knots in Braid Notation | Prime Spiral in Python<br>An Intersection of Theoretical Math and Deep RL<br>Kernel Density Estimation |
