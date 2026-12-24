@@ -1,3 +1,4 @@
+import { jumpToFigure } from "@/registry/figure-frame";
 import {
 	center,
 	nodes,
@@ -6,7 +7,7 @@ import {
 	tally,
 	treeNumbers,
 } from "@/registry/forest/model";
-import { Frame, jumpToFigure, Steps } from "@/registry/forest/parts";
+import { Frame, Steps } from "@/registry/forest/parts";
 import { useSession } from "@/registry/forest/session";
 import {
 	Branch,
