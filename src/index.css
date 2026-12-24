@@ -208,6 +208,21 @@ body {
 	display: block !important;
 }
 
+/* KaTeX groups terms into unbreakable bases. Let the chained equalities
+   wrap between those bases, leaving space for the limits on the sums. */
+.boosting-article > .katex-display > .katex > .katex-html {
+	white-space: normal;
+	text-wrap: balance;
+}
+.boosting-article > .katex-display .base:has(.mop) {
+	padding-block: 0.4em;
+}
+@media (width < 40rem) {
+	.boosting-article > .katex-display > .katex {
+		font-size: 1em;
+	}
+}
+
 /* The \indicator numeral (src/registry/rehype-math.ts). KaTeX stretches and fills any svg inside it; this one sits in the line like a letter. */
 .katex .math-indicator {
 	position: static;

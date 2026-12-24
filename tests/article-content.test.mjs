@@ -165,3 +165,28 @@ test("Random Forests places five lazy figures among the original examples", () =
 	assert.match(html, /confusion-matrix\.png/);
 	assert.match(html, /random-forests\.ipynb/);
 });
+
+test("boosting article keeps the derivation, GIF, notebook and five figure targets", () => {
+	const article = readFileSync("src/content/blog/gradient-boosting.md", "utf8");
+	assert.equal(article.match(/^```python$/gm)?.length, 8);
+	assert.doesNotMatch(article, /88 minutes|10\.9 seconds|100 trees for both/);
+	assert.match(
+		article,
+		/10 minutes and 36 seconds per fit.*1\.36 seconds per fit/,
+	);
+	const content = article
+		.replace(/^---[\s\S]*?\n---\n/, "")
+		.replace(/:::code-tabs[^\n]*\n[\s\S]*?\n:::/g, "");
+	const html = renderToStaticMarkup(
+		createElement(MemoryRouter, {}, createElement(Prose, { content })),
+	);
+	assert.deepEqual(
+		[...html.matchAll(/<figure id="(figure-\d+)"/g)].map((m) => m[1]),
+		["figure-1", "figure-2", "figure-3", "figure-4", "figure-5"],
+	);
+	assert.equal(html.match(/Loading interactive figure/g)?.length, 6);
+	assert.doesNotMatch(html, /:::boosting|katex-error/);
+	assert.match(html, /agif13\.gif/);
+	assert.match(html, /few-faces\.png/);
+	assert.match(html, /gradient-boosting\.ipynb/);
+});

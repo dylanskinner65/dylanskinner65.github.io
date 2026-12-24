@@ -103,6 +103,11 @@ export function CodeTabs({
 									fontStyle: "italic",
 									color: "var(--muted-foreground)",
 								},
+								// One Light’s green has only 3.2:1 contrast on the code card.
+								...(resolvedTheme === "light" && {
+									string: { color: "var(--illustration-3)" },
+									builtin: { color: "var(--illustration-3)" },
+								}),
 								number: { color: "var(--accent-foreground)" },
 								boolean: { color: "var(--accent-foreground)" },
 							}}

@@ -22,6 +22,9 @@ import {
 	oneLight,
 	SyntaxHighlighter,
 } from "@/lib/syntax-highlighting";
+import { AnimatedImage } from "@/registry/animated-image";
+import type { BoostingView } from "@/registry/boosting/boosting";
+import { BoostingSession } from "@/registry/boosting/session";
 import { CodeTabs } from "@/registry/code-tabs";
 import {
 	Compare,
@@ -37,6 +40,7 @@ import { rehypeMath } from "@/registry/rehype-math";
 import type { TreeView } from "@/registry/tree/tree";
 
 const DescentFigure = lazy(() => import("@/registry/descent/descent-figure"));
+const Boosting = lazy(() => import("@/registry/boosting/boosting"));
 const Forest = lazy(() => import("@/registry/forest/forest"));
 const Kde = lazy(() => import("@/registry/kde/kde"));
 const Tree = lazy(() => import("@/registry/tree/tree"));
@@ -128,6 +132,26 @@ function NumberedFigure({
 			{children}
 		</figure>
 	);
+}
+
+const boostingLayout = {
+	index: { id: undefined, height: "h-24 md:h-32" },
+	residuals: { id: "figure-1", height: "h-[40rem] md:h-[39.5rem]" },
+	ensemble: { id: "figure-2", height: "h-[41rem] md:h-[39.25rem]" },
+	rate: { id: "figure-3", height: "h-[43.5rem] md:h-[43.25rem]" },
+	weights: { id: "figure-4", height: "h-[38.5rem] md:h-[37rem]" },
+	faces: { id: "figure-5", height: "h-[40.5rem] md:h-[34.75rem]" },
+} satisfies Record<BoostingView, { id?: string; height: string }>;
+
+function BoostingBlock({ view }: { view?: BoostingView }) {
+	if (!view || !Object.hasOwn(boostingLayout, view)) return null;
+	const { id, height } = boostingLayout[view];
+	const content = (
+		<LazyFigure view={view} id={id} height={height}>
+			<Boosting view={view} />
+		</LazyFigure>
+	);
+	return id ? <NumberedFigure id={id}>{content}</NumberedFigure> : content;
 }
 
 const forestLayout = {
@@ -386,6 +410,7 @@ interface CompareDirectiveProps {
 }
 
 const markdownComponents: Components & {
+	boosting: React.FC<{ view?: BoostingView }>;
 	forest: React.FC<{ view?: ForestView }>;
 	kde: React.FC<{ view?: KdeView }>;
 	tree: React.FC<{ view?: TreeView }>;
@@ -394,6 +419,7 @@ const markdownComponents: Components & {
 	"code-tabs": React.FC<CodeTabsDirectiveProps>;
 	compare: React.FC<CompareDirectiveProps>;
 } = {
+	boosting: BoostingBlock,
 	forest: ForestBlock,
 	kde: KdeBlock,
 	tree: TreeBlock,
@@ -496,15 +522,18 @@ const markdownComponents: Components & {
 			{children}
 		</li>
 	),
-	img: ({ src, alt, id, title }) => (
-		<img
-			src={src}
-			alt={alt}
-			id={id}
-			title={title}
-			className="mx-auto h-auto w-full max-w-3xl"
-		/>
-	),
+	img: ({ src, alt, id, title }) =>
+		src?.endsWith(".gif") && id === "vector-field" ? (
+			<AnimatedImage src={src} alt={alt ?? ""} />
+		) : (
+			<img
+				src={src}
+				alt={alt}
+				id={id}
+				title={title}
+				className="mx-auto h-auto w-full max-w-3xl"
+			/>
+		),
 	table: ({ children }) => (
 		<Card className="not-prose my-6 w-full py-2 md:my-12">
 			<Table>{children}</Table>
@@ -613,11 +642,16 @@ const markdownComponents: Components & {
  */
 export function Prose({ content }: { content: string }) {
 	const hasForest = content.includes(":::forest");
+	const hasBoosting = content.includes(":::boosting");
 	// Fit the out-of-bag equation in a 320px viewport without horizontal scrolling.
 	const article = (
 		<div
 			className={
-				hasForest ? "prose max-[360px]:[&>.katex-display]:text-sm" : "prose"
+				hasBoosting
+					? "prose boosting-article"
+					: hasForest
+						? "prose max-[360px]:[&>.katex-display]:text-sm"
+						: "prose"
 			}
 		>
 			<ReactMarkdown
@@ -634,5 +668,6 @@ export function Prose({ content }: { content: string }) {
 			</ReactMarkdown>
 		</div>
 	);
+	if (hasBoosting) return <BoostingSession>{article}</BoostingSession>;
 	return hasForest ? <ForestSession>{article}</ForestSession> : article;
 }
