@@ -22,6 +22,7 @@ interface CodeTabsProps {
 	 * groups on one page don't flip together. Defaults to the classic
 	 * "lang" key used by the single-group case. */
 	paramKey?: string;
+	wrap?: boolean;
 }
 
 const DEFAULT_LANG = "python";
@@ -30,6 +31,7 @@ const DEFAULT_QUERY_PARAM = "lang";
 export function CodeTabs({
 	blocks,
 	paramKey = DEFAULT_QUERY_PARAM,
+	wrap = false,
 }: CodeTabsProps) {
 	const [searchParams, setSearchParams] = useSearchParams();
 	const { resolvedTheme } = useTheme();
@@ -82,9 +84,30 @@ export function CodeTabs({
 					<TabsContent key={block.lang} value={block.lang}>
 						<SyntaxHighlighter
 							language={block.lang}
-							style={resolvedTheme === "dark" ? oneDark : oneLight}
+							wrapLongLines={wrap}
+							lineProps={
+								wrap
+									? {
+											style: {
+												display: "block",
+												paddingInlineStart: "2ch",
+												textIndent: "-2ch",
+												overflowWrap: "anywhere",
+											},
+										}
+									: undefined
+							}
+							style={{
+								...(resolvedTheme === "dark" ? oneDark : oneLight),
+								comment: {
+									fontStyle: "italic",
+									color: "var(--muted-foreground)",
+								},
+								number: { color: "var(--accent-foreground)" },
+								boolean: { color: "var(--accent-foreground)" },
+							}}
 							customStyle={{
-								padding: "1.5rem",
+								padding: wrap ? "1rem" : "1.5rem",
 								background: "transparent",
 								fontSize: "0.85rem",
 								lineHeight: "1.7",

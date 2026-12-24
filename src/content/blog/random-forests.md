@@ -8,12 +8,10 @@ quoteAuthor: "James Lovelock"
 category: "Algorithms & Optimization"
 ---
 
-Random forests is a powerful machine learning algorithm with a foundation in decision trees. In this blog post, we will discuss how random forests work for classification, and we will work through an example of building a random forest for classification using the Python library `sklearn`.
+:::forest{view="index"}
+:::
 
-<figure>
-    <img src="/media/blog/random-forests/forest-image.webp" alt="Cool forest." />
-    <figcaption>Photo by <a href="https://unsplash.com/@jplenio?utm_content=creditCopyText&utm_medium=referral&utm_source=unsplash">Johannes Plenio</a> on <a href="https://unsplash.com/photos/green-grass-field-with-trees-during-daytime-Z6E4rJemy24?utm_content=creditCopyText&utm_medium=referral&utm_source=unsplash">Unsplash</a></figcaption>
-</figure>
+Random forests is a powerful machine learning algorithm with a foundation in decision trees. In this blog post, we will discuss how random forests work for classification, and we will work through an example of building a random forest for classification using the Python library `sklearn`.
 
 ### TL;DR
 
@@ -28,6 +26,9 @@ One important aspect of random forests is that we are trying to create a set of 
 Recall from the TLDR section that bagging is when we train each tree on a different subset of the data. The naïve way to do this is to simply remove $p$ data points from the dataset, and use the remaining $n-p$ points to train our decision tree. (This can actually be very helpful because we can use the $p$ points not used to train the tree to test the tree and get error estimation.) But finding the optimal $p$ is tricky. If we make $p$ too small, then our trees will be trained on a majority of the same data and thus be highly correlated. If we make $p$ too large, then our trees will be trained on very small subsets of the data which will produce trees with high bias on the full training set (i.e., the trees will not generalize well to the full data set). The solution to this problem is bagging!
 
 The idea of bagging is repeatively sample $n$ data points from our dataset (with replacement), and training a decision tree based on this sample. We can then do this processes $B$ times to create $B$ decision trees trained on a different subset of the data. This is bagging!
+
+:::forest{view="sample"}
+:::
 
 Some advantages of bagging are that it reduces variances, is robust against outliers, and is easy to parallelize. One problem it presents, however, is that it might not use all the data. But, as mentioned above, every data point that is not used to train a tree can be used to test the tree! (This is called *out-of-bag* or *OoB* error estimation.)
 
@@ -49,6 +50,9 @@ In order to reduce the correlation between our trees, we can train each tree on 
 
 Initially proposed in 1996 by [Yali Amit and Donald Geeman](https://galton.uchicago.edu/~amit/Papers/shape_rec.pdf), attribute bagging is very similar to bagging, only instead of randomly selecting $n$ data points from our dataset for each tree, we randomly select $m$ features from our dataset for each *node*. Thus, each node in our tree is trained on a different subset of features. This can not only greatly reduce the correlation between our trees, it also can reduce the computational and temporal cost of building our trees. If we have $M$ features to consider with $M$ being quite later, reducing that to $m < M$ features allows us to build our trees much faster! 
 
+:::forest{view="grow"}
+:::
+
 ### Random Forest Classifier
 
 Now that we have discussed bagging and attribute bagging, we can now discuss random forests. Very simply, a random forest is a collection of decision trees built with both bagging and attribute bagging. The combination of these two ideas allow us to create decision trees that are even more independent of each other, compared with decision trees built for bagging or attribute bagging alone. Because of this reason, random forests often outperform trees that *are* built with bagging or attribute bagging alone.
@@ -56,6 +60,9 @@ Now that we have discussed bagging and attribute bagging, we can now discuss ran
 Here is the main idea of the random forests algorithm:
 
 Start by determining to build $B$ trees and select $m$ features for each node in our tree. Select $n$ data points from our dataset (with replacement) to train our tree on. Start at the root node. Select $m$ features from our dataset (without replacement) to train our node on. Split our node on the feature that minimizes our spliting criterion index. Repeat this process for each node until we reach a leaf node. Repeat this process $B$ times. When we want to predict a new data point, run the data point through each tree in our forest, and take the majority vote of the predictions.
+
+:::forest{view="vote"}
+:::
 
 One very nice thing about decision trees is that both the strength $s$ and average correlation $\bar{\rho}$ go down when the number of features we select at each node $m$ goes down. In this case, we define the average correction to be
 
@@ -80,6 +87,9 @@ $$
 As mentioned above, we can use the points *not* used to create a tree to evaluate how well the tree predicts our data, producing the OoB error estimate. Let's talk real quick about how we might do this.
 
 Once we train our random forest algorithm, we get our ensamble classifier $F$. To get our OoB estimate, we start by looking at tree $1$ in the forest. Get every data point $\{\textbf{x}_i\}_{i=1}^n$ that was *not* used to train tree $1$. Run each data point through tree $1$ and get the prediction $\hat{y}_i$ for each data point. Use those predictions and the actual values $\{y_i\}_{i=1}^n$ to calculate the error estimate for tree $1$ using whichever error function you desire. Continue this process iteratively for each tree in the forest. Once you have the error estimate for each tree, average them together to get the OoB error estimate for the random forest. 
+
+:::forest{view="oob"}
+:::
 
 Another way to think about this (with more mathematical notation), if $i$ represents the index of a data point, let OoB$(i)$ represent the set of tree that did not use data point $\boldsymbol{x}_i$ to train. We can calculate the error estimate for data point $\textbf{x}_i$ as
 
@@ -107,11 +117,11 @@ Most of the ways to reduce overfitting in random forests are the same as the way
 
 ### Building a Random Forest in Python
 
-Now that we have discussed the theory behind random forests, we will now work through an example of building a random forest in Python. To do this, we will be utilizing the `RandomForestClassifier` function from the `sklearn` library, using the `mnist` dataset.
+Now that we have discussed the theory behind random forests, we will now work through an example of building a random forest in Python. To do this, we will be utilizing the `RandomForestClassifier` function from the `sklearn` library, using the handwritten digits dataset from `load_digits`.
 
 Start by loading the necessary libraries and the data.
 
-:::code-tabs
+:::code-tabs{wrap="true"}
 ```python
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.datasets import load_digits
@@ -122,14 +132,14 @@ from sklearn.model_selection import train_test_split
 We can look at a few of the images in the dataset to get a feel for what we are working with.
 
 <figure>
-    <img src="/media/blog/random-forests/sample-digits.png" alt="MNIST images" />
+    <img src="/media/blog/random-forests/sample-digits.png" alt="Sample handwritten digits from scikit-learn’s digits dataset" />
 </figure>
 
 The images are quite grainy (they are only $8\times 8$ pixels), but we can still make out the numbers. Let's see how well a random forest can classify these images.
 
 First, we need to load in and split our data into training and testing sets. We will use $80\%$ of the data to train our model, and $20\%$ to test our model.
 
-:::code-tabs
+:::code-tabs{wrap="true"}
 ```python
 # Load in the data
 digits_X, digits_y = load_digits(return_X_y=True, as_frame=True)
@@ -141,7 +151,7 @@ X_train, X_test, y_train, y_test = train_test_split(digits_X, digits_y, test_siz
 
 Now that we have our data, we can build our random forest. Let's load in our classifier. We will just use a basic tree, making sure we set up our classifier to use bootstrapping and OoB error estimation.
 
-:::code-tabs
+:::code-tabs{wrap="true"}
 ```python
 # Load in the classifier
 rf = RandomForestClassifier(random_state=1, bootstrap=True, oob_score=True)
@@ -150,7 +160,7 @@ rf = RandomForestClassifier(random_state=1, bootstrap=True, oob_score=True)
 
 Now that we have our classifier, we can train it on our training data (keeping track of how long it takes to train).
 
-:::code-tabs
+:::code-tabs{wrap="true"}
 ```python
 %%timeit
 rf.fit(X_train, y_train)
@@ -160,7 +170,7 @@ rf.fit(X_train, y_train)
 
 Now that we have trained our classifier, we can see the `oob_score` of our classifier.
 
-:::code-tabs
+:::code-tabs{wrap="true"}
 ```python
 rf.oob_score_
 >>> 0.9721642310368824
@@ -169,7 +179,7 @@ rf.oob_score_
 
 This is a pretty good score! This means that our classifier correctly predicted the class of $97\%$ of the data points it did not use to train the model. Let's see how well our classifier does on the test data.
 
-:::code-tabs
+:::code-tabs{wrap="true"}
 ```python
 rf.score(X_test, y_test)
 >>> 0.9833333333333333
@@ -183,6 +193,9 @@ rf.score(X_test, y_test)
 </figure>
 
 From our confusion matrix, we cannot really see any classes that our classifier struggled with. It appears that our classifier did incorrectly predict a few $0$'s as $4$'s, and we can see where the comes from. But overall, our classifier did a pretty good job, especially considering how random forests does not seem like it would work for classifying images!
+
+:::forest{view="digits"}
+:::
 
 ### Conclusion
 
