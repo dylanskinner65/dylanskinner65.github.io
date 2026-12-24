@@ -14,7 +14,7 @@
     "perplexity": 15,
     "iters": 1000,
     "seed": 7,
-    "finalKL": 0.21738196825186654
+    "finalKL": 0.2129087772527503
   },
   "sources": {
     "src/content/blog/agents-are-just-a-while-loop.md": "8ff22c863a5339d97a3a033b314adfbb6fea254191a87af1cfa86044b6d1ddb6",
@@ -24,7 +24,7 @@
     "src/content/blog/convex-linear-opt-cvxpy.md": "fb767ef893bcb8913fcde5e965e5e9f9bb91e2cca96701b70b168bc80b952f34",
     "src/content/blog/decision-trees.md": "dcd2bf84fb1d8fb75834af9d6087a61733c26ed446ef637270ce8190f41f5b79",
     "src/content/blog/feature-selection-l1-aic.md": "35b3da6a627c2af950671c89b0edcbd24d0af8b67e864051cccb42949c854ba8",
-    "src/content/blog/gradient-boosting.md": "d3b1bd0652fe85fe7400fa32fcca78e7b8a72030eb1af2624379334464ab9f04",
+    "src/content/blog/gradient-boosting.md": "9602e1dd4dc87ffb152be29e589158b402ccde7948238dce14d3c09d52889aeb",
     "src/content/blog/gradient-descent.md": "e53830b9a6064cb478d967b962e90342838e1b21b04cf74337d416b087dcd255",
     "src/content/blog/intro-to-knots.md": "3db3661c3d21b0fd22929d69450662a758c3f39890ffa44b457fade229046ce1",
     "src/content/blog/kernel-density-estimation.md": "0386f0f5513a178df484d353ba21294b3e0df01ba76180ddd0a4eaf0ef10647b",

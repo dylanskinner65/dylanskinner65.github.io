@@ -206,7 +206,7 @@ rf.score(X_test, y_test)
 
 Now, this is interesting. The random forest model took significantly less time to train, and it performed better on the test set. This is not to say that gradient boosting is bad. In fact, gradient boosting is a very powerful technique. However, it is important to understand that gradient boosting is not always the best choice for classification tasks. In this case, random forests outperformed gradient boosting. In other cases (such as on the Fashion-MNIST dataset), I have seen gradient boosting outperform random forests. Gradient boosting should simply be another tool in your toolbox that you can use when you need it!
 
-If you’re interested in taking this further, [XGBoost](/blog/xgboost) and LightGBM both build on the idea of gradient boosting.
+Also, gradient boosting is pretty obsolete now. It was a great technique when it was first introduced, but now algorithms such as XGBoost and LightGBM are much better and faster than gradient boosting. I’ve since written a [blog post about XGBoost](/blog/xgboost).
 
 ### Conclusion
 
