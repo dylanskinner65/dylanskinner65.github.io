@@ -9,6 +9,7 @@ import {
 	SyntaxHighlighter,
 } from "@/lib/syntax-highlighting";
 import { CopyButton } from "@/registry/copy-button";
+import { renderNotebook } from "@/registry/notebook";
 
 interface CodeBlock {
 	lang: string;
@@ -23,6 +24,7 @@ interface CodeTabsProps {
 	 * "lang" key used by the single-group case. */
 	paramKey?: string;
 	wrap?: boolean;
+	notebook?: boolean;
 }
 
 const DEFAULT_LANG = "python";
@@ -32,6 +34,7 @@ export function CodeTabs({
 	blocks,
 	paramKey = DEFAULT_QUERY_PARAM,
 	wrap = false,
+	notebook = false,
 }: CodeTabsProps) {
 	const [searchParams, setSearchParams] = useSearchParams();
 	const { resolvedTheme } = useTheme();
@@ -78,12 +81,19 @@ export function CodeTabs({
 							</TabsTrigger>
 						))}
 					</TabsList>
-					<CopyButton text={activeBlock.code.trim()} />
+					<CopyButton
+						text={
+							notebook
+								? activeBlock.code.split("\n>>> ")[0].trim()
+								: activeBlock.code.trim()
+						}
+					/>
 				</div>
 				{blocks.map((block) => (
 					<TabsContent key={block.lang} value={block.lang}>
 						<SyntaxHighlighter
 							language={block.lang}
+							renderer={notebook ? renderNotebook : undefined}
 							wrapLongLines={wrap}
 							lineProps={
 								wrap

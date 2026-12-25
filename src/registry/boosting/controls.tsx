@@ -4,11 +4,13 @@ import { Button } from "@/components/ui/button";
 export function Options({
 	label,
 	names,
+	renderName,
 	active,
 	select,
 }: {
 	label: string;
 	names: string[];
+	renderName?: (name: string) => React.ReactNode;
 	active: number;
 	select: (i: number) => void;
 }) {
@@ -25,7 +27,7 @@ export function Options({
 					onClick={() => select(i)}
 					className="min-h-11 flex-1 cursor-pointer rounded-md px-0.5 text-xs font-medium text-muted-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-ring aria-pressed:bg-card aria-pressed:text-foreground @xs:text-sm"
 				>
-					{name}
+					{renderName?.(name) ?? name}
 				</button>
 			))}
 		</fieldset>

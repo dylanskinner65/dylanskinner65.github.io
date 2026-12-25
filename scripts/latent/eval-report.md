@@ -5,7 +5,7 @@ search uses a static Model2Vec table that runs in the browser. This compares whi
 each static variant ranks highest against bge-base, at the document level.
 
 Corpus: 35 documents, 270 sections. Shipped search model: `potion-8M-128`.
-t-SNE: perplexity 15, 1000 iterations, final KL 0.221.
+t-SNE: perplexity 15, 1000 iterations, final KL 0.220.
 
 | variant | top-1 agrees | bge top-1 in top 3 | overlap of top 5 |
 |---|---|---|---|
@@ -25,7 +25,7 @@ t-SNE: perplexity 15, 1000 iterations, final KL 0.221.
 | bellman equation value function | Introduction to Reinforcement Learning: the Markov Decision Process and the Bellman Equation<br>Proximal Policy Optimization: A Scenic Tour<br>Labor Economy Dynamics ODE Model | Introduction to Reinforcement Learning: the Markov Decision Process and the Bellman Equation<br>Maximum Likelihood Estimation<br>Creating One-Factor ANOVA Tables in R |
 | reinforcement learning for knot theory | Using Deep Reinforcement Learning to Generate Slice Surfaces from Knots in Braid Notation<br>Deep Knots RL<br>Leveraging Deep Reinforcement Learning and Braid Representations to Explore Knot Theory | Using Deep Reinforcement Learning to Generate Slice Surfaces from Knots in Braid Notation<br>Deep Knots RL<br>Leveraging Deep Reinforcement Learning and Braid Representations to Explore Knot Theory |
 | momentum and nesterov acceleration | Gradient Descent<br>Deep Knots RL<br>A Gentle Introduction and Mathematical Foundations of XGBoost | Gradient Descent<br>MLB Pitch Predictor<br>Labor Economy Dynamics ODE Model |
-| convex optimization in python | Convex Linear Optimization Using CVXPY<br>Proximal Policy Optimization: A Scenic Tour<br>A Gentle Introduction and Mathematical Foundations of XGBoost | Convex Linear Optimization Using CVXPY<br>Gradient Descent<br>A Gentle Introduction and Mathematical Foundations of XGBoost |
+| convex optimization in python | Convex Linear Optimization Using CVXPY<br>Proximal Policy Optimization: A Scenic Tour<br>A Gentle Introduction and Mathematical Foundations of XGBoost | Convex Linear Optimization Using CVXPY<br>Gradient Descent<br>Gradient Boosting in Machine Learning |
 | newton's method and line search | A Gentle Introduction and Mathematical Foundations of XGBoost<br>Gradient Descent<br>Convex Linear Optimization Using CVXPY | A Gentle Introduction and Mathematical Foundations of XGBoost<br>Gradient Descent<br>Convex Linear Optimization Using CVXPY |
 | how does xgboost work | A Gentle Introduction and Mathematical Foundations of XGBoost<br>Gradient Boosting in Machine Learning<br>NHL Live Win Predictor | A Gentle Introduction and Mathematical Foundations of XGBoost<br>NHL Live Win Predictor<br>Kernel Density Estimation |
 | random forest bagging | Random Forests for Classification<br>Gradient Boosting in Machine Learning<br>Decision Trees for Classification | Random Forests for Classification<br>Gradient Boosting in Machine Learning<br>A Gentle Introduction and Mathematical Foundations of XGBoost |

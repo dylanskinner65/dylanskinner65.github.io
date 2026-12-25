@@ -8,6 +8,9 @@ quoteAuthor: "Bojan Tunguz"
 category: "Math & ML"
 ---
 
+:::xgboost{view="index"}
+:::
+
 When it comes to the current machine learning landscape, XGBoost is king. If you look at the top solutions for just about any Kaggle competition, the winner will most likely be using XGBoost. XGBoost is a powerful machine learning algorithm that combines ideas from gradient boosting, random forests, and other important topics. In this blog post, we'll discuss the math behind XGBoost, exploring its inner workings and understanding how it stands out among other machine learning algorithms. We'll also shed light on the importance of regularization and draw comparisons between XGBoost, gradient boosting, and random forests through a practical Python example.
 
 Note, this blog post builds off of my previous blog posts about [decision trees](/blog/decision-trees), [random forests](/blog/random-forests), and [gradient boosting](/blog/gradient-boosting). If you are unfamiliar with these topics, I recommend reading those blog posts first.
@@ -28,6 +31,11 @@ Recall in my blog post about [gradient boosted trees](/blog/gradient-boosting), 
 
 Now, using Newton's method has some pros and cons. One pro is that Newton's method can be much faster than gradient descent. If we start close enough to a minimum, Newton's method can converge quadratically, while gradient descent with a suitable fixed step size typically converges linearly. Here I'm assuming the Hessian is positive definite at the minimum and varies smoothly nearby.
 
+Let's bring back the $6$ patients from my [decision trees post](/blog/decision-trees). Of these, $4$ had a heart attack and $2$ didn't. Suppose we start with just one leaf, so everyone gets the same score $s$. With exponential loss, our total loss is $4e^{-s}+2e^s$. Where should we step next?
+
+:::xgboost{view="newton"}
+:::
+
 However, Newton's method also needs second derivatives. For a dense Hessian, solving the system of $n$ linear equations for the Newton step can take $O(n^3)$ operations. So, while Newton's method can converge in fewer steps, each step can be much more expensive.
 
 The nice thing, however, is that our loss is a sum of individual losses. Changing the score for one data point doesn't change the loss for any other point. So the Hessian with respect to those scores is diagonal. We only need one second derivative per point, and we never have to build the full matrix! Let's dive into that, reviewing first a few important pieces of terminology.
@@ -36,13 +44,13 @@ The nice thing, however, is that our loss is a sum of individual losses. Changin
 
 For simplicity, let's take a full step. Recall that our updated function is $f_{k+1} = f_k + t_{k+1}$, where $f_k$ is the sum of the previous trees $\sum_{j=1}^k t_j$ and $t_{k+1}$ is our new tree. When evaluated at some specific data point $\textbf{x}_i$, we have $f_{k+1}(\textbf{x}_i) = \hat{y}_i^{k+1} = \hat{y}_i^k + t_{k+1}(\textbf{x}_i)$.
 
-To minimize our quadratic function without the full Hessian, we need to take the quadratic approximation of our loss function $\mathscr{L}((f_k + t_{k+1})(\textbf{x}_i), y_i)$. The best way to do this is to use a Taylor series expansion around $t_{k+1}(\textbf{x}_i) = 0$ to get a resulting polynomial of degree 2. To save ourselves a little notation, let $s_i=f_k(\mathbf{x}_i)$ be the current score, $u_i=t_{k+1}(\mathbf{x}_i)$ the proposed update, and $L_i(u)=\mathscr L(s_i+u,y_i)$. This will result in
+To minimize our quadratic function without the full Hessian, we need to take the quadratic approximation of our loss function $\mathscr{L}((f_k + t_{k+1})(\textbf{x}_i), y_i)$. The best way to do this is to use a Taylor series expansion around $t_{k+1}(\textbf{x}_i) = 0$ to get a resulting polynomial of degree $2$. To save ourselves a little notation, let $s_i=f_k(\mathbf{x}_i)$ be the current score, $u_i=t_{k+1}(\mathbf{x}_i)$ the proposed update, and $L_i(u)=\mathscr L(s_i+u,y_i)$. This will result in
 
 $$
 \small{L_i(u_i)\approx L_i(0)+L_i'(0)u_i+\tfrac12 L_i''(0)u_i^2.}
 $$
 
-While this looks quite messy, it is simply the Taylor expansion learned about in calc 2. If this is unfamiliar to you, I recommend checking out [this blog post](https://math.libretexts.org/Bookshelves/Calculus/Calculus_3e_(Apex)/08%3A_Sequences_and_Series/8.08%3A_Taylor_Series) on Taylor/Maclaurin series.
+While this looks quite messy, it is simply the Taylor expansion learned about in calc $2$. If this is unfamiliar to you, I recommend checking out [this blog post](https://math.libretexts.org/Bookshelves/Calculus/Calculus_3e_(Apex)/08%3A_Sequences_and_Series/8.08%3A_Taylor_Series) on Taylor/Maclaurin series.
 
 You might also be asking yourself, 'why are we using the second order Taylor series expansion instead of any other order'. That is a valid question! Ultimately, it comes down to the second order expansion seems to work well and is not too computationally expensive!
 
@@ -103,6 +111,11 @@ Evaluating this derivative at $t_{k+1}(\textbf{x}_i) = 0$, we get
 $$
 h_i=L_i''(0)=y_i^2 e^{-y_i s_i}.
 $$
+
+How far can we move before our approximation starts to break down? Let's try it for patients $3$ and $4$.
+
+:::xgboost{view="taylor"}
+:::
 
 We can now easily express our quadratic approximation of the objective as
 
@@ -184,6 +197,11 @@ $$
 w_\ell^*=\frac{-F_\ell}{H_\ell+\lambda}.
 $$
 
+What does that look like for our $6$ patients? Let's split on chest pain and compare the best weight for each leaf with the weight we'd get by keeping everyone together.
+
+:::xgboost{view="leaf"}
+:::
+
 Now, we can plug this back into our quadratic approximation. Let's write $D_\ell=H_\ell+\lambda$ for the denominator.
 
 $$
@@ -201,6 +219,11 @@ $$
 $$
 
 So is it worth splitting a leaf? We can compare the score of the tree before and after the split. If the score goes down, the improvement is enough to pay for the extra leaf!
+
+In my decision trees post, chest pain was the best question to ask first. Would we ask the same question again? Try switching from the first tree to the next one below.
+
+:::xgboost{view="gain"}
+:::
 
 ### Comparing the Cost Functions of XGBoost, Random Forests, and Gradient Boosted Trees
 
@@ -243,7 +266,7 @@ $$
 
 In the example above we used exponential loss to work through the math. Here we'll switch to multiclass classification. For this example, we will be using the same dataset that we used in my blog post about [gradient boosting](/blog/gradient-boosting), the [Olivetti Faces data](https://scikit-learn.org/stable/modules/generated/sklearn.datasets.fetch_olivetti_faces.html#sklearn.datasets.fetch_olivetti_faces). Let's start off by importing XGBoost and this dataset.
 
-:::code-tabs
+:::code-tabs{notebook="true"}
 ```python
 import xgboost as xgb
 from sklearn.datasets import fetch_olivetti_faces
@@ -252,7 +275,7 @@ from sklearn.datasets import fetch_olivetti_faces
 
 Now, let's load in the data and split it into training and testing sets.
 
-:::code-tabs
+:::code-tabs{notebook="true"}
 ```python
 # Import train test split
 from sklearn.model_selection import train_test_split
@@ -267,7 +290,7 @@ X_train, X_test, y_train, y_test = train_test_split(faces_X, faces_y, test_size=
 
 Now, let's create our XGBoost model. We will use the `xgb.XGBClassifier()` class to create our model. We will use the default parameters, but do specify `objective="multi:softmax"` (because this is a multiclass classification problem).
 
-:::code-tabs
+:::code-tabs{notebook="true"}
 ```python
 # Create the model
 xgb_classifier = xgb.XGBClassifier(objective="multi:softmax", random_state=1)
@@ -276,7 +299,7 @@ xgb_classifier = xgb.XGBClassifier(objective="multi:softmax", random_state=1)
 
 Just like we did in the [gradient boosting](/blog/gradient-boosting) article, we will fit our model, timing how long it takes to train.
 
-:::code-tabs
+:::code-tabs{notebook="true"}
 ```python
 %%timeit
 xgb_classifier.fit(X_train, y_train)
@@ -284,9 +307,9 @@ xgb_classifier.fit(X_train, y_train)
 ```
 :::
 
-We see it took 15.1 seconds. Now, we will evaluate our model on the test set.
+We see it took $15.1$ seconds. Now, we will evaluate our model on the test set.
 
-:::code-tabs
+:::code-tabs{notebook="true"}
 ```python
 # Evaluate the model
 xgb_classifier.score(X_test, y_test)
@@ -298,9 +321,12 @@ Comparing the results of XGBoost, gradient boosting, and random forests on the s
 
 | Model | Mean time per fit | Accuracy |
 | :--- | :--- | :--- |
-| XGBoost | 15.1 seconds | 76.25% |
-| Gradient Boosting | 10 minutes, 36 seconds | 53.75% |
-| Random Forests | 1.36 seconds | 91.25% |
+| XGBoost | $15.1\,\mathrm{s}$ | $76.25\%$ |
+| Gradient Boosting | $10\,\mathrm{min}\;36\,\mathrm{s}$ | $53.75\%$ |
+| Random Forests | $1.36\,\mathrm{s}$ | $91.25\%$ |
+
+:::xgboost{view="faces"}
+:::
 
 Clearly Random Forests is the best option on this split, which is a bit of a surprise! This is not always the case.
 

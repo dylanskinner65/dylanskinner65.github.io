@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "./registry/xgboost/article.css";
 
 /* The theme toggle sets data-theme on <html>; dark: utilities follow it. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
