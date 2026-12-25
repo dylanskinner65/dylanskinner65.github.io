@@ -190,3 +190,23 @@ test("boosting article keeps the derivation, GIF, notebook and five figure targe
 	assert.match(html, /few-faces\.png/);
 	assert.match(html, /gradient-boosting\.ipynb/);
 });
+
+test("XGBoost keeps the original derivation and notebook with five interactive figures", () => {
+	const article = readFileSync("src/content/blog/xgboost.md", "utf8");
+	assert.equal(article.match(/^```python$/gm)?.length, 5);
+	const content = article
+		.replace(/^---[\s\S]*?\n---\n/, "")
+		.replace(/:::code-tabs[^\n]*\n[\s\S]*?\n:::/g, "");
+	const html = renderToStaticMarkup(
+		createElement(MemoryRouter, {}, createElement(Prose, { content })),
+	);
+	assert.deepEqual(
+		[...html.matchAll(/<figure id="(figure-\d+)"/g)].map((m) => m[1]),
+		["figure-1", "figure-2", "figure-3", "figure-4", "figure-5"],
+	);
+	assert.equal(html.match(/Loading interactive figure/g)?.length, 6);
+	assert.equal(html.match(/class="katex-display"/g)?.length, 25);
+	assert.match(html, /math-indicator/);
+	assert.match(html, /xgboost\.ipynb/);
+	assert.doesNotMatch(html, /:::xgboost|katex-error/);
+});

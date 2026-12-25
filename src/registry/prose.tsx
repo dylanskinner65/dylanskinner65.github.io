@@ -38,7 +38,9 @@ import { ForestSession } from "@/registry/forest/session";
 import type { KdeView } from "@/registry/kde/kde";
 import { rehypeMath } from "@/registry/rehype-math";
 import type { TreeView } from "@/registry/tree/tree";
+import type { XGBoostView } from "@/registry/xgboost/xgboost";
 
+const XGBoost = lazy(() => import("@/registry/xgboost/xgboost"));
 const DescentFigure = lazy(() => import("@/registry/descent/descent-figure"));
 const Boosting = lazy(() => import("@/registry/boosting/boosting"));
 const Forest = lazy(() => import("@/registry/forest/forest"));
@@ -132,6 +134,37 @@ function NumberedFigure({
 			{children}
 		</figure>
 	);
+}
+
+// Reserve slightly less than the final height so font swaps on a cold
+// WebKit load keep the linked heading below the top of the viewport.
+const xgboostLayout = {
+	index: { id: undefined, height: "h-[6.375rem] md:h-[7.5rem]" },
+	newton: {
+		id: "figure-1",
+		height: "h-[37rem] max-[350px]:h-[38rem] md:h-[39rem] lg:h-[37.5rem]",
+	},
+	taylor: {
+		id: "figure-2",
+		height: "h-[42rem] max-[350px]:h-[43.5rem] lg:h-[41.5rem]",
+	},
+	leaf: {
+		id: "figure-3",
+		height: "h-[45rem] max-[375px]:h-[46rem] md:h-[46rem] lg:h-[44.5rem]",
+	},
+	gain: { id: "figure-4", height: "h-[97.5rem] lg:h-[94rem]" },
+	faces: { id: "figure-5", height: "h-[51rem] sm:h-[42rem]" },
+} satisfies Record<XGBoostView, { id?: string; height: string }>;
+
+function XGBoostBlock({ view }: { view?: XGBoostView }) {
+	if (!view || !Object.hasOwn(xgboostLayout, view)) return null;
+	const { id, height } = xgboostLayout[view];
+	const content = (
+		<LazyFigure view={view} id={id} height={height}>
+			<XGBoost view={view} />
+		</LazyFigure>
+	);
+	return id ? <NumberedFigure id={id}>{content}</NumberedFigure> : content;
 }
 
 const boostingLayout = {
@@ -395,6 +428,7 @@ function isFencedPreElement(
 }
 
 interface CodeTabsDirectiveProps {
+	notebook?: string;
 	children?: React.ReactNode;
 	paramkey?: string;
 	wrap?: string;
@@ -410,6 +444,7 @@ interface CompareDirectiveProps {
 }
 
 const markdownComponents: Components & {
+	xgboost: React.FC<{ view?: XGBoostView }>;
 	boosting: React.FC<{ view?: BoostingView }>;
 	forest: React.FC<{ view?: ForestView }>;
 	kde: React.FC<{ view?: KdeView }>;
@@ -419,6 +454,7 @@ const markdownComponents: Components & {
 	"code-tabs": React.FC<CodeTabsDirectiveProps>;
 	compare: React.FC<CompareDirectiveProps>;
 } = {
+	xgboost: XGBoostBlock,
 	boosting: BoostingBlock,
 	forest: ForestBlock,
 	kde: KdeBlock,
@@ -439,7 +475,7 @@ const markdownComponents: Components & {
 				</FigureBoundary>
 			</Suspense>
 		) : null,
-	"code-tabs": ({ children, paramkey, wrap }) => {
+	"code-tabs": ({ children, paramkey, wrap, notebook }) => {
 		const blocks = (Array.isArray(children) ? children : [children])
 			.filter(isFencedPreElement)
 			.map((pre) => {
@@ -460,6 +496,7 @@ const markdownComponents: Components & {
 				blocks={blocks}
 				paramKey={paramkey || "lang"}
 				wrap={wrap === "true"}
+				notebook={notebook === "true"}
 			/>
 		);
 	},
@@ -647,11 +684,13 @@ export function Prose({ content }: { content: string }) {
 	const article = (
 		<div
 			className={
-				hasBoosting
-					? "prose boosting-article"
-					: hasForest
-						? "prose max-[360px]:[&>.katex-display]:text-sm"
-						: "prose"
+				content.includes(":::xgboost")
+					? "prose xgboost-article"
+					: hasBoosting
+						? "prose boosting-article"
+						: hasForest
+							? "prose max-[360px]:[&>.katex-display]:text-sm"
+							: "prose"
 			}
 		>
 			<ReactMarkdown

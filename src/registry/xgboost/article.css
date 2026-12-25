@@ -1,0 +1,55 @@
+.xgboost-article > figure img {
+	max-width: min(72%, 260px);
+	aspect-ratio: 408 / 157;
+}
+[data-theme="dark"] .xgboost-article > figure img {
+	filter: invert(1) hue-rotate(180deg);
+}
+.xgboost-article > figure .katex {
+	font-size: 1.12em;
+}
+.xgboost-article > figure details .katex {
+	white-space: nowrap;
+}
+.xgb-words .katex .katex-html :is(.base, .text, .mord),
+.xgb-words .katex .katex-html,
+.xgboost-article > figure details .xgb-words .katex {
+	display: inline;
+	white-space: normal;
+	line-height: inherit;
+}
+.xgb-words .katex-html .strut {
+	display: none;
+}
+.xgboost-article :is(summary, label, strong) .xgb-words .katex,
+.xgboost-article :is(summary, label, strong) .xgb-words .mord {
+	font: inherit;
+}
+@media (width < 40rem) {
+	.xgboost-article > .katex-display > .katex {
+		font-size: clamp(0.85rem, 4.3vw, 1.1rem);
+	}
+	.xgboost-article > .katex-display > .katex > .katex-html {
+		white-space: normal;
+		text-wrap: balance;
+	}
+	.xgboost-article > .katex-display .base:has(.mop) {
+		padding-block: 0.45em;
+	}
+	.xgboost-article td .katex {
+		font-size: 1em;
+	}
+}
+.xgboost-article > figure .xgb-label .katex {
+	font-size: 1em;
+}
+.xgboost-article code .katex,
+.xgboost-article code .katex .texttt {
+	font: inherit;
+	white-space: pre;
+}
+
+/* Leave one extra line above deep links while the equation fonts settle. */
+.xgboost-article > figure[id] {
+	scroll-margin-top: 2.5rem;
+}

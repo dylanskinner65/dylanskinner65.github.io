@@ -16,6 +16,8 @@ export function FigureFrame({
 	reset,
 	children,
 	caption,
+	figureNumber = number,
+	details,
 	next,
 }: {
 	resetLabel: string;
@@ -24,6 +26,8 @@ export function FigureFrame({
 	reset: () => void;
 	children: ReactNode;
 	caption: ReactNode;
+	figureNumber?: ReactNode;
+	details?: ReactNode;
 	next?: { label: string; target?: number; click?: () => void };
 }) {
 	// A new sample changes several captions. Only announce the one being used.
@@ -64,10 +68,11 @@ export function FigureFrame({
 					aria-atomic="true"
 				>
 					<strong className="font-semibold text-foreground">
-						Figure {number}.
+						Figure {figureNumber}.
 					</strong>{" "}
 					{caption}
 				</div>
+				{details}
 				{next && (
 					<button
 						type="button"
