@@ -11,7 +11,7 @@ import { SplitTree } from "@/registry/xgboost/tree";
 function Words({ children }: { children: string }) {
 	return (
 		<span className="xgb-words">
-			<Tex>{`\\text{${children}}`}</Tex>
+			<Tex textOnly>{`\\text{${children}}`}</Tex>
 		</span>
 	);
 }
@@ -34,18 +34,18 @@ function Work({
 	const { yes, no, parent, name, gain } = split;
 	const rows = [yes, no, parent];
 	const columns = [
-		"\\text{Leaf}",
-		"F_\\ell",
-		"H_\\ell",
-		"w_\\ell^*",
-		"B_\\ell",
-	];
+		["\\text{Leaf}", "Leaf"],
+		["F_\\ell", "F, sum of slopes"],
+		["H_\\ell", "H, sum of curvatures"],
+		["w_\\ell^*", "Optimal leaf weight"],
+		["B_\\ell", "Benefit before leaf cost"],
+	] as const;
 	const pair =
 		"my-4 flex flex-wrap items-center justify-evenly gap-3 text-foreground";
 	return (
 		<details open className="group my-1">
 			<summary className="flex w-fit min-h-11 cursor-pointer items-center gap-1 font-medium text-primary hover:underline [&::-webkit-details-marker]:hidden">
-				<Words>Work through the numbers</Words>
+				Work through the numbers
 				<ChevronDown
 					aria-hidden="true"
 					className="size-4 group-open:rotate-180"
@@ -97,8 +97,8 @@ function Work({
 				>
 					<thead>
 						<tr>
-							{columns.map((c) => (
-								<th key={c} scope="col">
+							{columns.map(([c, label]) => (
+								<th key={c} scope="col" aria-label={label}>
 									<Tex>{c}</Tex>
 								</th>
 							))}
@@ -109,11 +109,11 @@ function Work({
 							const title = ["Yes", "No", "Parent"][i];
 							return (
 								<tr key={title} className="last:bg-muted">
-									<th scope="row">
-										<Tex>{`\\text{${title}}`}</Tex>
+									<th scope="row" aria-label={title}>
+										<Tex textOnly>{`\\text{${title}}`}</Tex>
 									</th>
 									{[F, H, w, benefit].map((v, j) => (
-										<td key={columns[j + 1]}>
+										<td key={columns[j + 1][0]}>
 											<Tex>{fmt(v)}</Tex>
 										</td>
 									))}
@@ -128,7 +128,7 @@ function Work({
 							<Words>Net gain</Words>
 						</strong>
 						<span className="text-muted-foreground">
-							<Tex>{`\\text{${name}?}`}</Tex>
+							<Tex textOnly>{`\\text{${name}?}`}</Tex>
 						</span>
 					</div>
 					<div className="my-2 text-center">
@@ -281,6 +281,7 @@ export function Gain() {
 					<button
 						type="button"
 						key={name}
+						aria-label={`${name}, net gain ${signed(gain)}`}
 						aria-pressed={i === question}
 						onClick={() => select(i)}
 						className="grid min-h-11 w-full cursor-pointer grid-cols-[30%_1fr_26%] items-center gap-x-1 rounded-md px-1 text-left text-xs hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-pressed:bg-accent aria-pressed:text-accent-foreground @xs:text-sm @lg:px-2"

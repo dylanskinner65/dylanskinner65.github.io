@@ -17,6 +17,7 @@ export const renderNotebook: NonNullable<
 				if (i % 2 === 0) return part;
 				return (
 					<Tex
+						textOnly
 						key={`${offset}:${i.toString(10)}`}
 					>{`\\texttt{${part.replaceAll("_", "\\_")}}`}</Tex>
 				);

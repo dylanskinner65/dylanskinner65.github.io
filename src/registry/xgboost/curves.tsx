@@ -121,6 +121,9 @@ export function Taylor() {
 			<Options
 				label="Patient"
 				names={["3", "4"]}
+				accessibleName={(id) =>
+					id === "3" ? "Patient 3, +1" : "Patient 4, −1"
+				}
 				renderName={(id) => (
 					<>
 						Patient <Tex>{id}</Tex> · <Tex>{id === "3" ? "+1" : "-1"}</Tex>
@@ -201,6 +204,7 @@ export function LeafWeight() {
 			<Options
 				label="Patients in this leaf"
 				names={["All", "Chest pain", "No pain"]}
+				accessibleName={(name) => (name === "All" ? "All 6 patients" : name)}
 				renderName={(name) =>
 					name === "All" ? (
 						<>

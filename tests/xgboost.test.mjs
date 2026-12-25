@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import test from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { runnerImport } from "vite";
 
 const {
@@ -80,4 +82,48 @@ test("changing the penalties leaves the first tree fixed and charges for one ext
 				);
 			}
 		}
+});
+
+const imports = { resolve: { alias: { "@": resolve("src") } } };
+
+test("notebook cells have one selectable, accessible copy of each token", async () => {
+	const {
+		module: { renderNotebook },
+	} = await runnerImport("./src/registry/notebook.tsx", imports);
+	const value = "faces_X, faces_y = fetch_olivetti_faces(random_state=1)";
+	const html = renderToStaticMarkup(
+		createElement(
+			"code",
+			{},
+			renderNotebook({ rows: [{ type: "text", value }], stylesheet: {} }),
+		),
+	);
+	assert.match(html, /class="katex"/);
+	assert.doesNotMatch(html, /<math|aria-hidden="true"/);
+	assert.equal(html.replace(/<[^>]+>/g, ""), value);
+});
+
+test("typeset patient choices, disclosure, gains and leaf headers have spoken names", async () => {
+	const {
+		module: { Taylor, LeafWeight },
+	} = await runnerImport("./src/registry/xgboost/curves.tsx", imports);
+	const {
+		module: { Gain },
+	} = await runnerImport("./src/registry/xgboost/gain.tsx", imports);
+	const taylor = renderToStaticMarkup(createElement(Taylor));
+	assert.match(taylor, /aria-label="Patient 3, \+1"/);
+	assert.match(taylor, /aria-label="Patient 4, −1"/);
+	assert.match(
+		renderToStaticMarkup(createElement(LeafWeight)),
+		/aria-label="All 6 patients"/,
+	);
+	const html = renderToStaticMarkup(createElement(Gain));
+	assert.match(html, /<summary[^>]*>Work through the numbers/);
+	assert.match(html, /aria-label="Chest pain, net gain \+0.564"/);
+	assert.equal(html.match(/<th [^>]*aria-label="[^"]+"/g)?.length, 8);
+	assert.equal(
+		html.match(/<td><span><span class="katex"><span class="katex-mathml">/g)
+			?.length,
+		12,
+	);
 });
