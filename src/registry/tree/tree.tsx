@@ -1,16 +1,16 @@
-import { ArrowDown } from "lucide-react";
 import type { ReactNode } from "react";
+import { FigureLinks } from "@/registry/figure-links";
 import {
 	AddPatient,
 	RootSplit,
 	SecondSplit,
 	TreeShape,
 } from "@/registry/tree/diagrams";
-import { titles } from "@/registry/tree/figure-parts";
 import { GiniFigure } from "@/registry/tree/gini-figure";
 import { OverfitFigure } from "@/registry/tree/overfit-figure";
 import { SortFigure } from "@/registry/tree/sort-figure";
 import { TraceFigure } from "@/registry/tree/trace-figure";
+import { rose } from "@/registry/visualization/colors";
 
 const dot = (x: number, y: number, r = 3.6) => (
 	<circle
@@ -48,8 +48,8 @@ const box = {
 	fillOpacity: 0.14,
 	strokeWidth: 1.8,
 };
-const previews = [
-	<g key="gini">
+const sketches = [
+	<g key="gini" color={rose}>
 		{sorted.map(([a, b, attack]) => {
 			const enter = 66 + (a - 66) * 0.45;
 			const exit = 66 + (b - 66) * 0.33;
@@ -66,7 +66,7 @@ const previews = [
 		})}
 		<rect x="45" y="22" width="42" height="12" {...box} />
 	</g>,
-	<g key="trace">
+	<g key="trace" color={rose}>
 		<path
 			d="M57 15C57 27 28 20 28 44M80 37C80 43 68 38 68 45"
 			strokeWidth="1.5"
@@ -78,7 +78,7 @@ const previews = [
 		{[20, 28, 36].map((x) => dot(x, 50))}
 		{[square(63, 51), square(73, 51), dot(112, 50, 4.6)]}
 	</g>,
-	<g key="overfit">
+	<g key="overfit" color={rose}>
 		<path
 			d="M8 38H30V20H43V38H64V11H79V29H99V17H124V56H8Z"
 			fill="currentColor"
@@ -108,45 +108,13 @@ const previews = [
 	</g>,
 ];
 
-function FigureLinks() {
-	return (
-		<nav
-			aria-label="Interactive figures"
-			className="@container grid grid-cols-3 border-y py-2"
-		>
-			{["Gini index", titles[1], "Overfitting"].map((label, i) => (
-				<a
-					key={label}
-					href={`#figure-${i + 1}`}
-					className="flex flex-col items-center gap-2 rounded-md py-2.5 text-xs font-medium text-primary hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring @xs:text-sm"
-				>
-					<svg
-						viewBox="0 0 132 60"
-						aria-hidden="true"
-						className="h-12 w-11/12 max-w-37 text-[var(--illustration-4)] @lg:h-16"
-						fill="none"
-						stroke="currentColor"
-						strokeWidth={2.4}
-						strokeLinecap="round"
-						strokeLinejoin="round"
-					>
-						{previews[i]}
-					</svg>
-					<span className="inline-flex items-center gap-1.5">
-						{label}
-						<ArrowDown
-							className="hidden size-3.5 @lg:block"
-							aria-hidden="true"
-						/>
-					</span>
-				</a>
-			))}
-		</nav>
-	);
-}
-
 const views = {
-	index: <FigureLinks />,
+	index: (
+		<FigureLinks
+			sketches={sketches}
+			labels={[["Gini index"], ["Follow a patient"], ["Overfitting"]]}
+		/>
+	),
 	"patient-1": <AddPatient id={1} />,
 	"patient-2": <AddPatient id={2} />,
 	"patient-3": <AddPatient id={3} />,

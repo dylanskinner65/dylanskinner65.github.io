@@ -1,7 +1,7 @@
 import {
 	Branch,
-	Key,
 	Mark,
+	outcomes,
 	Question,
 	Strand,
 	Tally,
@@ -23,21 +23,28 @@ import {
 	type Feature,
 	features,
 	names,
+	noChestPain,
 	outcome,
 	type Patient,
 	patients,
 	yes,
 } from "@/registry/tree/model";
-import { blue, pencil, rose } from "@/registry/visualization/colors";
-import { Canvas, Drawing, Label } from "@/registry/visualization/drawing";
+import { blue, ink, pencil, rose } from "@/registry/visualization/colors";
+import { Legend } from "@/registry/visualization/controls";
+import {
+	Canvas,
+	Drawing,
+	Label,
+	MathLabel,
+} from "@/registry/visualization/drawing";
 
 /** The Chest pain tree just after one patient has been added. */
 export function AddPatient({ id }: { id: number }) {
 	return (
 		<>
 			{id === 1 && (
-				<div className="mb-4">
-					<Key />
+				<div className="mb-3">
+					<Legend items={outcomes} />
 				</div>
 			)}
 			<Canvas max={340}>
@@ -116,9 +123,9 @@ function GroupLabel({
 }) {
 	return (
 		<>
-			<Label x={x} y={y + 28} weight={600}>
-				{`${yes(answer)} · ${group.length}`}
-			</Label>
+			<MathLabel x={x} y={y + 28} size={13} weight={600} color={ink}>
+				{`${yes(answer)} · $\\mathbf{${group.length}}$`}
+			</MathLabel>
 			<Tally
 				x={x}
 				y={y + 49}
@@ -193,14 +200,16 @@ export function SecondSplit({ feature }: { feature: Feature }) {
 						<Question box={second} active>
 							{features[feature]}
 						</Question>
-						<Label
+						<MathLabel
 							x={second.x + 28}
 							y={(bottom(root) + second.y) / 2 + 3}
+							size={13}
 							anchor="start"
 							weight={600}
+							color={ink}
 						>
-							No · 3
-						</Label>
+							{`No · $\\mathbf{${noChestPain.length}}$`}
+						</MathLabel>
 						{tokens.map((t) => {
 							// Outlined patients were settled by the first question.
 							const state = t.patient.values[0] ? "ghost" : "full";
@@ -257,7 +266,7 @@ export function Leaf({
 				height={h}
 				rx={9}
 				fill={attack === null ? "none" : "var(--card)"}
-				stroke={lit ? "var(--foreground)" : pencil}
+				stroke={lit ? ink : pencil}
 				strokeOpacity={lit ? 1 : 0.5}
 				strokeWidth={lit ? 2 : 1}
 				strokeDasharray={attack === null ? "5 4" : undefined}
@@ -310,13 +319,13 @@ export function BranchLabels({
 export function TreeShape({ full }: { full: boolean }) {
 	const leaves = full
 		? [
-				{ attack: true, note: "3 patients" },
-				{ attack: false, note: "2 patients" },
-				{ attack: true, note: "1 patient" },
+				{ attack: true, note: "$3$ patients" },
+				{ attack: false, note: "$2$ patients" },
+				{ attack: true, note: "$1$ patient" },
 			]
 		: [
-				{ attack: true, note: "3 patients" },
-				{ attack: null, note: "3 patients" },
+				{ attack: true, note: "$3$ patients" },
+				{ attack: null, note: "$3$ patients" },
 			];
 	return (
 		<Canvas max={full ? 480 : 360}>
@@ -349,9 +358,9 @@ export function TreeShape({ full }: { full: boolean }) {
 									attack={attack}
 									small={layout.small}
 								>
-									<Label x={box.x} y={box.y + 45} color={pencil}>
+									<MathLabel x={box.x} y={box.y + 45} size={13}>
 										{note}
-									</Label>
+									</MathLabel>
 								</Leaf>
 							);
 						})}

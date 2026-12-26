@@ -192,7 +192,9 @@ export function Stepper({
 				className="ml-auto h-11 text-xs @xs:text-sm"
 				onClick={() => onChange(value === max ? restartAt : value + 1)}
 			>
-				{value === max ? restart : next}
+				<span>
+					<MathText>{value === max ? restart : next}</MathText>
+				</span>
 				<ChevronRight aria-hidden="true" />
 			</Button>
 		</div>
@@ -200,7 +202,7 @@ export function Stepper({
 }
 
 type Mark = "dot" | "ring" | "square" | "diamond" | "dash" | "dots";
-type Key = [color: string, label: string, mark?: Mark];
+export type LegendItem = [color: string, label: string, mark?: Mark];
 
 /** A series' mark at text size: a shape, or a line if there is no mark. */
 export function Swatch({ color, mark }: { color: string; mark?: Mark }) {
@@ -246,7 +248,7 @@ export function Legend({
 	items,
 	renderLabel,
 }: {
-	items: Key[];
+	items: readonly LegendItem[];
 	renderLabel?: (label: string) => ReactNode;
 }) {
 	return (

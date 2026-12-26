@@ -1,8 +1,8 @@
-import { ChevronLeft } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
 	Branch,
+	behind,
 	Mark,
 	Question,
 	Strand,
@@ -18,11 +18,18 @@ import {
 	yes,
 } from "@/registry/tree/model";
 import { blue, ink, pencil, rose, rule } from "@/registry/visualization/colors";
-import { Canvas, Drawing, Label } from "@/registry/visualization/drawing";
+import { Stepper } from "@/registry/visualization/controls";
+import {
+	Canvas,
+	Drawing,
+	Label,
+	MathLabel,
+} from "@/registry/visualization/drawing";
 import { calm } from "@/registry/visualization/interaction";
+import { MathText } from "@/registry/visualization/math-text";
 
 const total = patients.length;
-const people = (n: number) => `${n} ${n === 1 ? "patient" : "patients"}`;
+const people = (n: number) => `$${n}$ ${n === 1 ? "patient" : "patients"}`;
 
 type Step = {
 	count: number;
@@ -118,9 +125,9 @@ function Trays({
 							>
 								{yes(!k)}
 							</Label>
-							<Label x={right} y={trayY + 19} anchor="end" color={pencil}>
+							<MathLabel x={right} y={trayY + 19} size={13} anchor="end">
 								{people(settled(group).length)}
-							</Label>
+							</MathLabel>
 							{[true, false].map((attack, j) => {
 								const y = trayY + head + j * rowH;
 								const line = y + (inline ? rowH / 2 : 14);
@@ -143,16 +150,13 @@ function Trays({
 										>
 											{attack ? "Heart attack" : "No heart attack"}
 										</Label>
-										<Label
+										<MathLabel
 											x={right}
 											y={line}
 											size={small ? 15 : 17}
 											anchor="end"
-											weight={600}
-											mono
-										>
-											{settled(group).filter((p) => p.attack === attack).length}
-										</Label>
+											color={ink}
+										>{`\\mathbf{${settled(group).filter((p) => p.attack === attack).length}}`}</MathLabel>
 									</g>
 								);
 							})}
@@ -174,7 +178,14 @@ function Trays({
 						d={`${route([{ ...lit.lines[0], from: [layout.startX(patient.id), layout.startY] }, lit.lines[1]])}L${layout.home(patient).join(" ")}`}
 						done={arrive}
 					>
-						<Token patient={patient} at={[0, 0]} r={r} />
+						{(at) => (
+							<Token
+								patient={patient}
+								at={at}
+								r={r}
+								covered={behind(at, [node])}
+							/>
+						)}
 					</Traveler>
 				)}
 				<Question box={node} active={fresh !== null}>
@@ -207,7 +218,6 @@ export function SortFigure() {
 	const [step, setStep] = useState(finished);
 	const { count, fresh } = step;
 	function go(next: number) {
-		if (next < 0 || next > total) return;
 		const forward = next === count + 1 || (count === total && next === 1);
 		setStep({
 			count: next,
@@ -230,29 +240,20 @@ export function SortFigure() {
 					/>
 				)}
 			</Canvas>
-			<div className="mt-4 flex items-center gap-1.5 @lg:gap-2">
-				<Button
-					type="button"
-					variant="outline"
-					className="size-11 aria-disabled:opacity-50"
-					aria-label="Back one patient"
-					aria-disabled={count === 0}
-					onClick={() => go(count - 1)}
+			<div className="mt-4">
+				<Stepper
+					value={count}
+					max={total}
+					onChange={go}
+					previous="Back one patient"
+					next={`Add patient $${count + 1}$`}
+					restart="Step through"
+					restartAt={1}
 				>
-					<ChevronLeft aria-hidden="true" />
-				</Button>
-				<Button
-					type="button"
-					className="h-11 min-w-29 px-3 @xs:min-w-32"
-					onClick={() => go(count === total ? 1 : count + 1)}
-				>
-					{count === total ? "Step through" : `Add patient ${count + 1}`}
-				</Button>
-				<div className="ml-auto flex [&>button]:text-xs @xs:[&>button]:text-sm">
 					<Button
 						type="button"
 						variant="link"
-						className="h-11 px-1 aria-disabled:opacity-50 @xs:px-2 @lg:px-3"
+						className="h-11 px-1 text-xs aria-disabled:opacity-50 @xs:px-2 @xs:text-sm"
 						aria-disabled={all}
 						onClick={() => setStep(finished)}
 					>
@@ -261,13 +262,13 @@ export function SortFigure() {
 					<Button
 						type="button"
 						variant="link"
-						className="h-11 px-1 aria-disabled:opacity-50 @xs:px-2 @lg:px-3"
+						className="h-11 px-1 text-xs aria-disabled:opacity-50 @xs:px-2 @xs:text-sm"
 						aria-disabled={count === 0}
 						onClick={() => go(0)}
 					>
 						Restart
 					</Button>
-				</div>
+				</Stepper>
 			</div>
 			<p
 				className="mt-3 min-h-[2lh] text-sm text-muted-foreground @lg:min-h-[1lh]"
@@ -276,20 +277,19 @@ export function SortFigure() {
 			>
 				{patient ? (
 					<>
-						<Strong>
-							Patient {patient.id} of {total}
-						</Strong>{" "}
-						· Chest pain: <Strong>{yes(patient.values[0])}</Strong> · Heart
-						attack: <Strong>{yes(patient.attack === true)}</Strong>
+						<Strong>{`Patient $${patient.id}$ of $${total}$`}</Strong> · Chest
+						pain: <Strong>{yes(patient.values[0])}</Strong> · Heart attack:{" "}
+						<Strong>{yes(patient.attack === true)}</Strong>
 					</>
 				) : all ? (
 					<>
-						<Strong>All {total} patients are sorted.</Strong> Step through to
-						add them one at a time.
+						<Strong>{`All $${total}$ patients are sorted.`}</Strong> Step
+						through to add them one at a time.
 					</>
 				) : (
 					<>
-						<Strong>No patients are sorted yet.</Strong> Add patient 1 to begin.
+						<Strong>No patients are sorted yet.</Strong>{" "}
+						<MathText>Add patient $1$ to begin.</MathText>
 					</>
 				)}
 			</p>
@@ -297,6 +297,10 @@ export function SortFigure() {
 	);
 }
 
-function Strong({ children }: { children: React.ReactNode }) {
-	return <strong className="font-semibold text-foreground">{children}</strong>;
+function Strong({ children }: { children: string }) {
+	return (
+		<strong className="font-semibold text-foreground">
+			<MathText>{children}</MathText>
+		</strong>
+	);
 }

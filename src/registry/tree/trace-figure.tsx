@@ -1,15 +1,14 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
+import { FigureFrame } from "@/registry/figure-frame";
 import { BranchLabels, Leaf } from "@/registry/tree/diagrams";
 import {
 	Branch,
-	Key,
+	behind,
+	outcomes,
 	Question,
 	Token,
 	Traveler,
 } from "@/registry/tree/drawing";
-import { Caption, Heading } from "@/registry/tree/figure-parts";
 import {
 	curve,
 	route,
@@ -26,8 +25,11 @@ import {
 	patients,
 	yes,
 } from "@/registry/tree/model";
+import { ink } from "@/registry/visualization/colors";
+import { Legend, Options, StepArrow } from "@/registry/visualization/controls";
 import { Canvas, Drawing } from "@/registry/visualization/drawing";
 import { calm } from "@/registry/visualization/interaction";
+import { MathText } from "@/registry/visualization/math-text";
 
 const everyone = [...patients, newPatient];
 const members = [0, 1, 2].map((leaf) =>
@@ -36,13 +38,13 @@ const members = [0, 1, 2].map((leaf) =>
 
 function caption(patient: Patient) {
 	if (patient.id === 7)
-		return "The new patient follows the same path as patient 3. The tree predicts a heart attack from just one training example.";
+		return "The new patient follows the same path as patient $3$. The tree predicts a heart attack from just one training example.";
 	const { leaf } = classify(patient);
 	if (leaf === 0)
-		return "Patients 1, 2 and 5 have chest pain and share the same outcome. This branch needs no further split.";
+		return "Patients $1$, $2$ and $5$ have chest pain and share the same outcome. This branch needs no further split.";
 	if (leaf === 1)
-		return "Patients 4 and 6 both exercise. The second split puts them together in a leaf where neither had a heart attack.";
-	return "Patient 3 takes the “No” branch twice. Just one training example determines the prediction here. Try patient 7.";
+		return "Patients $4$ and $6$ both exercise. The second split puts them together in a leaf where neither had a heart attack.";
+	return "Patient $3$ takes the “No” branch twice. Just one training example determines the prediction here. Try patient $7$.";
 }
 
 function Trace({
@@ -114,7 +116,14 @@ function Trace({
 					d={`${route([{ ...layout.enter, from: layout.start }, ...lit.slice(1)])}L${home(leaf, patient.id).join(" ")}`}
 					done={arrive}
 				>
-					<Token patient={patient} at={[0, 0]} r={r} />
+					{(at) => (
+						<Token
+							patient={patient}
+							at={at}
+							r={r}
+							covered={behind(at, [layout.root, layout.second])}
+						/>
+					)}
 				</Traveler>
 			)}
 			<Question box={layout.root} active>
@@ -133,27 +142,16 @@ export function TraceFigure() {
 	const [{ id, moving }, setState] = useState({ id: 7, moving: false });
 	const patient = everyone[id - 1];
 	// Choosing the current patient again replays their path.
-	function go(next: number) {
-		if (next >= 1 && next <= 7) setState({ id: next, moving: !calm() });
-	}
+	const go = (next: number) => setState({ id: next, moving: !calm() });
 	return (
-		<>
-			<Heading number={2} reset={() => setState({ id: 7, moving: false })}>
-				<Key>
-					<span className="inline-flex items-center gap-1.5">
-						<svg viewBox="0 0 14 14" aria-hidden="true" className="size-3">
-							<path
-								d="M7 1L13 7L7 13L1 7Z"
-								fill="none"
-								stroke="var(--foreground)"
-								strokeWidth="1.5"
-								strokeDasharray="3 2"
-							/>
-						</svg>
-						New patient
-					</span>
-				</Key>
-			</Heading>
+		<FigureFrame
+			number={2}
+			title="Follow a patient"
+			resetLabel="Reset patient"
+			reset={() => setState({ id: 7, moving: false })}
+			caption={caption(patient)}
+		>
+			<Legend items={[...outcomes, [ink, "New patient", "diamond"]]} />
 			<Canvas max={760}>
 				{(width) => (
 					<Trace
@@ -166,52 +164,38 @@ export function TraceFigure() {
 			</Canvas>
 			<p className="mt-4 mb-2 text-center text-xs text-muted-foreground @xs:text-sm">
 				<strong className="font-semibold text-foreground">
-					Patient {id}
-					{id === 7 && " (new)"}
+					<MathText>{`Patient $${id}$${id === 7 ? " (new)" : ""}`}</MathText>
 				</strong>{" "}
 				· Chest pain: {yes(patient.values[0])} · Exercises:{" "}
 				{yes(patient.values[3])}
 			</p>
-			<div className="mx-auto flex max-w-lg justify-center gap-0.5 @xs:gap-1">
-				<Button
-					type="button"
-					variant="ghost"
-					className="h-11 w-7 px-0 aria-disabled:opacity-50 has-[>svg]:px-0 @xs:w-9"
-					aria-label="Previous patient"
-					aria-disabled={id === 1}
-					onClick={() => go(id - 1)}
-				>
-					<ChevronLeft aria-hidden="true" />
-				</Button>
-				<fieldset
-					aria-label="Choose a patient"
-					className="flex min-w-0 flex-1 gap-0.5 @xs:gap-1"
-				>
-					{everyone.map((p) => (
-						<button
-							key={p.id}
-							type="button"
-							aria-label={`Patient ${p.id}`}
-							aria-pressed={p.id === id}
-							onClick={() => go(p.id)}
-							className={`h-11 min-w-0 flex-1 rounded-md border text-sm font-medium text-primary hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground ${p.id === 7 ? "border-dashed border-muted-foreground" : "border-transparent bg-muted"}`}
-						>
-							{p.id}
-						</button>
-					))}
-				</fieldset>
-				<Button
-					type="button"
-					variant="ghost"
-					className="h-11 w-7 px-0 aria-disabled:opacity-50 has-[>svg]:px-0 @xs:w-9"
-					aria-label="Next patient"
-					aria-disabled={id === 7}
-					onClick={() => go(id + 1)}
-				>
-					<ChevronRight aria-hidden="true" />
-				</Button>
+			<div className="mx-auto flex max-w-lg items-center gap-1.5">
+				{/* A phone needs this room for the patients themselves. */}
+				<div className="hidden @xs:block">
+					<StepArrow
+						to="previous"
+						label="Previous patient"
+						disabled={id === 1}
+						onClick={() => go(id - 1)}
+					/>
+				</div>
+				<Options
+					flush
+					label="Choose a patient"
+					names={everyone.map((p) => `$${p.id}$`)}
+					accessibleName={(_, i) => `Patient ${everyone[i].id}`}
+					active={id - 1}
+					select={(i) => go(i + 1)}
+				/>
+				<div className="hidden @xs:block">
+					<StepArrow
+						to="next"
+						label="Next patient"
+						disabled={id === 7}
+						onClick={() => go(id + 1)}
+					/>
+				</div>
 			</div>
-			<Caption number={2}>{caption(patient)}</Caption>
-		</>
+		</FigureFrame>
 	);
 }
