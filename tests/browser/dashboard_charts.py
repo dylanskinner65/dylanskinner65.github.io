@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["pillow>=11", "playwright>=1.50"]
+# dependencies = ["pillow==13.0.0", "playwright==1.66.1"]
 # ///
 """Checks the Live NHL charts and the writing map in real browsers.
 
@@ -14,9 +14,9 @@ on desktop, on phones and zoomed.
 
   --browser chrome     run one browser
   --url URL            use a server for a build with the same API host
-  --shots DIR          also save screenshots
+  --shots DIR          also save screenshots of the charts and failed checks
 
-For WebKit, see figures.py.
+README.md, beside this file, covers setup and CI.
 """
 
 import argparse
@@ -25,20 +25,20 @@ import re
 import subprocess
 import sys
 import tempfile
-import time
-import urllib.request
 from concurrent.futures import ProcessPoolExecutor
 from itertools import combinations, product
 from pathlib import Path
 
 import dashboard_fixture as fx
-from figures import Checks, Hand
+from figures import Checks, Hand, launch, ready, report, steady, stopped, workers
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
 PORT = 5655
 # The page may fetch these. Everything else outside localhost is blocked.
-PUBLIC = ("fonts.googleapis.com", "fonts.gstatic.com", "assets.nhle.com")
+PUBLIC = ("fonts.googleapis.com", "fonts.gstatic.com")
+# Stands in for every team logo, so a run doesn't depend on the NHL's servers.
+LOGO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 64"><circle cx="48" cy="32" r="26" fill="#808080"/></svg>'
 
 # name: (viewport width, touch, theme, CSS zoom, reduced motion)
 MODES = {
@@ -48,6 +48,16 @@ MODES = {
     "zoom-150": (1280, False, "dark", 1.5, "reduce"),
     "zoom-200": (1280, False, "light", 2, "reduce"),
 }
+# Stops the date and leaves the timers alone. Playwright's own fixed clock hides
+# any error thrown in a timer or an animation frame, which is where the map draws.
+FIXED_DATE = """(() => {
+  const now = Date.parse('%s');
+  window.Date = new Proxy(Date, {
+    construct: (Real, args, target) => Reflect.construct(Real, args.length ? args : [now], target),
+    apply: (Real) => new Real(now).toString(),
+    get: (Real, key) => key === 'now' ? () => now : Reflect.get(Real, key),
+  });
+})()""" % fx.NOW
 PROBABILITY = "WSH and VAN win probability by play"
 DAILY = "Daily win probabilities"
 
@@ -70,10 +80,10 @@ LABELS = """(svg) => {
 class View:
     """One page in one mode, with its checks."""
 
-    def __init__(self, browser, name, base, mode, shots):
+    def __init__(self, browser, name, base, mode, shots, group):
         self.width, self.touch, theme, self.zoom, motion = MODES[mode]
         self.browser, self.mode, self.base, self.shots = name, mode, base, shots
-        self.check = Checks(f"{name} {mode}")
+        self.check = Checks(f"{name} {mode} {group}", shots)
         self.size = {"width": self.width, "height": 844}
         self.context = browser.new_context(
             viewport=self.size,
@@ -83,6 +93,7 @@ class View:
             device_scale_factor=2,
         )
         self.context.route("**/*", self.answer)
+        self.context.add_init_script(FIXED_DATE)
 
     def browser_zoom(self):
         """Zoom as the browser's own control does, by shrinking the viewport.
@@ -97,28 +108,33 @@ class View:
         host = re.match(r"\w+://([^/:]+)", route.request.url)[1]
         if host == fx.HOST:
             return fx.answer(route)
+        if host == "assets.nhle.com":
+            return route.fulfill(content_type="image/svg+xml", body=LOGO)
         if host == "localhost" or (route.request.method == "GET" and host in PUBLIC):
             return route.continue_()
         route.abort()
 
     def open(self, url, ready):
-        page = self.page = self.context.new_page()
+        page = self.page = self.check.page = self.context.new_page()
         page.set_default_timeout(10000)
         page.set_viewport_size(self.size)
         self.scripts = []
         page.on("request", lambda r: self.scripts.append(r.url))
-        page.on("pageerror", lambda e: self.check(False, f"{url} threw {e}"))
-        page.clock.set_fixed_time(fx.NOW)
+        page.on("pageerror", lambda e: self.check.threw(f"{url} threw {e}"))
         page.goto(self.base + url)
         if self.zoom != 1:
             page.evaluate("(z) => { document.getElementById('root').style.zoom = z }", self.zoom)
         ready(page).wait_for()
-        page.evaluate("document.fonts.ready")
+        steady(page)
         self.settle()
         if self.zoom == 1:
             over = page.evaluate("document.documentElement.scrollWidth - innerWidth")
             self.check(over <= 0, f"{url} is {over}px wider than the screen")
         return page
+
+    def close(self):
+        self.check.finish()
+        self.page.close()
 
     def settle(self):
         self.page.evaluate("() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))")
@@ -369,7 +385,7 @@ def probability(view):
             check(near < 1, f"the {kind} cursor is {near:.1f}px from its goal")
             check("goal" in chart.el.get_attribute("aria-valuetext").lower(), "the goal isn't in the value text")
             view.shoot(section, f"probability-{kind}-goal")
-            page.close()
+            view.close()
             continue
         keyboard(view, chart, count)
         if view.touch:
@@ -382,7 +398,7 @@ def probability(view):
             page.mouse.click(box["x"] + box["width"] / 2, box["y"] - 8)
             page.wait_for_timeout(400)
             check("goal" in chart.el.get_attribute("aria-valuetext").lower(), "a click beside a goal missed it")
-        page.close()
+        view.close()
 
     index, goal, faceoff = same_clock()
     page = view.open(fx.path("final", f"?t=e{goal}"), slider)
@@ -393,7 +409,7 @@ def probability(view):
     chart.shows(index + 2, "the keys reach the next play on the same second", f"e{faceoff}")
     chart.press("ArrowLeft")
     chart.shows(index + 1, "the keys return to the goal", f"e{goal}")
-    page.close()
+    view.close()
 
 
 def forecasts(view):
@@ -425,7 +441,7 @@ def forecasts(view):
     view.labels(chart.el.locator("svg"), "all forecasts")
     chart.press("ArrowLeft")
     view.shoot(region, "forecast-all")
-    page.close()
+    view.close()
 
 
 def shots(view):
@@ -446,7 +462,7 @@ def shots(view):
     page.wait_for_timeout(400)
     check("t=e" in page.url, f"pressing {name} selected nothing")
     view.shoot(region, "shot-map")
-    page.close()
+    view.close()
 
 
 def performance(view):
@@ -475,7 +491,7 @@ def performance(view):
     check(off == 0, f"{off} accuracy marks are off their value")
     view.shoot(figure, "calibration")
     view.shoot(page.locator("section", has=page.get_by_role("heading", name="Forecast comparison")).last, "comparison")
-    page.close()
+    view.close()
 
 
 def maps(view):
@@ -533,7 +549,7 @@ def maps(view):
             if opened := page.url != start or page.get_by_label("Close this section").count() > 0:
                 break
         check(opened, f"no dot on {url} opened")
-        page.close()
+        view.close()
 
 
 GROUPS = (probability, forecasts, shots, performance, maps)
@@ -542,17 +558,16 @@ GROUPS = (probability, forecasts, shots, performance, maps)
 def run(job):
     name, mode, group, base, folder = job
     with sync_playwright() as p:
-        if name == "chrome":
-            browser = p.chromium.launch(channel="chrome", args=["--enable-unsafe-swiftshader"])
-        else:
-            browser = p.webkit.launch(executable_path=os.environ.get("WEBKIT_EXECUTABLE"))
-        view = View(browser, name, base, mode, folder)
+        # The maps need WebGL, which a machine without a graphics card draws in software.
+        browser = launch(p, name, **({"args": ["--enable-unsafe-swiftshader"]} if name == "chrome" else {}))
+        view = View(browser, name, base, mode, folder, group.__name__)
         try:
             group(view)
         except Exception as error:  # Report it with the other failures.
-            view.check(False, f"{type(error).__name__}: {str(error)[:300]}")
+            stopped(view.check, error)
+            view.check.finish()
         browser.close()
-    return f"{view.check.name} {group.__name__}", view.check.passed, view.check.failed
+    return view.check.name, view.check.passed, view.check.failed
 
 
 def serve(folder):
@@ -562,14 +577,7 @@ def serve(folder):
     server = subprocess.Popen(
         [*vite, "preview", "--outDir", folder, "--port", str(PORT), "--strictPort"], cwd=ROOT, stdout=subprocess.DEVNULL
     )
-    for _ in range(100):
-        try:
-            urllib.request.urlopen(f"http://localhost:{PORT}/", timeout=2)
-            return server
-        except OSError:
-            time.sleep(0.1)
-    server.terminate()
-    sys.exit("The preview server didn't start")
+    return ready(server, PORT)
 
 
 def main():
@@ -588,16 +596,12 @@ def main():
         base = args.url or f"http://localhost:{PORT}"
         jobs = [(b, m, g, base, args.shots) for g in groups for m in MODES for b in browsers]
         try:
-            with ProcessPoolExecutor(6) as pool:
-                results = list(pool.map(run, jobs))
+            with ProcessPoolExecutor(workers(6)) as pool:
+                bad = report(pool.map(run, jobs))
         finally:
             if server:
                 server.terminate()
-    for name, passed, failed in results:
-        print(f"{'FAIL' if failed else 'ok  '} {name}: {passed} passed")
-        for line in failed:
-            print(f"     {line}")
-    sys.exit(any(failed for *_, failed in results))
+    sys.exit(bool(bad))
 
 
 if __name__ == "__main__":

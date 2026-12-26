@@ -1,26 +1,26 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["pillow>=11", "playwright>=1.50"]
+# dependencies = ["pillow==13.0.0", "playwright==1.66.1"]
 # ///
 """Checks the shared figure components in real browsers, including when zoomed.
 
 Run with `npm run test:figures`. It starts a dev server, then checks
-/dev/visualization and every post with interactive figures in Chrome and WebKit
-at desktop, phone and zoomed sizes. WebKit is the browser that once moved KaTeX
-labels away from their axes under zoom, so a run without it proves little. The
-posts that need no special handling here are in articles.py.
+/dev/visualization and every post in posts.json in Chrome and WebKit at desktop,
+phone and zoomed sizes. WebKit is the browser that once moved KaTeX labels away
+from their axes under zoom, so a run without it proves little. The posts that
+need no special handling here are in articles.py.
 
   --browser chrome     run one browser
-  --page showcase      run one page, by its name in the results
+  --page showcase      run one page, by the name of its function
   --url URL            use a server that is already running
-  --shots DIR          also save a screenshot of every figure
+  --shots DIR          also save a screenshot of every figure and failed check
 
-Chrome is the installed one. For WebKit, run `uvx playwright install webkit` or
-point WEBKIT_EXECUTABLE at a build.
+README.md, beside this file, covers setup, CI and how to add a post.
 """
 
 import argparse
 import io
+import json
 import os
 import subprocess
 import sys
@@ -29,22 +29,27 @@ import traceback
 import urllib.request
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from PIL import Image, ImageChops
-from playwright.sync_api import Error, Page, sync_playwright
+from playwright.sync_api import Error, Page, TimeoutError, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
 PORT = 5312
+# Every post with interactive figures: the function that checks it, and how many
+# numbered figures it has. tests/browser-coverage.test.mjs compares this with
+# src/registry/prose.tsx.
+POSTS = json.loads((ROOT / "tests/browser/posts.json").read_text())
 
-# name: (viewport width, touch, theme, layout width when fitted, CSS zoom)
+# name: (viewport width, touch, theme, layout width when fitted, CSS zoom, reduced motion)
 MODES = {
-    "desktop": (1280, False, "light", None, 1),
-    "phone": (390, True, "dark", None, 1),
-    "small-phone": (320, True, "light", None, 1),
+    "desktop": (1280, False, "light", None, 1, "no-preference"),
+    "phone": (390, True, "dark", None, 1, "reduce"),
+    "small-phone": (320, True, "light", None, 1, "no-preference"),
     # A desktop page shrunk to fit a phone, as in an embedded preview.
-    "fitted": (360, False, "dark", 1120, 360 / 1120),
-    "zoom-150": (1280, False, "dark", None, 1.5),
-    "zoom-200": (1280, False, "light", None, 2),
+    "fitted": (360, False, "dark", 1120, 360 / 1120, "no-preference"),
+    "zoom-150": (1280, False, "dark", None, 1.5, "reduce"),
+    "zoom-200": (1280, False, "light", None, 2, "no-preference"),
 }
 
 # Compares each label with the SVG it annotates, in rendered pixels.
@@ -89,15 +94,99 @@ CONTROLS = """(root) => [...document.querySelectorAll(`${root} :is(button, input
   .map((el) => `${el.ariaLabel ?? el.textContent}: ${el.offsetHeight}px tall`)"""
 
 
+# Whether the fonts have loaded and no label has moved for three looks in a row.
+# document.fonts.ready isn't enough: it can resolve before the first equation
+# asks for its font, and the labels are then measured in another one.
+STEADY = """() => {
+  const now = JSON.stringify([...document.querySelectorAll('.plot-label, svg text')].map((el) => {
+    const { x, y, width, height } = el.getBoundingClientRect();
+    return [x + scrollX, y + scrollY, width, height];
+  }));
+  const still = document.fonts.status === 'loaded' && now === window.lastLabels;
+  window.lastLabels = now;
+  window.stillFor = still ? (window.stillFor ?? 0) + 1 : 0;
+  return window.stillFor >= 3;
+}"""
+
+# Notes how each figure is used, for used() below.
+RECORD = """(() => {
+  window.figureUse = {};
+  const note = (kind) => (event) => {
+    const figure = event.target.closest?.('figure[id^=figure-]')?.id;
+    if (figure) (window.figureUse[figure] ??= []).push(kind(event));
+  };
+  addEventListener('pointerdown', note((event) => event.pointerType), true);
+  addEventListener('keydown', note(() => 'keyboard'), true);
+  addEventListener('input', note(() => 'input'), true);
+})()"""
+
+# Every figure, whether it has controls, and how it has been used.
+USED = """() => [...document.querySelectorAll('figure[id^=figure-]')]
+  .map((figure) => [+figure.id.slice(7), !!figure.querySelector('button, input'), window.figureUse[figure.id] ?? []])"""
+
+
 class Checks:
-    def __init__(self, name: str):
-        self.name, self.failed, self.passed = name, [], 0
+    # The one a run is on, so that a crash can still report what it found.
+    current: "Checks | None" = None
+
+    def __init__(self, name: str, shots: str | None = None):
+        self.name, self.shots, self.page = name, shots, None
+        self.failed, self.passed, self.pictures = [], 0, 0
+        # The path the browser ended up on, and whether an error needs a picture.
+        self.opened, self.unseen = None, False
+        Checks.current = self
 
     def __call__(self, ok: object, what: str):
+        self.look()
         if ok:
             self.passed += 1
         else:
             self.failed.append(f"{self.name}: {what}")
+            self.picture()
+
+    def threw(self, what: str):
+        """An error on the page. Playwright can't take a picture during an event,
+        so the next check takes it, or finish() if there is none."""
+        self.failed.append(f"{self.name}: {what}")
+        self.unseen = True
+
+    def look(self):
+        if self.unseen:
+            self.unseen = False
+            self.picture()
+
+    def finish(self):
+        """Call this before closing a page, to hear and see its last errors."""
+        try:
+            settle(self.page)
+        except (AttributeError, Error):
+            return  # It never opened, or is gone.
+        self.look()
+
+    def picture(self):
+        """The screen as a check failed. The first few say enough."""
+        if not (self.shots and self.page) or self.pictures == 3:
+            return
+        file = f"FAILED-{self.name.replace(' ', '-').replace('/', '-')}-{self.pictures + 1}.png"
+        try:
+            self.page.screenshot(path=str(Path(self.shots) / file), timeout=5000)
+            self.pictures += 1
+        except Error:
+            pass  # The page is closed or stuck, and the failure is already noted.
+
+
+def used(page: Page, check: Checks, touch: bool, figures: int):
+    """Every figure must have been operated, not only looked at."""
+    use = page.evaluate(USED)
+    # articles.py numbers the diagrams between paragraphs from 101.
+    numbered = [n for n, *_ in use if n < 100]
+    check(len(numbered) == figures, f"found figures {numbered}, but posts.json says {figures}")
+    idle = [n for n, controls, kinds in use if controls and not kinds]
+    check(not idle, f"nothing here operates figures {idle}")
+    kinds = {kind for *_, each in use for kind in each}
+    check("keyboard" in kinds, "no figure was used from the keyboard")
+    pointer = "touch" if touch else "mouse"
+    check(pointer in kinds, f"no figure was used by {pointer}")
 
 
 def drawing(page: Page, figure: int, part: str = ""):
@@ -184,6 +273,11 @@ def settle(page):
     )
 
 
+def steady(page):
+    """Wait until the page has its fonts and has stopped moving its labels."""
+    page.wait_for_function(STEADY, polling=100, timeout=30000)
+
+
 def value(page, name: str) -> float:
     """A slider's value. `page` can also be one figure."""
     settle(page)
@@ -191,26 +285,28 @@ def value(page, name: str) -> float:
 
 
 def open_page(browser, url, mode, checks, ready="#figure-4 svg[role=img]"):
-    width, touch, theme, layout, zoom = MODES[mode]
+    width, touch, theme, layout, zoom, motion = MODES[mode]
     context = browser.new_context(
         viewport={"width": width, "height": 860},
         has_touch=touch,
         color_scheme=theme,
+        reduced_motion=motion,
         device_scale_factor=2,
     )
-    page = context.new_page()
+    context.add_init_script(RECORD)
+    page = checks.page = context.new_page()
     page.set_default_timeout(20000)
-    page.on("pageerror", lambda e: checks(False, f"page error: {e}"))
+    page.on("pageerror", lambda e: checks.threw(f"page error: {e}"))
     page.goto(url)
     # The dev server is slow while several browsers load the same post.
+    checks.opened = urlsplit(page.url).path
     page.wait_for_selector(ready, timeout=60000)
-    page.evaluate("document.fonts.ready")
     if zoom != 1:
         page.evaluate(
             "([w, z]) => { const s = document.getElementById('root').style; if (w) s.width = w + 'px'; s.zoom = z }",
             [layout, zoom],
         )
-    page.wait_for_timeout(250)
+    steady(page)
     return page
 
 
@@ -224,7 +320,7 @@ def shoot(page, folder, browser, name, mode, figures=5):
 
 
 def showcase(browser, name, base, mode, shots):
-    check = Checks(f"{name} {mode} showcase")
+    check = Checks(f"{name} {mode} showcase", shots)
     page = open_page(browser, f"{base}/dev/visualization", mode, check)
     touch = MODES[mode][1]
     count, bad = page.evaluate(LABELS, "main")
@@ -402,7 +498,6 @@ def showcase(browser, name, base, mode, shots):
             "el => getComputedStyle(el.parentElement).touchAction"
         )
         check(action == "pan-y pinch-zoom", f"plot touch-action is {action}")
-    page.context.close()
     return check
 
 
@@ -414,11 +509,25 @@ def swipe(page, x, y, dy):
     hand.up(0)
 
 
+# Where the page last saw each finger. Scrolling and pinching take a finger away.
+FINGERS = """() => {
+  if (window.fingers) return;
+  window.fingers = {};
+  const at = (event) => { window.fingers[event.pointerId] = [event.clientX, event.clientY] };
+  addEventListener('pointerdown', (event) => { delete window.fingers.gone; at(event) }, true);
+  addEventListener('pointermove', at, true);
+  addEventListener('pointercancel', () => { window.fingers.gone = true }, true);
+}"""
+ARRIVED = """([x, y]) => window.fingers.gone
+  || Object.values(window.fingers).some(([a, b]) => Math.hypot(a - x, b - y) < 2)"""
+
+
 class Hand:
     """Real fingers in Chrome, each with its own number."""
 
     def __init__(self, page):
         self.page = page
+        page.evaluate(FINGERS)
         self.cdp = page.context.new_cdp_session(page)
         self.at = {}
 
@@ -437,6 +546,14 @@ class Hand:
             for f, (dx, dy) in by.items():
                 self.at[f] = (start[f][0] + dx * i / steps, start[f][1] + dy * i / steps)
             self.send("touchMove", self.at)
+        # A busy browser delivers the last move late, so wait until it is there.
+        # A finger too still to count as moving never arrives.
+        for finger in by:
+            try:
+                self.page.wait_for_function(ARRIVED, arg=self.at[finger], timeout=500)
+            except TimeoutError:
+                pass
+        settle(self.page)
 
     def up(self, finger):
         # Chrome lifts the finger in the list, or every finger if it is empty.
@@ -501,27 +618,6 @@ def two_fingers(page, check):
     check(value(page, "Input x") < held, "a tap after two fingers didn't pick")
 
 
-def xgboost(browser, name, base, mode, shots):
-    check = Checks(f"{name} {mode} xgboost")
-    page = open_page(browser, f"{base}/blog/xgboost", mode, check)
-    page.wait_for_selector("#figure-5 fieldset")
-    for figure, least in ((1, 10), (2, 13), (3, 12), (4, 14)):
-        count, bad = page.evaluate(LABELS, f"#figure-{figure}")
-        check(count >= least, f"figure {figure} has {count} labels")
-        check(not bad, f"figure {figure} labels {bad}")
-        bad = painted(page, figure)
-        check(not bad, f"figure {figure} {bad}")
-    shoot(page, shots, name, "xgboost", mode)
-    box = drawing(page, 2)
-    left, right = 31, box["vw"] - 15
-    target = at(box, left + (right - left) * 0.65 / 3.3, box["vh"] / 2)
-    (page.touchscreen.tap if MODES[mode][1] else page.mouse.click)(*target)
-    got = value(page, "Proposed update")
-    check(abs(got + 1) <= 0.05, f"pressed an update of -1, got {got}")
-    page.context.close()
-    return check
-
-
 # Whether a tooltip leaves the plot it belongs to, in rendered pixels.
 OVER = """(el) => {
   const a = el.getBoundingClientRect(), b = el.parentElement.getBoundingClientRect();
@@ -530,9 +626,8 @@ OVER = """(el) => {
 
 
 def linear(browser, name, base, mode, shots):
-    check = Checks(f"{name} {mode} linear")
-    page = open_page(browser, f"{base}/blog/linear-regression", mode, check)
-    page.wait_for_selector("#figure-5 svg[role=img]")
+    check = Checks(f"{name} {mode} linear", shots)
+    page = open_page(browser, f"{base}/blog/linear-regression", mode, check, "#figure-5 svg[role=img]")
     touch = MODES[mode][1]
     zoomed = MODES[mode][3] is not None or MODES[mode][4] != 1
     figure = lambda n: page.locator(f"#figure-{n}")
@@ -730,7 +825,7 @@ def linear(browser, name, base, mode, shots):
 
     if not zoomed:
         sketches(page, check)
-    page.context.close()
+    used(page, check, touch, POSTS["blog/linear-regression"]["figures"])
     return check
 
 
@@ -745,23 +840,67 @@ def sketches(page, check):
         check(-1 <= top <= 60, f"{link.get_attribute('href')} is {top:.0f}px down after a jump")
 
 
+def workers(most):
+    """How many browsers to run at once. More than one per CPU makes them late."""
+    return min(most, os.cpu_count() or 1)
+
+
+def launch(p, name, **options):
+    """The installed Chrome, or with CHROME_CHANNEL=chromium the one Playwright pins."""
+    if name == "webkit":
+        return p.webkit.launch(executable_path=os.environ.get("WEBKIT_EXECUTABLE"))
+    return p.chromium.launch(channel=os.environ.get("CHROME_CHANNEL", "chrome"), **options)
+
+
+def stopped(check, error):
+    """Reports an error that ended a run early, with a picture of where."""
+    line = next(f for f in reversed(traceback.extract_tb(error.__traceback__)) if "tests/browser" in f.filename)
+    text = (str(error).splitlines() or [""])[0]
+    check(False, f"stopped at {Path(line.filename).name}:{line.lineno}: {type(error).__name__}: {text[:300]}")
+
+
 def run(job):
-    name, mode, check, base, shots = job
+    name, mode, page, base, shots, path = job
     with sync_playwright() as p:
-        if name == "chrome":
-            browser = p.chromium.launch(channel="chrome")
-        else:
-            browser = p.webkit.launch(executable_path=os.environ.get("WEBKIT_EXECUTABLE"))
+        browser = launch(p, name)
+        check = Checks(f"{name} {mode} {page.__name__}", shots)
         try:
-            done = check(browser, name, base, mode, shots)
-        except Error as error:
+            check = page(browser, name, base, mode, shots)
+        except Exception as error:
             # A missing control stops this page, but not the others.
-            line = next(f for f in reversed(traceback.extract_tb(error.__traceback__)) if "tests/browser" in f.filename)
-            where = f"{Path(line.filename).name}:{line.lineno}"
-            return f"{name} {mode} {check.__name__}", 0, [f"stopped at {where}: {error.message.splitlines()[0]}"]
-        finally:
-            browser.close()
-    return done.name, done.passed, done.failed
+            check = Checks.current
+            stopped(check, error)
+        # A copied check can pass on the post it came from.
+        check(check.opened == path, f"{page.__name__}() opened {check.opened}, not {path}")
+        check.finish()
+        browser.close()
+    return check.name, check.passed, check.failed
+
+
+def report(results):
+    """Prints each run as it ends, so a run cut short still has a log."""
+    bad = 0
+    for name, passed, failed in results:
+        print(f"{'FAIL' if failed else 'ok  '} {name}: {passed} passed", flush=True)
+        for line in failed:
+            print(f"     {line}", flush=True)
+        bad += bool(failed)
+    print(f"{bad} runs failed" if bad else "Every run passed")
+    return bad
+
+
+def ready(server, port):
+    """Waits for a server this script started."""
+    for _ in range(300):
+        try:
+            urllib.request.urlopen(f"http://localhost:{port}/", timeout=2)
+            return server
+        except OSError:
+            if server.poll() is not None:
+                break
+            time.sleep(0.2)
+    server.terminate()
+    sys.exit(f"No server started on port {port}")
 
 
 def serve():
@@ -771,14 +910,7 @@ def serve():
         cwd=ROOT,
         stdout=subprocess.DEVNULL,
     )
-    for _ in range(100):
-        try:
-            urllib.request.urlopen(f"http://localhost:{PORT}/", timeout=2)
-            return server
-        except OSError:
-            time.sleep(0.1)
-    server.terminate()
-    sys.exit("The dev server didn't start")
+    return ready(server, PORT)
 
 
 def main():
@@ -790,28 +922,32 @@ def main():
     args = parser.parse_args()
     if args.shots:
         Path(args.shots).mkdir(parents=True, exist_ok=True)
-    server = None if args.url else serve()
-    base = args.url or f"http://localhost:{PORT}"
-    browsers = [args.browser] if args.browser else ["chrome", "webkit"]
     # Here, as articles.py uses the helpers above.
-    from articles import PAGES
+    import articles
 
-    pages = [p for p in (linear, showcase, xgboost, *PAGES) if args.page in (None, p.__name__)]
+    # Only a post's own functions, so posts.json can't name showcase or a helper.
+    checks = {"linear": linear} | {n: f for n, f in vars(articles).items() if getattr(f, "__module__", "") == "articles"}
+    if unknown := [post["check"] for post in POSTS.values() if post["check"] not in checks]:
+        parser.error(f"posts.json names checks that no post has: {unknown}")
+    pages = {"/dev/visualization": showcase} | {f"/{path}": checks[post["check"]] for path, post in POSTS.items()}
+    pages = {path: page for path, page in pages.items() if args.page in (None, page.__name__)}
     if not pages:
         parser.error(f"no page is called {args.page}")
-    jobs = [(b, m, page, base, args.shots) for page in pages for m in MODES for b in browsers]
+    browsers = [args.browser] if args.browser else ["chrome", "webkit"]
+    server = None if args.url else serve()
+    base = args.url or f"http://localhost:{PORT}"
+    jobs = [(b, m, page, base, args.shots, path) for path, page in pages.items() for m in MODES for b in browsers]
     try:
-        with ProcessPoolExecutor(4) as pool:
-            results = list(pool.map(run, jobs))
+        with ProcessPoolExecutor(workers(4)) as pool:
+            bad = report(pool.map(run, jobs))
     finally:
         if server:
             server.terminate()
-    for name, passed, failed in results:
-        print(f"{'FAIL' if failed else 'ok  '} {name}: {passed} passed")
-        for line in failed:
-            print(f"     {line}")
-    sys.exit(any(failed for *_, failed in results))
+    sys.exit(bool(bad))
 
 
 if __name__ == "__main__":
-    main()
+    # articles.py imports this file by name, so run that copy and not a second one.
+    import figures
+
+    figures.main()

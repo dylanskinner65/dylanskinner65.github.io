@@ -1,0 +1,128 @@
+name: Browser checks
+
+on:
+  pull_request:
+    branches: [main]
+
+# The site is built and served with made-up data, so no job here needs a secret.
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Picks the suites that the changed files need. See tests/browser/scope.mjs.
+  scope:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      suites: ${{ steps.scope.outputs.suites }}
+    steps:
+      # The merge commit and its parents. The first parent is the base branch.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - id: scope
+        shell: bash
+        run: |
+          suites=$(git diff --name-only --no-renames -z HEAD^1 HEAD | node tests/browser/scope.mjs)
+          echo "suites=$suites" >> "$GITHUB_OUTPUT"
+          echo "Browser suites for this change: $suites" >> "$GITHUB_STEP_SUMMARY"
+
+  checks:
+    needs: scope
+    if: needs.scope.outputs.suites != '[]'
+    name: ${{ matrix.suite }} in ${{ matrix.browser }}
+    # Not ubuntu-latest, so the browsers' system libraries and fonts stay put.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ${{ fromJSON(needs.scope.outputs.suites) }}
+        browser: [chrome, webkit]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.10"
+
+      # The Playwright version pinned in figures.py decides the browser builds.
+      - name: Install the browser
+        run: >
+          uv run --no-project --with-requirements tests/browser/figures.py
+          playwright install --with-deps
+          ${{ matrix.browser == 'chrome' && '--no-shell chromium' || 'webkit' }}
+
+      # Quick, and first: a broken harness could pass anything.
+      - name: Check that the checks can fail
+        timeout-minutes: 5
+        env:
+          CHROME_CHANNEL: chromium
+          BROWSER: ${{ matrix.browser }}
+        run: >
+          uv run --no-project --with-requirements tests/browser/figures.py
+          python tests/browser/test_harness.py
+
+      - name: Run the checks
+        id: checks
+        # Shorter than the job's limit, so a stuck run still uploads what it has.
+        timeout-minutes: 30
+        shell: bash
+        env:
+          CHROME_CHANNEL: chromium
+          SUITE: ${{ matrix.suite }}
+          BROWSER: ${{ matrix.browser }}
+          SHOTS: ${{ runner.temp }}/shots
+        run: |
+          mkdir -p "$SHOTS"
+          npm run "test:$SUITE" -- --browser "$BROWSER" --shots "$SHOTS" 2>&1 | tee "$SHOTS/log.txt"
+
+      - name: Upload the screenshots and log
+        if: ${{ !cancelled() && steps.checks.outcome != 'skipped' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: screenshots-${{ matrix.suite }}-${{ matrix.browser }}
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: error
+          # A second attempt replaces the first one's.
+          overwrite: true
+          compression-level: 0
+          retention-days: 14
+
+  # One result for every pull request, whichever suites ran. GitHub counts a
+  # skipped job as passed, so this also catches a scope job that failed.
+  result:
+    needs: [scope, checks]
+    if: always()
+    name: Browser result
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - shell: bash
+        env:
+          SCOPE: ${{ needs.scope.result }}
+          SUITES: ${{ needs.scope.outputs.suites }}
+          CHECKS: ${{ needs.checks.result }}
+        run: |
+          echo "scope: $SCOPE, suites: $SUITES, checks: $CHECKS"
+          [[ "$SCOPE" == success ]]
+          [[ "$CHECKS" == success || ( "$CHECKS" == skipped && "$SUITES" == '[]' ) ]]

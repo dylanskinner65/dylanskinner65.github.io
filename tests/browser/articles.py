@@ -1,7 +1,8 @@
 """The figure checks for the posts, run by figures.py.
 
-Each post gets the same checks of its labels, sizes and links, then its own
-checks of what the reader can do.
+Each post gets the same checks of its labels, sizes, motion and links, then its
+own checks of what the reader can do. Post.end() fails if any figure with
+controls was never operated, or if nothing used the keyboard and a pointer.
 """
 
 import io
@@ -15,6 +16,7 @@ from figures import (
     LABELS,
     MODES,
     OVER,
+    POSTS,
     Checks,
     Hand,
     at,
@@ -25,6 +27,7 @@ from figures import (
     shoot,
     sketches,
     swipe,
+    used,
     value,
 )
 
@@ -45,15 +48,20 @@ UNSPOKEN = """(root) => [...document.querySelectorAll(`${root} :is(button, a)`)]
   .filter((el) => el.querySelector('.katex') && !el.ariaLabel)
   .map((el) => el.textContent)"""
 
+# CSS motion still running inside a figure for a reader who asked for none.
+MOVING = """() => matchMedia('(prefers-reduced-motion: reduce)').matches ? document.getAnimations()
+  .filter((a) => a.playState === 'running' && a.effect.target.closest('figure'))
+  .map((a) => a.effect.target.className) : []"""
+
 
 class Post:
     """A post in one browser and mode, with its figures checked and numbered."""
 
-    def __init__(self, browser, name, base, mode, shots, slug, figures):
-        self.check = Checks(f"{name} {mode} {slug}")
+    def __init__(self, browser, name, base, mode, shots, slug):
+        self.check = Checks(f"{name} {mode} {slug}", shots)
         self.mode, self.name, self.shots, self.slug = mode, name, shots, slug
-        self.count = figures
-        _, self.touch, _, layout, zoom = MODES[mode]
+        self.count = figures = POSTS[f"blog/{slug}"]["figures"]
+        _, self.touch, _, layout, zoom, _ = MODES[mode]
         self.zoomed = layout is not None or zoom != 1
         # A mouse stops on whole screen pixels, which are 3 units when fitted.
         self.slack = 1 if zoom >= 1 else 2
@@ -114,6 +122,24 @@ class Post:
             wide = page.evaluate("document.documentElement.scrollWidth - innerWidth")
             check(wide <= 0, f"page is {wide}px too wide {when}")
 
+        moving = page.evaluate(MOVING)
+        check(not moving, f"motion for a reader who asked for none {when} {moving}")
+
+    def tap(self, button):
+        """Press a button with whatever this mode has."""
+        button.tap() if self.touch else button.click()
+        settle(self.page)
+
+    def jumps(self, n, button, what):
+        """Without motion, a drawing goes straight to its result."""
+        self.page.emulate_media(reduced_motion="reduce")
+        read = lambda: self.figure(n).locator("svg[role=img]").first.evaluate("el => el.innerHTML")
+        before = read()
+        self.tap(button)
+        first = read()
+        self.page.wait_for_timeout(120)
+        self.check(first != before and read() == first, f"without motion, {what} still moved")
+
     def scroll_past(self, n, read, what):
         """A finger that scrolls past a drawing leaves it alone."""
         if not (self.touch and self.name == "chrome"):
@@ -136,12 +162,12 @@ class Post:
                 )
         if not self.zoomed:
             sketches(self.page, self.check)
-        self.page.context.close()
+        used(self.page, self.check, self.touch, self.count)
         return self.check
 
 
 def descent(browser, name, base, mode, shots):
-    post = Post(browser, name, base, mode, shots, "gradient-descent", 3)
+    post = Post(browser, name, base, mode, shots, "gradient-descent")
     page, check = post.page, post.check
     post.start({1: 1, 3: 9})
 
@@ -180,6 +206,7 @@ def descent(browser, name, base, mode, shots):
     check("60" in page.locator("#figure-1 .plot-label").inner_text(), "the step label didn't follow")
 
     # Figure 2: play, pause, and skip the motion when it isn't wanted.
+    page.emulate_media(reduced_motion="no-preference")
     step = lambda: post.value(2, "Step")
     post.button(2, "Play").click()
     page.wait_for_function("document.querySelector('#figure-2 input[aria-label=Step]').value > 2")
@@ -214,7 +241,7 @@ def descent(browser, name, base, mode, shots):
 
 
 def kde(browser, name, base, mode, shots):
-    post = Post(browser, name, base, mode, shots, "kernel-density-estimation", 3)
+    post = Post(browser, name, base, mode, shots, "kernel-density-estimation")
     page, check = post.page, post.check
     post.start({1: 12, 2: 11, 3: 13})
 
@@ -289,7 +316,7 @@ def kde(browser, name, base, mode, shots):
 
 
 def trees(browser, name, base, mode, shots):
-    post = Post(browser, name, base, mode, shots, "decision-trees", 3)
+    post = Post(browser, name, base, mode, shots, "decision-trees")
     page, check = post.page, post.check
     diagrams = {101: 6, 102: 7, 103: 8, 104: 18, 105: 18, 106: 18, 107: 18, 108: 2, 109: 22, 110: 22, 111: 22, 112: 3}
     post.start({1: 17, 2: 8, **diagrams})
@@ -300,6 +327,8 @@ def trees(browser, name, base, mode, shots):
     post.button(104, "Add patient 1").click()
     page.wait_for_timeout(100)
     check(" 1 of 6" in post.label(104), f"step says {post.label(104)}")
+    page.wait_for_timeout(1000)
+    post.jumps(104, post.button(104, "Add patient 2"), "sorting a patient")
 
     # Figure 1: each split, each question, and one patient's path.
     for question, impurity in (("Male", "0.333"), ("Smokes", "0.417"), ("Chest pain", "0.222")):
@@ -315,8 +344,9 @@ def trees(browser, name, base, mode, shots):
 
     # Figure 2: choose a patient. The arrows stop at both ends.
     for n in (1, 7, 4):
-        post.button(2, f"Patient {n}").click()
+        post.button(2, f"Patient {n}").press("Enter")
         check(post.label(2).startswith(f"Patient {n}:"), f"patient {n} says {post.label(2)}")
+    post.jumps(2, post.button(2, "Patient 6"), "following a patient")
     # The smallest phones need the arrows' room for the patients.
     arrows = (("Next patient", 7), ("Previous patient", 1))
     for step, stop in arrows if mode != "small-phone" else ():
@@ -340,7 +370,7 @@ def trees(browser, name, base, mode, shots):
 
 
 def forests(browser, name, base, mode, shots):
-    post = Post(browser, name, base, mode, shots, "random-forests", 5)
+    post = Post(browser, name, base, mode, shots, "random-forests")
     page, check = post.page, post.check
     post.start({1: 15, 2: 12, 3: 7, 5: 11})
 
@@ -377,6 +407,8 @@ def forests(browser, name, base, mode, shots):
     got = post.value(5, "Trees")
     check(42 <= got <= 60, f"pressed the middle, got {got} trees")
     post.scroll_past(5, lambda: post.value(5, "Trees"), "the number of trees")
+    post.slider(5, "Trees").press("ArrowRight")
+    check(post.value(5, "Trees") == got + 1, f"arrow key went from {got} to {post.value(5, 'Trees')} trees")
     post.slider(5, "Trees").fill("1")
     digits = lambda: post.figure(5).locator("svg[aria-label^=Handwritten]").evaluate_all(
         "els => els.map((el) => el.ariaLabel).join()"
@@ -394,7 +426,7 @@ def forests(browser, name, base, mode, shots):
 
 
 def boosting(browser, name, base, mode, shots):
-    post = Post(browser, name, base, mode, shots, "gradient-boosting", 5)
+    post = Post(browser, name, base, mode, shots, "gradient-boosting")
     page, check = post.page, post.check
     post.start({1: 10, 2: 18, 3: 18, 4: 11})
 
@@ -439,7 +471,7 @@ def boosting(browser, name, base, mode, shots):
 
 
 def spiral(browser, name, base, mode, shots):
-    post = Post(browser, name, base, mode, shots, "prime-spiral", 1)
+    post = Post(browser, name, base, mode, shots, "prime-spiral")
     page, check = post.page, post.check
     post.start({})
     zoom = lambda: post.value(1, "Zoom")
@@ -472,6 +504,7 @@ def spiral(browser, name, base, mode, shots):
         return box
 
     # It zooms smoothly to the center, or at once without motion.
+    page.emulate_media(reduced_motion="no-preference")
     post.button(1, "Center").click()
     page.wait_for_function("(() => { const z = +document.querySelector('#figure-1 input:not(.sr-only)').value; return z > 0 && z < 4 })()")
     page.wait_for_function("document.querySelector('#figure-1 input:not(.sr-only)').value === '4'")
@@ -623,4 +656,47 @@ def spiral(browser, name, base, mode, shots):
     return post.end()
 
 
-PAGES = (descent, kde, trees, forests, boosting, spiral)
+def xgboost(browser, name, base, mode, shots):
+    post = Post(browser, name, base, mode, shots, "xgboost")
+    page, check = post.page, post.check
+    post.start({1: 10, 2: 13, 3: 12, 4: 14})
+
+    # Figure 1: press a starting score, then step from it.
+    post.press(1, 0.5, 0.5)
+    got = post.value(1, "Starting score")
+    check(abs(got - 0.25) <= 0.15, f"pressed the middle, got a score of {got}")
+    post.slider(1, "Starting score").press("ArrowRight")
+    check(post.value(1, "Starting score") > got, "arrow key on the score")
+    post.scroll_past(1, lambda: post.value(1, "Starting score"), "the score")
+
+    # Figure 2: press an update of -1, then see the loss for the other outcome.
+    box = drawing(page, 2)
+    left, right = 31, box["vw"] - 15
+    target = at(box, left + (right - left) * 0.65 / 3.3, box["vh"] / 2)
+    (page.touchscreen.tap if post.touch else page.mouse.click)(*target)
+    got = post.value(2, "Proposed update")
+    check(abs(got + 1) <= 0.05, f"pressed an update of -1, got {got}")
+    before = post.label(2)
+    post.tap(post.button(2, "Patient 4", exact=False))
+    check(post.label(2) != before, "patient 4 kept the loss of patient 3")
+
+    # Figure 3: another group, and a penalty that pulls its weight to zero.
+    weight = lambda: float(post.label(3).split()[2].rstrip(".").replace("−", "-"))
+    post.tap(post.button(3, "Chest pain"))
+    before = weight()
+    post.slider(3, "Weight penalty lambda").fill("5")
+    check(0 < weight() < before, f"the penalty took the weight from {before} to {weight()}")
+
+    # Figure 4: another tree and question, then a leaf cost no split can pay.
+    post.tap(post.button(4, "Next tree"))
+    male = post.button(4, "Male, net gain", exact=False)
+    post.tap(male)
+    check(male.get_attribute("aria-pressed") == "true" and post.label(4).startswith("Male?"), f"Male says {post.label(4)}")
+    post.slider(4, "Extra leaf cost gamma").fill("1.5")
+    check("Keep one leaf" in post.caption(4), f"caption at the highest cost: {post.caption(4)}")
+
+    # Figure 5: the other comparison.
+    before = post.caption(5)
+    post.tap(post.button(5, "Training time"))
+    check(post.caption(5) != before, "training time kept the caption")
+    return post.end()
