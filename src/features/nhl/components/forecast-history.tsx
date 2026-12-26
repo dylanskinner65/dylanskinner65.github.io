@@ -1,5 +1,6 @@
-import { type PointerEvent, useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { SplitBar } from "@/features/nhl/components/split-bar";
 import type { Game, Prediction } from "@/features/nhl/types";
 import { dateLabel, scheduleLabel } from "@/features/nhl/utils/dates";
 import {
@@ -9,7 +10,15 @@ import {
 	matchesStart,
 } from "@/features/nhl/utils/forecasts";
 import { nhlDate } from "@/features/nhl/utils/links";
-import { cn } from "@/lib/utils";
+import { Grid, Ticks } from "@/registry/visualization/axis";
+import { ink, pencil } from "@/registry/visualization/colors";
+import { Canvas, Drawing, Label } from "@/registry/visualization/drawing";
+import {
+	type Frame,
+	linePath,
+	plotFrame,
+} from "@/registry/visualization/scale";
+import { Scrubber } from "@/registry/visualization/scrubber";
 
 const originalStart = new Intl.DateTimeFormat("en-US", {
 	timeZone: "America/New_York",
@@ -48,20 +57,117 @@ export function Chances({
 					{percentage(model.home_win_probability)}
 				</strong>
 			</div>
-			<div
-				aria-hidden="true"
-				className="mt-1 flex h-2 gap-0.5 overflow-hidden rounded-md"
-			>
-				<div
-					className="bg-(--away)"
-					style={{ flex: model.away_win_probability }}
-				/>
-				<div
-					className="bg-(--home)"
-					style={{ flex: model.home_win_probability }}
-				/>
-			</div>
+			<SplitBar
+				away={model.away_win_probability}
+				home={model.home_win_probability}
+				className="mt-1 h-2 overflow-hidden rounded-md"
+			/>
 		</>
+	);
+}
+
+/** One dot per forecast. The line breaks where a day has none. */
+function DailyPlot({
+	frame,
+	rows,
+	index,
+	endsOnly,
+}: {
+	frame: Frame;
+	rows: DailyForecast[];
+	index: number;
+	/** Label only the first and last dates. */
+	endsOnly: boolean;
+}) {
+	const shade = useId();
+	const { points, segments, ticks } = useMemo(() => forecastPlot(rows), [rows]);
+	const { top, bottom, x, y } = frame;
+	const value = new Map(ticks.map((tick) => [tick.y, tick.value]));
+	const heights = [...value.keys()];
+	return (
+		<Drawing
+			width={frame.width}
+			height={frame.height}
+			label="Daily win probabilities"
+		>
+			<Grid
+				frame={frame}
+				y={heights}
+				baseline={ticks.find((tick) => tick.value === 50)?.y}
+			/>
+			<Ticks
+				frame={frame}
+				y={heights}
+				formatY={(v) => `${value.get(v)}%`}
+				side="right"
+			/>
+			<g className="text-(--away)">
+				<linearGradient
+					id={shade}
+					gradientUnits="userSpaceOnUse"
+					x1="0"
+					x2="0"
+					y1={top}
+					y2={bottom}
+				>
+					<stop stopColor="currentColor" stopOpacity=".25" />
+					<stop offset="1" stopColor="currentColor" stopOpacity=".015" />
+				</linearGradient>
+				{segments.map((segment) => {
+					const line = linePath(segment.map((p) => ({ x: x(p.x), y: y(p.y) })));
+					const first = segment[0];
+					return (
+						<g key={first.x}>
+							<path
+								d={`${line}V${bottom}H${x(first.x)}Z`}
+								fill={`url(#${shade})`}
+							/>
+							<path
+								d={line}
+								stroke="currentColor"
+								strokeWidth="2.5"
+								strokeLinejoin="round"
+								fill="none"
+							/>
+						</g>
+					);
+				})}
+				<path
+					d={`M${x(points[index].x)} ${top}V${bottom}`}
+					stroke={pencil}
+					strokeDasharray="3 3"
+				/>
+				{points.map((p, i) => (
+					<circle
+						key={p.x}
+						cx={x(p.x)}
+						cy={y(p.y)}
+						r={i === index ? 5 : points.length > 20 ? 1.5 : 3.5}
+						strokeWidth="2"
+						stroke="currentColor"
+						fill={i === index ? "currentColor" : "var(--card)"}
+					/>
+				))}
+			</g>
+			{points.map((p, i) => {
+				if (endsOnly && i !== 0 && i !== rows.length - 1) return null;
+				const date = rows[i].forecast_date;
+				return (
+					<Label
+						key={date}
+						x={x(p.x)}
+						y={bottom + 20}
+						size={12}
+						weight={index === i ? 600 : 400}
+						color={index === i ? ink : pencil}
+					>
+						{i === 0 || endsOnly
+							? scheduleLabel(date, false)
+							: Number(date.slice(-2))}
+					</Label>
+				);
+			})}
+		</Drawing>
 	);
 }
 
@@ -79,16 +185,10 @@ export function ForecastHistory({
 	const [all, setAll] = useState(false);
 	const [selection, setSelection] = useState<string>();
 	const [hover, setHover] = useState<string>();
-	const plot = useRef<HTMLDivElement>(null);
-	const touch = useRef<{ id: number; x: number; y: number } | null>(null);
-	const shade = useId();
 	const help = useId();
 	const week = useMemo(() => forecastWindow(rows, false), [rows]);
 	const visible = all ? rows : week;
-	const { points, segments, ticks } = useMemo(
-		() => forecastPlot(visible),
-		[visible],
-	);
+	const { points, segments } = useMemo(() => forecastPlot(visible), [visible]);
 	const last = visible.length - 1;
 	const active = visible.findIndex(
 		(row) => row.forecast_date === (hover ?? selection),
@@ -122,17 +222,16 @@ export function ForecastHistory({
 			: `${difference > 0 ? "+" : ""}${difference.toFixed(1)}`;
 	const baseline = scheduleLabel(visible[0].forecast_date, false);
 
-	function pick(event: PointerEvent<HTMLDivElement>) {
-		const rect = plot.current?.getBoundingClientRect();
-		if (!rect?.width) return;
-		const x = ((event.clientX - rect.left) / rect.width) * 100;
-		const nearest = points.reduce(
+	const nearest = (x: number) =>
+		points.reduce(
 			(best, p, i) =>
 				Math.abs(p.x - x) < Math.abs(points[best].x - x) ? i : best,
 			0,
 		);
-		return visible[nearest].forecast_date;
-	}
+	const select = (i: number) => {
+		setHover(undefined);
+		setSelection(i === last ? undefined : visible[i].forecast_date);
+	};
 	return (
 		<section aria-label="Daily forecast">
 			<Chances game={game} model={headline ?? current} label={label} />
@@ -195,183 +294,44 @@ export function ForecastHistory({
 						Use the arrow keys to move by forecast, Home for the first and End
 						for the latest. Change is measured from {baseline}.
 					</p>
-					<div
-						role="slider"
-						tabIndex={0}
-						aria-label="Daily win probabilities"
-						aria-valuemin={1}
-						aria-valuemax={visible.length}
-						aria-valuenow={index + 1}
-						aria-valuetext={`${dateLabel(current.forecast_date)}, ${away.abbrev} ${percentage(current.away_win_probability)}, ${home.abbrev} ${percentage(current.home_win_probability)}${original ? `, forecast assumed a start of ${original} Eastern` : ""}`}
-						aria-describedby={help}
-						className="mt-1 cursor-crosshair touch-pan-y touch-pinch-zoom select-none rounded-sm pt-3 pr-11 pb-8 pl-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-						onKeyDown={(event) => {
-							const keys: Record<string, number> = {
-								ArrowLeft: index - 1,
-								ArrowDown: index - 1,
-								ArrowRight: index + 1,
-								ArrowUp: index + 1,
-								Home: 0,
-								End: last,
-								Escape: last,
-							};
-							if (!Object.hasOwn(keys, event.key)) return;
-							event.preventDefault();
-							setHover(undefined);
-							const target = Math.max(0, Math.min(last, keys[event.key]));
-							setSelection(
-								target === last ? undefined : visible[target].forecast_date,
-							);
-						}}
-						onPointerDown={(event) => {
-							if (!event.isPrimary || event.button !== 0) return;
-							if (event.pointerType === "mouse") {
-								setHover(pick(event));
-								return;
-							}
-							touch.current = {
-								id: event.pointerId,
-								x: event.clientX,
-								y: event.clientY,
-							};
-							event.currentTarget.setPointerCapture(event.pointerId);
-						}}
-						onPointerMove={(event) => {
-							if (
-								event.pointerType === "mouse" ||
-								event.pointerId === touch.current?.id
-							)
-								setHover(pick(event));
-						}}
-						onPointerUp={(event) => {
-							const start = touch.current;
-							if (!start || start.id !== event.pointerId) return;
-							touch.current = null;
-							setHover(undefined);
-							// A vertical swipe can reach the edge of the page without
-							// triggering pointercancel. Keep the previous date in that case.
-							if (
-								Math.abs(event.clientY - start.y) >
-								Math.abs(event.clientX - start.x) + 10
-							)
-								return;
-							const date = pick(event);
-							setSelection(
-								date === visible[last].forecast_date ? undefined : date,
-							);
-						}}
-						onPointerLeave={() => setHover(undefined)}
-						onPointerCancel={() => {
-							touch.current = null;
-							setHover(undefined);
-						}}
-					>
-						<div
-							ref={plot}
-							aria-hidden="true"
-							className="relative h-24 text-xs @md:h-28"
-						>
-							{ticks.map((tick) => (
-								<div
-									key={tick.value}
-									className={cn(
-										"absolute w-full border-t border-muted-foreground/40",
-										tick.value === 50
-											? "border-muted-foreground/70"
-											: "border-dashed",
-									)}
-									style={{ top: `${tick.y}%` }}
-								>
-									<span className="absolute -right-11 -translate-y-1/2 text-muted-foreground">
-										{tick.value}%
-									</span>
-								</div>
-							))}
-							<svg
-								aria-hidden="true"
-								className="absolute size-full overflow-visible text-(--away)"
-							>
-								<defs>
-									<linearGradient
-										id={shade}
-										x2="0"
-										y2="100%"
-										gradientUnits="userSpaceOnUse"
-									>
-										<stop stopColor="currentColor" stopOpacity=".25" />
-										<stop
-											offset="1"
-											stopColor="currentColor"
-											stopOpacity=".015"
-										/>
-									</linearGradient>
-								</defs>
-								<svg
-									aria-hidden="true"
-									viewBox="0 0 100 100"
-									preserveAspectRatio="none"
-									overflow="visible"
-								>
-									{segments.map((segment) => {
-										const line = segment
-											.map(({ x, y }) => `${x},${y}`)
-											.join(" ");
-										return (
-											<g key={segment[0].x}>
-												<polygon
-													points={`${line} ${segment.at(-1)?.x},100 ${segment[0].x},100`}
-													fill={`url(#${shade})`}
-												/>
-												<polyline
-													points={line}
-													stroke="currentColor"
-													strokeWidth="2.5"
-													strokeLinejoin="round"
-													vectorEffect="non-scaling-stroke"
-													fill="none"
-												/>
-											</g>
-										);
-									})}
-								</svg>
-								<line
-									x1={`${points[index].x}%`}
-									x2={`${points[index].x}%`}
-									y2="100%"
-									stroke="var(--muted-foreground)"
-									strokeDasharray="3 3"
-								/>
-								{points.map(({ x, y }, i) => (
-									<circle
-										key={x}
-										cx={`${x}%`}
-										cy={`${y}%`}
-										r={i === index ? 5 : points.length > 20 ? 1.5 : 3.5}
-										strokeWidth="2"
-										stroke="currentColor"
-										fill={i === index ? "currentColor" : "var(--card)"}
-									/>
-								))}
-							</svg>
-							{points.map(({ x }, i) => {
-								if (all && i !== 0 && i !== last) return null;
-								const date = visible[i].forecast_date;
+					<div className="mt-1">
+						<Canvas>
+							{(width) => {
+								const frame = plotFrame({
+									width,
+									height: width < 448 ? 140 : 156,
+									margin: { top: 12, right: 44, bottom: 32, left: 20 },
+									x: [0, 100],
+									y: [100, 0],
+								});
 								return (
-									<span
-										key={date}
-										className={cn(
-											"absolute top-full mt-3 -translate-x-1/2 whitespace-nowrap",
-											index === i ? "font-semibold" : "text-muted-foreground",
-										)}
-										style={{ left: `${x}%` }}
+									<Scrubber
+										name="Daily win probabilities"
+										count={visible.length}
+										index={index}
+										valueText={`${dateLabel(current.forecast_date)}, ${away.abbrev} ${percentage(current.away_win_probability)}, ${home.abbrev} ${percentage(current.home_win_probability)}${original ? `, forecast assumed a start of ${original} Eastern` : ""}`}
+										describedBy={help}
+										size={frame}
+										nearest={(point) => nearest(frame.x.invert(point.x))}
+										preview={(i) =>
+											setHover(
+												i === null ? undefined : visible[i].forecast_date,
+											)
+										}
+										select={select}
+										onEscape={() => select(last)}
+										hoverOnly
 									>
-										{i === 0 || all
-											? scheduleLabel(date, false)
-											: Number(date.slice(-2))}
-									</span>
+										<DailyPlot
+											frame={frame}
+											rows={visible}
+											index={index}
+											endsOnly={all}
+										/>
+									</Scrubber>
 								);
-							})}
-						</div>
+							}}
+						</Canvas>
 					</div>
 					{segments.length > 1 && (
 						<p className="mt-1 text-xs text-muted-foreground">

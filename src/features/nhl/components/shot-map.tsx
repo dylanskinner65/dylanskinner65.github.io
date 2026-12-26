@@ -12,6 +12,8 @@ import {
 	type Outcome,
 	type Shot,
 } from "@/features/nhl/utils/shots";
+import { pencil } from "@/registry/visualization/colors";
+import { Legend } from "@/registry/visualization/legend";
 
 export interface ShotMapProps {
 	game: Game;
@@ -304,18 +306,25 @@ function GameShots({
 							</span>
 						</span>
 					))}
-					<span
-						className={`flex justify-center gap-2 text-muted-foreground @md:order-none @md:w-auto ${outcomes.length > 2 ? "order-last w-full" : "order-none"}`}
+					<div
+						className={`@md:order-none @md:w-auto ${outcomes.length > 2 ? "order-last w-full" : "order-none"}`}
 					>
-						{outcomes.map((outcome) => (
-							<span key={outcome} className="flex items-center gap-1">
-								<svg viewBox="-3 -3 6 6" className="size-3" aria-hidden="true">
+						<Legend
+							compact
+							items={outcomes.map((outcome) => [
+								pencil,
+								outcome,
+								<svg
+									key={outcome}
+									viewBox="-3 -3 6 6"
+									className="size-3"
+									aria-hidden="true"
+								>
 									<Mark outcome={outcome} />
-								</svg>
-								{outcome}
-							</span>
-						))}
-					</span>
+								</svg>,
+							])}
+						/>
+					</div>
 				</figcaption>
 			</figure>
 

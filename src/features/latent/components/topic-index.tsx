@@ -6,7 +6,7 @@ import {
 	AccordionTrigger,
 } from "@/components/ui/accordion";
 import type { LatentLayout } from "@/features/latent/api/data";
-import { TOPIC_COLORS } from "@/features/latent/components/latent-space";
+import { TopicDot } from "@/features/latent/components/topic-dot";
 import { cn } from "@/lib/utils";
 import { MarkdownText } from "@/registry/markdown-text";
 
@@ -51,11 +51,7 @@ export function TopicIndex({
 										on && "bg-accent",
 									)}
 								>
-									<span
-										aria-hidden="true"
-										className="size-2.5 rounded-full"
-										style={{ background: TOPIC_COLORS[i] }}
-									/>
+									<TopicDot topic={i} className="size-2.5" />
 									{t.label}
 									<span className="font-mono text-xs not-italic text-muted-foreground">
 										{docs.length}

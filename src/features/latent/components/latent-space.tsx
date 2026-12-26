@@ -173,8 +173,9 @@ export function LatentSpace({
 		controls.autoRotateSpeed = 0.45;
 		// OrbitControls sets touch-action: none on the canvas, which stops a
 		// vertical swipe that starts on the map from scrolling the page. Let the
-		// browser keep vertical pans; a sideways drag still turns the map.
-		renderer.domElement.style.touchAction = "pan-y";
+		// browser keep vertical pans; a sideways drag still turns the map. Two
+		// fingers zoom the page, unless they zoom the map itself.
+		renderer.domElement.style.touchAction = zoom ? "pan-y" : "pan-y pinch-zoom";
 		let resumeTimer = 0;
 		controls.addEventListener("start", () => {
 			controls.autoRotate = false;

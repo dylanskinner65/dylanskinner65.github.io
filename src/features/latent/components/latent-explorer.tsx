@@ -37,10 +37,8 @@ import {
 	loadTrajectory,
 	type SearchResult,
 } from "@/features/latent/api/data";
-import {
-	LatentSpace,
-	TOPIC_COLORS,
-} from "@/features/latent/components/latent-space";
+import { LatentSpace } from "@/features/latent/components/latent-space";
+import { TopicDot } from "@/features/latent/components/topic-dot";
 import { TopicIndex } from "@/features/latent/components/topic-index";
 import { fmtDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -529,10 +527,7 @@ export function LatentExplorer({
 											>
 												<RouterLink to={doc.href}>
 													<ItemMedia>
-														<span
-															className="size-2 rounded-full"
-															style={{ background: TOPIC_COLORS[doc.topic] }}
-														/>
+														<TopicDot topic={doc.topic} />
 													</ItemMedia>
 													<ItemContent className="min-w-0">
 														<ItemTitle className="block w-full truncate font-normal">
@@ -583,10 +578,7 @@ export function LatentExplorer({
 												: "h-8 rounded-full bg-background px-3 text-xs sm:h-7"
 										}
 									>
-										<span
-											className="size-1.5 rounded-full"
-											style={{ background: TOPIC_COLORS[i] }}
-										/>
+										<TopicDot topic={i} className="size-1.5" />
 										{t.label}
 									</ToggleGroupItem>
 								))}
@@ -655,11 +647,7 @@ function ChunkRows({
 							onClick={(event) => onSelect(c, event.currentTarget)}
 							className="-mx-2 flex w-[calc(100%+1rem)] items-baseline gap-2.5 rounded-md px-2 py-2 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
 						>
-							<span
-								aria-hidden="true"
-								className="size-2 shrink-0 translate-y-[-1px] rounded-full"
-								style={{ background: TOPIC_COLORS[doc.topic] }}
-							/>
+							<TopicDot topic={doc.topic} className="translate-y-[-1px]" />
 							<span className="min-w-0">
 								<span className="block text-sm text-foreground">
 									<MarkdownText content={doc.title} />
@@ -709,11 +697,7 @@ function SelectedSection({
 			>
 				<div className="flex items-start justify-between gap-3">
 					<p className="flex items-center gap-2 text-xs text-muted-foreground">
-						<span
-							aria-hidden="true"
-							className="size-2 rounded-full"
-							style={{ background: TOPIC_COLORS[c.topic] }}
-						/>
+						<TopicDot topic={c.topic} />
 						{KIND[doc.kind]} · {layout.topics[c.topic]?.label} ·{" "}
 						<span className="font-mono">{fmtDate(doc.date)}</span>
 					</p>
@@ -762,10 +746,7 @@ export function LatentFallbackList({ layout }: { layout: LatentLayout }) {
 				<Card key={t.id} size="sm">
 					<CardHeader>
 						<CardTitle className="flex items-center gap-2 text-lg">
-							<span
-								className="size-2 rounded-full"
-								style={{ background: TOPIC_COLORS[i] }}
-							/>
+							<TopicDot topic={i} />
 							{t.label}
 						</CardTitle>
 					</CardHeader>

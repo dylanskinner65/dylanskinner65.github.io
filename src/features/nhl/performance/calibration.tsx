@@ -11,37 +11,79 @@ import {
 	limited,
 	percent,
 } from "@/features/nhl/performance/results";
+import { Grid, Ticks } from "@/registry/visualization/axis";
+import { pencil, primary } from "@/registry/visualization/colors";
+import { Canvas, Drawing, Label } from "@/registry/visualization/drawing";
+import { Interval } from "@/registry/visualization/interval";
+import { Legend } from "@/registry/visualization/legend";
+import { plotFrame } from "@/registry/visualization/scale";
 
-const ticks = [0, 25, 50, 75, 100];
+const ticks = [0, 0.25, 0.5, 0.75, 1];
+const whole = (rate: number) => `${100 * rate}%`;
 
-function Point({ bin }: { bin: CalibrationBin }) {
-	const x = percent(bin.predicted);
-	const y = percent(1 - bin.observed);
-	const low = percent(1 - bin.low);
-	const high = percent(1 - bin.high);
+function CalibrationPlot({ bins }: { bins: CalibrationBin[] }) {
+	const inside = bins.filter(
+		(bin) => bin.low <= bin.predicted && bin.predicted <= bin.high,
+	).length;
 	return (
-		<g className="stroke-primary" strokeWidth="1.5">
-			<line x1={x} y1={low} x2={x} y2={high} />
-			{[low, high].map((end) => (
-				<rect
-					key={end}
-					x={x}
-					y={end}
-					width="8"
-					height="1.5"
-					transform="translate(-4 -.75)"
-					stroke="none"
-					className="fill-primary"
-				/>
-			))}
-			<circle
-				cx={x}
-				cy={y}
-				r="4.5"
-				className={limited(bin.n) ? "fill-background" : "fill-primary"}
-				strokeWidth="2"
-			/>
-		</g>
+		<Canvas max={448}>
+			{(width) => {
+				const margin = { top: 8, right: 20, bottom: 52, left: 44 };
+				const frame = plotFrame({
+					width,
+					// The data area keeps a 4:3 shape.
+					height: (width - 64) * 0.75 + 60,
+					margin,
+					x: [0, 1],
+					y: [0, 1],
+				});
+				const { x, y } = frame;
+				return (
+					<Drawing
+						width={width}
+						height={frame.height}
+						label={`Observed home win rate against predicted probability in ${bins.length} ${bins.length === 1 ? "range" : "ranges"}. The prediction falls inside the 95% interval in ${inside}. The values are in the calibration data table.`}
+					>
+						<Grid frame={frame} x={ticks} y={ticks} />
+						<path
+							d={`M${x(0)} ${y(0)}L${x(1)} ${y(1)}`}
+							stroke={pencil}
+							strokeWidth={1.5}
+							strokeDasharray="5 5"
+						/>
+						<Ticks
+							frame={frame}
+							x={ticks}
+							y={ticks}
+							formatX={whole}
+							formatY={whole}
+							mono
+						/>
+						<Label
+							x={(frame.left + frame.right) / 2}
+							y={frame.height - 8}
+							size={12}
+							weight={400}
+							color={pencil}
+						>
+							Predicted home win probability
+						</Label>
+						{bins.map((bin) => (
+							<Interval
+								key={bin.bin}
+								axis="y"
+								at={x(bin.predicted)}
+								low={y(bin.low)}
+								high={y(bin.high)}
+								value={y(bin.observed)}
+								color={primary}
+								mark={limited(bin.n) ? "ring" : "dot"}
+							/>
+						))}
+					</Drawing>
+				);
+			}}
+		</Canvas>
 	);
 }
 
@@ -61,58 +103,21 @@ export function Calibration({
 			</p>
 			{bins.length ? (
 				<>
-					<figure className="mx-auto max-w-md pt-3">
-						<div className="mb-3 text-xs text-muted-foreground">
+					<figure className="@container mx-auto max-w-md pt-1">
+						<Legend
+							items={[
+								[primary, "30 or more games", "dot"],
+								[primary, "Under 30", "ring"],
+								[pencil, "Forecast matches win rate", "dash"],
+							]}
+						/>
+						<div className="mt-2 mb-1 text-xs text-muted-foreground">
 							Observed home win rate
 						</div>
-						<div
-							aria-hidden="true"
-							className="relative mr-5 mb-8 ml-11 aspect-[4/3] text-muted-foreground"
-						>
-							<svg className="absolute size-full overflow-visible">
-								<title>Observed versus predicted home wins</title>
-								{ticks.map((tick) => (
-									<g key={tick} className="stroke-border">
-										<line x1="0%" x2="100%" y1={`${tick}%`} y2={`${tick}%`} />
-										<line x1={`${tick}%`} x2={`${tick}%`} y1="0%" y2="100%" />
-									</g>
-								))}
-								<line
-									x1="0%"
-									y1="100%"
-									x2="100%"
-									y2="0%"
-									strokeDasharray="5 5"
-									stroke="currentColor"
-									strokeWidth="1.5"
-								/>
-								{bins.map((bin) => (
-									<Point key={bin.bin} bin={bin} />
-								))}
-							</svg>
-							{ticks.map((tick) => (
-								<div key={tick} className="font-mono text-xs">
-									<span
-										className="absolute top-full mt-2 -translate-x-1/2"
-										style={{ left: `${tick}%` }}
-									>
-										{tick}%
-									</span>
-									<span
-										className="absolute right-full mr-2 translate-y-1/2"
-										style={{ bottom: `${tick}%` }}
-									>
-										{tick}%
-									</span>
-								</div>
-							))}
-						</div>
-						<div className="mb-4 text-center text-xs text-muted-foreground">
-							Predicted home win probability
-						</div>
-						<figcaption className="text-xs leading-relaxed text-muted-foreground">
-							Each dot represents a 10-point probability range. Open dots have
-							fewer than 30 games. Vertical lines show 95% Wilson intervals.
+						<CalibrationPlot bins={bins} />
+						<figcaption className="mt-3 text-xs leading-relaxed text-muted-foreground">
+							Each dot represents a 10-point probability range. Vertical lines
+							show 95% Wilson intervals.
 						</figcaption>
 					</figure>
 					<details>
