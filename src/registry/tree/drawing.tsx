@@ -20,8 +20,9 @@ import {
 	pencil,
 	rose,
 } from "@/registry/visualization/colors";
-import type { LegendItem } from "@/registry/visualization/controls";
-import { Label, MathLabel } from "@/registry/visualization/drawing";
+import { Label } from "@/registry/visualization/drawing";
+import type { LegendItem } from "@/registry/visualization/legend";
+import { MathLabel } from "@/registry/visualization/plot-label";
 import { clamp } from "@/registry/visualization/scale";
 
 // Colour and shape always mean the outcome: a rose circle had a heart attack,

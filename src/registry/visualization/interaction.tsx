@@ -18,9 +18,8 @@ export function dataPoint(
 }
 
 type Handler = (e: PointerEvent<HTMLElement>) => void;
-type Press<T> = {
+type Press<T> = XY & {
 	id: number;
-	x: number;
 	held: T;
 	stage: "waiting" | "dragging" | "pinched";
 };
@@ -28,18 +27,23 @@ type Press<T> = {
 /**
  * Handlers that follow one press until it is a tap or a sideways drag. A
  * finger has to move sideways before it drags, so scrolling past never does.
- * A second finger before that is a pinch, which neither drags nor taps.
+ * Nor is a swipe a tap: at the end of the page, with nothing left to scroll,
+ * the browser may not cancel it. A second finger before the drag is a pinch,
+ * which neither drags nor taps.
  */
 export function usePress<T>({
 	down,
 	drag,
 	up,
+	cancel,
 }: {
 	/** What was pressed, or null to leave it to the element underneath. */
 	down: (e: PointerEvent<HTMLElement>) => T | null;
 	drag: (e: PointerEvent<HTMLElement>, held: T) => void;
 	/** The end of a tap or a drag. */
 	up?: (e: PointerEvent<HTMLElement>, held: T) => void;
+	/** The end of anything else: a swipe, a pinch or a scroll. */
+	cancel?: () => void;
 }) {
 	const press = useRef<Press<T> | null>(null);
 	const onPointerDown: Handler = (e) => {
@@ -50,6 +54,7 @@ export function usePress<T>({
 		const mine: Press<T> = {
 			id: e.pointerId,
 			x: e.clientX,
+			y: e.clientY,
 			held,
 			stage: "waiting",
 		};
@@ -67,18 +72,29 @@ export function usePress<T>({
 	const onPointerMove: Handler = (e) => {
 		const mine = press.current;
 		if (mine?.id !== e.pointerId) return;
-		if (mine.stage === "waiting" && Math.abs(mine.x - e.clientX) > 4)
+		const across = Math.abs(e.clientX - mine.x);
+		const sideways =
+			e.pointerType === "mouse" || across > Math.abs(e.clientY - mine.y);
+		if (mine.stage === "waiting" && across > 4 && sideways)
 			mine.stage = "dragging";
 		if (mine.stage === "dragging") drag(e, mine.held);
 	};
 	const onPointerUp: Handler = (e) => {
 		const mine = press.current;
-		if (mine?.id === e.pointerId && mine.stage !== "pinched")
-			up?.(e, mine.held);
+		if (mine?.id !== e.pointerId) return;
+		press.current = null;
+		const swiped =
+			mine.stage === "waiting" &&
+			e.pointerType !== "mouse" &&
+			Math.abs(e.clientY - mine.y) > 10;
+		if (swiped || mine.stage === "pinched") cancel?.();
+		else up?.(e, mine.held);
 	};
-	// Also follows a cancel, when the browser takes over to scroll or zoom.
+	// Follows a cancel, when the browser takes over to scroll or zoom.
 	const onLostPointerCapture: Handler = (e) => {
-		if (press.current?.id === e.pointerId) press.current = null;
+		if (press.current?.id !== e.pointerId) return;
+		press.current = null;
+		cancel?.();
 	};
 	return { onPointerDown, onPointerMove, onPointerUp, onLostPointerCapture };
 }

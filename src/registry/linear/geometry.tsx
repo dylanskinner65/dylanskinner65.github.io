@@ -18,14 +18,10 @@ import {
 	pencil,
 	purple,
 } from "@/registry/visualization/colors";
-import {
-	Legend,
-	Options,
-	Readouts,
-	Slider,
-} from "@/registry/visualization/controls";
+import { Options, Readouts, Slider } from "@/registry/visualization/controls";
 import { Clip } from "@/registry/visualization/drawing";
 import { fmt } from "@/registry/visualization/format";
+import { Legend } from "@/registry/visualization/legend";
 import { Plot } from "@/registry/visualization/plot";
 import { PlotLabel } from "@/registry/visualization/plot-label";
 import { linePath, snap } from "@/registry/visualization/scale";

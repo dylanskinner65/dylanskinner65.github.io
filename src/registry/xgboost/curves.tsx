@@ -4,13 +4,9 @@ import { Tex } from "@/registry/tex";
 import { outcomes } from "@/registry/tree/drawing";
 import { noChestPain, patients } from "@/registry/tree/model";
 import { blue, ink, rose } from "@/registry/visualization/colors";
-import {
-	Legend,
-	Options,
-	Readouts,
-	Slider,
-} from "@/registry/visualization/controls";
+import { Options, Readouts, Slider } from "@/registry/visualization/controls";
 import { fmt, signed } from "@/registry/visualization/format";
+import { Legend } from "@/registry/visualization/legend";
 import { snap } from "@/registry/visualization/scale";
 import { leaf, loss, steps } from "@/registry/xgboost/model";
 import { Plot } from "@/registry/xgboost/plot";

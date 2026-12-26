@@ -19,14 +19,10 @@ import {
 } from "@/registry/tree/model";
 import { blue, ink, pencil, rose, rule } from "@/registry/visualization/colors";
 import { Stepper } from "@/registry/visualization/controls";
-import {
-	Canvas,
-	Drawing,
-	Label,
-	MathLabel,
-} from "@/registry/visualization/drawing";
+import { Canvas, Drawing, Label } from "@/registry/visualization/drawing";
 import { calm } from "@/registry/visualization/interaction";
 import { MathText } from "@/registry/visualization/math-text";
+import { MathLabel } from "@/registry/visualization/plot-label";
 
 const total = patients.length;
 const people = (n: number) => `$${n}$ ${n === 1 ? "patient" : "patients"}`;

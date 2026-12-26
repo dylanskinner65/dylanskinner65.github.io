@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { pencil, rule } from "@/registry/visualization/colors";
+import { Grid, type TickSet } from "@/registry/visualization/axis";
+import { pencil } from "@/registry/visualization/colors";
 import { Canvas, Drawing, Label } from "@/registry/visualization/drawing";
 import { usePlotPointer } from "@/registry/visualization/interaction";
 import { PlotLabel } from "@/registry/visualization/plot-label";
@@ -12,36 +13,6 @@ import {
 	type XY,
 } from "@/registry/visualization/scale";
 
-type Ticks = { frame: Frame; x?: readonly number[]; y?: readonly number[] };
-
-/** Dashed rules at the ticks. The horizontal rule at zero is solid. */
-export function GridLines({
-	frame: { left, right, top, bottom, x, y },
-	x: across = [],
-	y: up = [],
-}: Ticks) {
-	return (
-		<>
-			{up.map((v) => (
-				<path
-					key={v}
-					d={`M${left} ${y(v)}H${right}`}
-					stroke={v === 0 ? pencil : rule}
-					strokeDasharray={v === 0 ? undefined : "3 4"}
-				/>
-			))}
-			{across.map((v) => (
-				<path
-					key={v}
-					d={`M${x(v)} ${top}V${bottom}`}
-					stroke={rule}
-					strokeDasharray="3 5"
-				/>
-			))}
-		</>
-	);
-}
-
 /** The numbers along both axes, set in KaTeX. HTML, so it goes in the overlay. */
 export function TickLabels({
 	frame,
@@ -50,7 +21,7 @@ export function TickLabels({
 	gap = 0,
 	formatX = String,
 	formatY = String,
-}: Ticks & {
+}: TickSet & {
 	/** Extra room under the horizontal axis, for marks drawn along it. */
 	gap?: number;
 	formatX?: (v: number) => string;
@@ -145,7 +116,7 @@ export function Plot({
 				return (
 					<Surface frame={frame} pick={pick} hover={hover}>
 						<Drawing width={width} height={frame.height} label={label}>
-							<GridLines frame={frame} x={x.ticks} y={y.ticks} />
+							<Grid frame={frame} x={x.ticks} y={y.ticks} />
 							{x.title && (
 								<Label
 									x={(frame.left + frame.right) / 2}

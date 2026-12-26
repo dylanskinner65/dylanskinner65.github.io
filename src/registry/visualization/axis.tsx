@@ -2,18 +2,22 @@ import { pencil, rule } from "@/registry/visualization/colors";
 import { Label } from "@/registry/visualization/drawing";
 import type { Frame } from "@/registry/visualization/scale";
 
-type Ticks = { frame: Frame; x?: readonly number[]; y?: readonly number[] };
+export type TickSet = {
+	frame: Frame;
+	x?: readonly number[];
+	y?: readonly number[];
+};
 
 /**
- * The rules behind a plot: dashed at the ticks, solid at `baseline`. It draws
- * the same lines as GridLines, without loading KaTeX.
+ * The rules behind a plot: dashed at the ticks, solid at `baseline`. Plot draws
+ * them itself.
  */
 export function Grid({
 	frame: { left, right, top, bottom, x, y },
 	x: across = [],
 	y: up = [],
 	baseline = 0,
-}: Ticks & { baseline?: number }) {
+}: TickSet & { baseline?: number }) {
 	return (
 		<>
 			{across.map((v) => (
@@ -48,7 +52,7 @@ export function Ticks({
 	formatY = String,
 	side = "left",
 	mono,
-}: Ticks & {
+}: TickSet & {
 	formatX?: (v: number) => string;
 	formatY?: (v: number) => string;
 	side?: "left" | "right";

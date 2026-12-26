@@ -26,9 +26,10 @@ import {
 	yes,
 } from "@/registry/tree/model";
 import { ink } from "@/registry/visualization/colors";
-import { Legend, Options, StepArrow } from "@/registry/visualization/controls";
+import { Options, StepArrow } from "@/registry/visualization/controls";
 import { Canvas, Drawing } from "@/registry/visualization/drawing";
 import { calm } from "@/registry/visualization/interaction";
+import { Legend } from "@/registry/visualization/legend";
 import { MathText } from "@/registry/visualization/math-text";
 
 const everyone = [...patients, newPatient];

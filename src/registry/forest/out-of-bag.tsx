@@ -11,7 +11,7 @@ import { Tex } from "@/registry/tex";
 import { Mark, outcomes } from "@/registry/tree/drawing";
 import { outcome, patients } from "@/registry/tree/model";
 import { blue, pencil, rose } from "@/registry/visualization/colors";
-import { Legend, Swatch } from "@/registry/visualization/controls";
+import { Legend, Swatch } from "@/registry/visualization/legend";
 import { MathText } from "@/registry/visualization/math-text";
 
 const list = new Intl.ListFormat("en");

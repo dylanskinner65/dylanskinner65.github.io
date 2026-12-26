@@ -13,13 +13,10 @@ import { Branch, Mark, outcomes, Token } from "@/registry/tree/drawing";
 import { curve } from "@/registry/tree/layout";
 import { newPatient, outcome } from "@/registry/tree/model";
 import { blue, ink, pencil, rose, rule } from "@/registry/visualization/colors";
-import { Legend, Readouts } from "@/registry/visualization/controls";
-import {
-	Canvas,
-	Drawing,
-	Label,
-	MathLabel,
-} from "@/registry/visualization/drawing";
+import { Readouts } from "@/registry/visualization/controls";
+import { Canvas, Drawing, Label } from "@/registry/visualization/drawing";
+import { Legend } from "@/registry/visualization/legend";
+import { MathLabel } from "@/registry/visualization/plot-label";
 import { isNarrow } from "@/registry/visualization/scale";
 
 function MiniTree({

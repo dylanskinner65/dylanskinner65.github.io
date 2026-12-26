@@ -4,9 +4,10 @@ import { results, samples, trainAdaBoost } from "@/registry/boosting/model";
 import { FigureFrame } from "@/registry/figure-frame";
 import { Tex } from "@/registry/tex";
 import { blue, ink, pencil, rose } from "@/registry/visualization/colors";
-import { Legend, Stepper } from "@/registry/visualization/controls";
+import { Stepper } from "@/registry/visualization/controls";
 import { fmt } from "@/registry/visualization/format";
-import { MathText } from "@/registry/visualization/math-text";
+import { Legend } from "@/registry/visualization/legend";
+import { MathText, math } from "@/registry/visualization/math-text";
 import { Plot } from "@/registry/visualization/plot";
 import { isNarrow } from "@/registry/visualization/scale";
 
@@ -28,6 +29,7 @@ export function Weights() {
 			next={{ label: "Compare the two models" }}
 		>
 			<Legend
+				renderLabel={math}
 				items={[
 					[blue, "Class $-1$", "square"],
 					[rose, "Class $+1$", "dot"],

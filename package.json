@@ -11,6 +11,7 @@
 		"lint": "biome check .",
 		"lint:fix": "biome check --write --unsafe .",
 		"test:figures": "uv run tests/browser/figures.py",
+		"test:dashboard": "uv run tests/browser/dashboard_charts.py",
 		"format": "biome format --write src/",
 		"preview": "vite preview",
 		"prepare": "husky"

@@ -1,21 +1,22 @@
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 
-type Shape = "dot" | "ring" | "square" | "dash" | "line";
+type Mark = "dot" | "ring" | "square" | "diamond" | "dash" | "dots";
 export type LegendItem = [
 	color: string,
 	label: string,
-	/** A shape, or the chart's own glyph as an <svg>. */
-	mark?: Shape | ReactElement,
+	/** A shape, or the chart's own glyph as an <svg>. A line if there is none. */
+	mark?: Mark | ReactElement,
 ];
 
-function Swatch({ color, shape = "line" }: { color: string; shape?: Shape }) {
+/** A series' mark at text size: a shape, or a line if there is no mark. */
+export function Swatch({ color, mark }: { color: string; mark?: Mark }) {
 	return (
-		<svg width="17" height="14" aria-hidden="true">
-			{shape === "square" ? (
+		<svg width="17" height="14" className="shrink-0" aria-hidden="true">
+			{mark === "square" ? (
 				<rect x={4} y={2} width={10} height={10} rx={1} fill={color} />
-			) : shape === "dot" ? (
+			) : mark === "dot" ? (
 				<circle cx={8} cy={7} r={4.5} fill={color} />
-			) : shape === "ring" ? (
+			) : mark === "ring" ? (
 				<circle
 					cx={8}
 					cy={7}
@@ -24,12 +25,22 @@ function Swatch({ color, shape = "line" }: { color: string; shape?: Shape }) {
 					stroke={color}
 					strokeWidth={2.2}
 				/>
+			) : mark === "diamond" ? (
+				<path
+					d="M8 1L14 7L8 13L2 7Z"
+					fill="none"
+					stroke={color}
+					strokeWidth={1.5}
+					strokeDasharray="3 2"
+				/>
 			) : (
 				<path
 					d="M0 7H17"
 					stroke={color}
 					strokeWidth="2.5"
-					strokeDasharray={shape === "dash" ? "4 3" : undefined}
+					strokeDasharray={
+						mark === "dash" ? "4 3" : mark === "dots" ? "2.5 2.5" : undefined
+					}
 				/>
 			)}
 		</svg>
@@ -38,14 +49,14 @@ function Swatch({ color, shape = "line" }: { color: string; shape?: Shape }) {
 
 /**
  * Names every series. Series also differ in shape or dash, not only colour.
- * This one doesn't load KaTeX.
+ * It doesn't load KaTeX, so pass `renderLabel={math}` when a label has maths.
  */
 export function Legend({
 	items,
 	renderLabel,
 	compact,
 }: {
-	items: LegendItem[];
+	items: readonly LegendItem[];
 	renderLabel?: (label: string) => ReactNode;
 	/** For a caption row: 12px text at every width, and no space around it. */
 	compact?: boolean;
@@ -56,7 +67,7 @@ export function Legend({
 		>
 			{items.map(([color, label, mark]) => (
 				<span key={label} className="inline-flex items-center gap-1">
-					{isValidElement(mark) ? mark : <Swatch color={color} shape={mark} />}
+					{isValidElement(mark) ? mark : <Swatch color={color} mark={mark} />}
 					{renderLabel?.(label) ?? label}
 				</span>
 			))}

@@ -77,6 +77,8 @@ LABELS = """(root) => {
     }
     if (getComputedStyle(label).pointerEvents !== 'none') bad.push(`${text}: blocks the pointer`);
   }
+  for (const figure of document.querySelectorAll(`${root}:is(figure), ${root} figure`))
+    if (figure.innerText.includes('$')) bad.push(`${figure.id} shows a dollar sign`);
   return [count, bad];
 }"""
 
@@ -170,8 +172,21 @@ def at(box, frame_x, frame_y):
     )
 
 
+def settle(page):
+    """Wait until the page has handled its input and drawn the result.
+
+    Chrome reports a finger as sent before the page has seen it, and passes
+    moves on once a frame, so on a busy machine a value read straight away can
+    be the old one. `page` can also be a locator.
+    """
+    getattr(page, "page", page).evaluate(
+        "() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done))))"
+    )
+
+
 def value(page, name: str) -> float:
     """A slider's value. `page` can also be one figure."""
+    settle(page)
     return float(page.get_by_role("slider", name=name, exact=True).input_value())
 
 
@@ -215,7 +230,7 @@ def showcase(browser, name, base, mode, shots):
     count, bad = page.evaluate(LABELS, "main")
     check(count > 60, f"only {count} labels")
     check(not bad, f"labels {bad}")
-    for figure in range(1, 8):
+    for figure in range(1, 9):
         bad = painted(page, figure)
         check(not bad, f"figure {figure} {bad}")
     small = page.evaluate(CONTROLS, "main")
@@ -223,7 +238,7 @@ def showcase(browser, name, base, mode, shots):
     if MODES[mode][3] is None and MODES[mode][4] == 1:
         wide = page.evaluate("document.documentElement.scrollWidth - innerWidth")
         check(wide <= 0, f"page is {wide}px too wide")
-    shoot(page, shots, name, "showcase", mode, 7)
+    shoot(page, shots, name, "showcase", mode, 8)
 
     # Figure 1: press or tap the curve where x = -2, right on top of a label.
     box = drawing(page, 1)
@@ -351,6 +366,23 @@ def showcase(browser, name, base, mode, shots):
     arrow.press("Enter")
     check(arrow.evaluate("el => el === document.activeElement"), "the arrow lost focus at the end")
 
+    # Figure 8: a selection stays, and the keys step from it.
+    weeks = page.get_by_role("slider", name="Forecast by week")
+    box = drawing(page, 8, "[aria-hidden]")
+    target = at(box, 44 + (box["vw"] - 56) * 3 / 9, box["vh"] / 2)
+    (page.touchscreen.tap if touch else page.mouse.click)(*target)
+    page.mouse.move(5, 5)
+    settle(page)
+    week = weeks.get_attribute("aria-valuenow")
+    check(week == "4", f"pressed week 4, got {week}")
+    weeks.press("ArrowRight")
+    settle(page)
+    week = weeks.get_attribute("aria-valuenow")
+    check(week == "5", f"the arrow key went to week {week}")
+    check(weeks.get_attribute("aria-valuetext") == "Week 5, 58%, give or take 10", "the week isn't spoken")
+    if shots:
+        page.locator("#figure-8").screenshot(path=str(Path(shots) / f"showcase-fig8-week5-{mode}-{name}.png"))
+
     # A finger that scrolls past a plot must not change it.
     if touch and name == "chrome":
         box = drawing(page, 1)
@@ -358,6 +390,12 @@ def showcase(browser, name, base, mode, shots):
         x, y0 = at(box, box["vw"] * 0.8, box["vh"] * 0.7)
         swipe(page, x, y0, -112)
         check(value(page, "Input x") == before, "scrolling changed the plot")
+        # Chrome only cancels a swipe after 15px, so a shorter one ends like a tap.
+        for figure, part in ((1, ""), (8, "[aria-hidden]")):
+            box = drawing(page, figure, part)
+            swipe(page, *at(box, box["vw"] * 0.7, box["vh"] * 0.8), -13)
+        check(value(page, "Input x") == before, "a short swipe picked a point")
+        check(weeks.get_attribute("aria-valuenow") == week, "a short swipe picked a week")
         two_fingers(page, check)
     if touch:
         action = page.locator("#figure-1 svg[role=img]").evaluate(
@@ -387,8 +425,7 @@ class Hand:
     def send(self, kind, fingers):
         points = [{"id": f, "x": self.at[f][0], "y": self.at[f][1]} for f in fingers]
         self.cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": points})
-        # Chrome holds moves back until the next frame.
-        self.page.wait_for_timeout(20)
+        settle(self.page)
 
     def down(self, finger, x, y):
         self.at[finger] = (x, y)
@@ -451,6 +488,8 @@ def two_fingers(page, check):
             check(value(page, "Input x") == held, f"pinch with a finger {where} the plot picked")
             hand.cdp.send("Emulation.setPageScaleFactor", {"pageScaleFactor": 1})
             page.wait_for_timeout(100)
+            # Zooming out can leave the page scrolled a little.
+            box = drawing(page, 1)
 
     # Two still fingers aren't a tap, and the next tap works.
     hand.down(0, *inside(0.2, 0.5))

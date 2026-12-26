@@ -10,14 +10,10 @@ import {
 	paper,
 	pencil,
 } from "@/registry/visualization/colors";
-import {
-	Canvas,
-	Drawing,
-	Label,
-	MathLabel,
-} from "@/registry/visualization/drawing";
+import { Canvas, Drawing, Label } from "@/registry/visualization/drawing";
 import { usePress } from "@/registry/visualization/interaction";
 import { Plot } from "@/registry/visualization/plot";
+import { MathLabel } from "@/registry/visualization/plot-label";
 import {
 	clamp,
 	isNarrow,

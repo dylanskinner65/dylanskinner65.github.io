@@ -1,16 +1,12 @@
 import {
-	type ComponentProps,
 	createContext,
 	type ReactNode,
-	useContext,
 	useId,
 	useLayoutEffect,
 	useRef,
 	useState,
 } from "react";
-import { createPortal } from "react-dom";
 import { ink, paper } from "@/registry/visualization/colors";
-import { PlotLabel } from "@/registry/visualization/plot-label";
 import type { Frame, Size } from "@/registry/visualization/scale";
 
 /** Draw at the measured width, so text stays the same size on every screen. */
@@ -44,10 +40,12 @@ export function Canvas({
 }
 
 /** The HTML over a drawing, where MathLabel puts its text. */
-const Overlay = createContext<{ size: Size; layer: HTMLElement | null }>({
-	size: { width: 0, height: 0 },
-	layer: null,
-});
+export const Overlay = createContext<{ size: Size; layer: HTMLElement | null }>(
+	{
+		size: { width: 0, height: 0 },
+		layer: null,
+	},
+);
 
 /** The label is the text alternative: say what the figure shows right now. */
 export function Drawing({
@@ -74,17 +72,6 @@ export function Drawing({
 			<div ref={setLayer} className="pointer-events-none absolute inset-0" />
 		</Overlay>
 	);
-}
-
-/**
- * A PlotLabel from inside a Drawing, for a mark that carries its own number.
- * It is HTML over the SVG, so it covers every shape in the drawing.
- */
-export function MathLabel(
-	props: Omit<ComponentProps<typeof PlotLabel>, "frame">,
-) {
-	const { size, layer } = useContext(Overlay);
-	return layer && createPortal(<PlotLabel frame={size} {...props} />, layer);
 }
 
 /** Words inside a drawing. Maths and numbers use PlotLabel or MathLabel. */

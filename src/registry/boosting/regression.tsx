@@ -11,9 +11,10 @@ import { useBoosting } from "@/registry/boosting/session";
 import { FigureFrame } from "@/registry/figure-frame";
 import { Tex } from "@/registry/tex";
 import { blue, ink, pencil, rose } from "@/registry/visualization/colors";
-import { Legend, Options, Stepper } from "@/registry/visualization/controls";
+import { Options, Stepper } from "@/registry/visualization/controls";
 import { fmt as fixed } from "@/registry/visualization/format";
-import { MathText } from "@/registry/visualization/math-text";
+import { Legend } from "@/registry/visualization/legend";
+import { MathText, math } from "@/registry/visualization/math-text";
 
 const fmt = (v: number) => fixed(v, 2);
 const runs = rates.map(train);
@@ -177,6 +178,7 @@ export function Ensemble({ compare = false }: { compare?: boolean }) {
 				/>
 			)}
 			<Legend
+				renderLabel={math}
 				items={
 					showOther
 						? [

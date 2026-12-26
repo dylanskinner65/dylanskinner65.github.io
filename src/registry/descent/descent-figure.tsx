@@ -13,14 +13,10 @@ import { Landscape, LossPlot, styles } from "@/registry/descent/plots";
 import { FigureFrame } from "@/registry/figure-frame";
 import { Tex } from "@/registry/tex";
 import { green } from "@/registry/visualization/colors";
-import {
-	Options,
-	Slider,
-	StepArrow,
-	Swatch,
-} from "@/registry/visualization/controls";
+import { Options, Slider, StepArrow } from "@/registry/visualization/controls";
 import { fmt } from "@/registry/visualization/format";
 import { calm } from "@/registry/visualization/interaction";
+import { Swatch } from "@/registry/visualization/legend";
 import { MathText } from "@/registry/visualization/math-text";
 
 const settings = {

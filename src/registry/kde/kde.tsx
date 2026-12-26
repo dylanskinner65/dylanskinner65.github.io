@@ -17,10 +17,11 @@ import {
 import { Bars, Density, KdePlot, Rug } from "@/registry/kde/plot";
 import sample from "@/registry/kde/sample.json";
 import { pencil, primary, purple } from "@/registry/visualization/colors";
-import { Legend, Options, Slider } from "@/registry/visualization/controls";
+import { Options, Slider } from "@/registry/visualization/controls";
 import { fmt as fixed } from "@/registry/visualization/format";
 import { DragPoints, Inspector } from "@/registry/visualization/interaction";
-import { MathText } from "@/registry/visualization/math-text";
+import { Legend } from "@/registry/visualization/legend";
+import { MathText, math } from "@/registry/visualization/math-text";
 import { PlotTooltip } from "@/registry/visualization/plot-label";
 import { linePath } from "@/registry/visualization/scale";
 
@@ -132,6 +133,7 @@ function Histogram() {
 			}
 		>
 			<Legend
+				renderLabel={math}
 				items={[
 					[purple, "Observations per bin", "square"],
 					[pencil, "$1{,}200$ observations"],

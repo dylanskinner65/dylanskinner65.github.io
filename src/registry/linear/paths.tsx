@@ -18,13 +18,10 @@ import {
 	purple,
 	rose,
 } from "@/registry/visualization/colors";
-import {
-	Legend,
-	Options,
-	Readouts,
-	Slider,
-} from "@/registry/visualization/controls";
+import { Options, Readouts, Slider } from "@/registry/visualization/controls";
 import { fmt } from "@/registry/visualization/format";
+import { Legend } from "@/registry/visualization/legend";
+import { math } from "@/registry/visualization/math-text";
 import { Plot } from "@/registry/visualization/plot";
 import { PlotLabel } from "@/registry/visualization/plot-label";
 import { linePath, snap } from "@/registry/visualization/scale";
@@ -201,7 +198,10 @@ export function Paths() {
 				active={method}
 				select={choose}
 			/>
-			<Legend items={inks.map((color, i) => [color, `$${beta(i)}$`])} />
+			<Legend
+				renderLabel={math}
+				items={inks.map((color, i) => [color, `$${beta(i)}$`])}
+			/>
 			<Plot
 				x={{ domain: [0, 5], ticks: [0, 1, 2, 3, 4, 5] }}
 				y={{ domain: [-1.95, 2.6], ticks: [-1, 0, 1, 2] }}

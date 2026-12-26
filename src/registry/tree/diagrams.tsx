@@ -30,13 +30,9 @@ import {
 	yes,
 } from "@/registry/tree/model";
 import { blue, ink, pencil, rose } from "@/registry/visualization/colors";
-import { Legend } from "@/registry/visualization/controls";
-import {
-	Canvas,
-	Drawing,
-	Label,
-	MathLabel,
-} from "@/registry/visualization/drawing";
+import { Canvas, Drawing, Label } from "@/registry/visualization/drawing";
+import { Legend } from "@/registry/visualization/legend";
+import { MathLabel } from "@/registry/visualization/plot-label";
 
 /** The Chest pain tree just after one patient has been added. */
 export function AddPatient({ id }: { id: number }) {

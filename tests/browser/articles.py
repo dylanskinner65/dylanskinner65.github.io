@@ -17,6 +17,7 @@ from figures import (
     drawing,
     open_page,
     painted,
+    settle,
     shoot,
     sketches,
     swipe,
@@ -86,6 +87,7 @@ class Post:
         box = drawing(self.page, n, f'[data-drawing="{nth}"]')
         spot = at(box, box["vw"] * x, box["vh"] * y)
         (self.page.touchscreen.tap if self.touch else self.page.mouse.click)(*spot)
+        settle(self.page)
         return box
 
     def look(self, when, least=None):

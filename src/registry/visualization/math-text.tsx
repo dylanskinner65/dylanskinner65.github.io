@@ -33,3 +33,10 @@ export function MathText({ children }: { children: string }) {
 		);
 	});
 }
+
+/** For the `renderLabel` of a Legend whose names hold maths. */
+export const math = (label: string) => (
+	<span>
+		<MathText>{label}</MathText>
+	</span>
+);

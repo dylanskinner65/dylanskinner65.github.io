@@ -18,13 +18,9 @@ import {
 	pencil,
 	rose,
 } from "@/registry/visualization/colors";
-import {
-	Legend,
-	Options,
-	Readouts,
-	Slider,
-} from "@/registry/visualization/controls";
+import { Options, Readouts, Slider } from "@/registry/visualization/controls";
 import { Label } from "@/registry/visualization/drawing";
+import { Legend } from "@/registry/visualization/legend";
 import { Plot } from "@/registry/visualization/plot";
 import { isNarrow } from "@/registry/visualization/scale";
 

@@ -13,13 +13,9 @@ import {
 import { Action, FitLine, Lead, Scatter } from "@/registry/linear/scatter";
 import { Tex } from "@/registry/tex";
 import { green, ink, purple } from "@/registry/visualization/colors";
-import {
-	Legend,
-	Options,
-	Readouts,
-	Slider,
-} from "@/registry/visualization/controls";
+import { Options, Readouts, Slider } from "@/registry/visualization/controls";
 import { fmt } from "@/registry/visualization/format";
+import { Legend } from "@/registry/visualization/legend";
 import { Equation, Workings } from "@/registry/visualization/workings";
 
 const gap = Math.max(

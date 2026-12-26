@@ -3,13 +3,9 @@ import { FigureFrame } from "@/registry/figure-frame";
 import { Tex } from "@/registry/tex";
 import { outcomes } from "@/registry/tree/drawing";
 import { green, pencil } from "@/registry/visualization/colors";
-import {
-	BarOptions,
-	Legend,
-	Options,
-	Slider,
-} from "@/registry/visualization/controls";
+import { BarOptions, Options, Slider } from "@/registry/visualization/controls";
 import { fmt, signed } from "@/registry/visualization/format";
+import { Legend } from "@/registry/visualization/legend";
 import { MathText } from "@/registry/visualization/math-text";
 import { Equation, Workings } from "@/registry/visualization/workings";
 import { compareSplits, type Split } from "@/registry/xgboost/model";

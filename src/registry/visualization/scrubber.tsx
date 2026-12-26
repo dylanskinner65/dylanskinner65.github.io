@@ -5,12 +5,8 @@ import {
 	useEffect,
 	useRef,
 } from "react";
+import { usePress } from "@/registry/visualization/interaction";
 import { clamp, type Size, type XY } from "@/registry/visualization/scale";
-
-type Press = XY & {
-	id: number;
-	stage: "waiting" | "dragging" | "pinched";
-};
 
 /**
  * A chart that is itself a slider over its observations, with a selection that
@@ -63,7 +59,8 @@ export function Scrubber({
 	className?: string;
 	children: ReactNode;
 }) {
-	const press = useRef<Press | null>(null);
+	// Escape ends a press early, and lifting the finger then does nothing.
+	const pressed = useRef(false);
 	// Selecting can be a navigation, which React may render after the next key.
 	// Until `from` catches up, keys step from the last one they asked for.
 	const asked = useRef<{ start: number; targets: number[] } | null>(null);
@@ -85,9 +82,31 @@ export function Scrubber({
 			y: ((e.clientY - box.top) * size.height) / box.height,
 		});
 	};
+	const press = usePress({
+		down(e) {
+			asked.current = null;
+			if (e.pointerType === "mouse") {
+				preview(at(e));
+				if (hoverOnly) return null;
+			}
+			pressed.current = true;
+			return true;
+		},
+		drag(e) {
+			if (pressed.current) preview(at(e));
+		},
+		up(e) {
+			if (pressed.current) select(at(e));
+			pressed.current = false;
+		},
+		cancel() {
+			pressed.current = false;
+			preview(null);
+		},
+	});
 	function onKeyDown(e: KeyboardEvent) {
 		if (e.key === "Escape") {
-			press.current = null;
+			pressed.current = false;
 			asked.current = null;
 			if (onEscape) {
 				e.preventDefault();
@@ -131,59 +150,13 @@ export function Scrubber({
 				onFocusChange?.(false);
 			}}
 			onKeyDown={onKeyDown}
-			onPointerDown={(e) => {
-				if (!e.isPrimary || e.button !== 0) return;
-				asked.current = null;
-				const mouse = e.pointerType === "mouse";
-				if (mouse) preview(at(e));
-				if (mouse && hoverOnly) return;
-				e.currentTarget.setPointerCapture(e.pointerId);
-				const mine: Press = {
-					id: e.pointerId,
-					x: e.clientX,
-					y: e.clientY,
-					stage: "waiting",
-				};
-				press.current = mine;
-				// On the window, as the other finger may land outside the chart. It
-				// only touches this press, so it does no harm if it fires later.
-				window.addEventListener(
-					"pointerdown",
-					() => {
-						if (mine.stage === "waiting") mine.stage = "pinched";
-					},
-					{ capture: true, once: true },
-				);
-			}}
+			{...press}
 			onPointerMove={(e) => {
-				if (e.pointerType === "mouse") {
-					preview(at(e));
-					return;
-				}
-				const mine = press.current;
-				if (mine?.id !== e.pointerId) return;
-				if (mine.stage === "waiting" && Math.abs(e.clientX - mine.x) > 4)
-					mine.stage = "dragging";
-				if (mine.stage === "dragging") preview(at(e));
-			}}
-			onPointerUp={(e) => {
-				const mine = press.current;
-				if (mine?.id !== e.pointerId) return;
-				press.current = null;
-				// A vertical swipe can reach the edge of the page without a
-				// pointercancel. It was still a scroll.
-				const swipe =
-					e.pointerType !== "mouse" &&
-					Math.abs(e.clientY - mine.y) > Math.abs(e.clientX - mine.x) + 10;
-				if (swipe || mine.stage === "pinched") preview(null);
-				else select(at(e));
-			}}
-			onPointerCancel={() => {
-				press.current = null;
-				preview(null);
+				if (e.pointerType === "mouse") preview(at(e));
+				else press.onPointerMove(e);
 			}}
 			onPointerLeave={() => {
-				if (!press.current) preview(null);
+				if (!pressed.current) preview(null);
 			}}
 		>
 			<div aria-hidden="true">{children}</div>

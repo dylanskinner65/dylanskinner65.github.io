@@ -7,13 +7,9 @@ import {
 	rose,
 	rule,
 } from "@/registry/visualization/colors";
-import {
-	Canvas,
-	Drawing,
-	Label,
-	MathLabel,
-} from "@/registry/visualization/drawing";
+import { Canvas, Drawing, Label } from "@/registry/visualization/drawing";
 import { signed } from "@/registry/visualization/format";
+import { MathLabel } from "@/registry/visualization/plot-label";
 import { curvePath, isNarrow } from "@/registry/visualization/scale";
 import type { Split } from "@/registry/xgboost/model";
 

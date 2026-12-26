@@ -17,6 +17,8 @@ const [
 	interaction,
 	drawing,
 	plot,
+	axis,
+	legend,
 	workings,
 	math,
 	frames,
@@ -30,6 +32,8 @@ const [
 		"interaction.tsx",
 		"drawing.tsx",
 		"plot.tsx",
+		"axis.tsx",
+		"legend.tsx",
 		"workings.tsx",
 		"math-text.tsx",
 		"../figure-frame.tsx",
@@ -143,7 +147,7 @@ test("a tooltip lines its own edge up with the plot's edge at both ends", () => 
 
 test("ticks and grid lines share the frame's coordinates", () => {
 	const grid = renderToStaticMarkup(
-		h("svg", {}, h(plot.GridLines, { frame, x: [1], y: [0, 5] })),
+		h("svg", {}, h(axis.Grid, { frame, x: [1], y: [0, 5] })),
 	);
 	assert.match(grid, /M40 170H380" stroke="var\(--muted-foreground\)">/);
 	assert.match(grid, /M40 90H380" stroke="var\(--input\)" stroke-dasharray/);
@@ -171,15 +175,17 @@ test("two clipped plots on one page don't share a clip path", () => {
 
 test("legends and readouts take maths, and a ring isn't filled", () => {
 	const renderLabel = (label) => h("em", {}, label);
-	const legend = html(controls.Legend, {
+	const key = html(legend.Legend, {
 		items: [
 			["red", "a", "ring"],
 			["blue", "b", "dot"],
 		],
 		renderLabel,
 	});
-	assert.match(legend, /fill="none" stroke="red"[^>]*><\/circle><\/svg><em>a/);
-	assert.match(legend, /fill="blue"/);
+	assert.match(key, /fill="none" stroke="red"[^>]*><\/circle><\/svg><em>a/);
+	assert.match(key, /fill="blue"/);
+	const maths = { items: [["red", "Tree $4$"]], renderLabel: math.math };
+	assert.match(html(legend.Legend, maths), /Tree <span/);
 	const items = [["a", "1", "red"]];
 	assert.match(html(controls.Readouts, { items, renderLabel }), /<em>a<\/em>/);
 	assert.match(html(controls.Readouts, { items }), /auto-cols-fr/);
@@ -291,7 +297,7 @@ test("a plot label takes words with maths, and an outline", () => {
 		drawing.Drawing,
 		{ width: 200, height: 100, label: "Two" },
 		h(drawing.Label, { x: 0, y: 0, halo: true }, "Word"),
-		h(drawing.MathLabel, { x: 10, y: 10 }, "2"),
+		h(labels.MathLabel, { x: 10, y: 10 }, "2"),
 	);
 	assert.match(picture, /paint-order="stroke"[^>]*>Word/);
 	assert.doesNotMatch(picture, /katex|foreignObject/);
@@ -344,7 +350,7 @@ test("maths in a name is set for the eye and spelled out for the ear", () => {
 test("every mark in a legend has its own shape", () => {
 	const marks = [undefined, "dot", "ring", "square", "diamond", "dash", "dots"];
 	const drawn = marks.map((mark) =>
-		html(controls.Swatch, { color: "red", mark }),
+		html(legend.Swatch, { color: "red", mark }),
 	);
 	assert.equal(new Set(drawn).size, marks.length);
 	for (const swatch of drawn) assert.match(swatch, /aria-hidden="true"/);
@@ -389,6 +395,50 @@ test("a stepper can restart elsewhere and hold another action", () => {
 	assert.equal(arrow(true).props["aria-disabled"], true);
 	arrow(false).props.onClick();
 	assert.deepEqual(calls, [1, "next"]);
+});
+
+test("only a tap or a sideways drag counts as a press", () => {
+	// Each step is [type, x, y]. The browser cancels by taking the capture back.
+	const play = (steps, pointerType = "touch") => {
+		const calls = [];
+		let press;
+		function Probe() {
+			press = interaction.usePress({
+				down: () => 1,
+				drag: () => calls.push("drag"),
+				up: () => calls.push("up"),
+				cancel: () => calls.push("cancel"),
+			});
+			return null;
+		}
+		html(Probe);
+		globalThis.window = new EventTarget();
+		for (const [type, clientX = 0, clientY = 0] of steps) {
+			if (type === "Second") window.dispatchEvent(new Event("pointerdown"));
+			else
+				press[`onPointer${type}`]?.({
+					isPrimary: true,
+					button: 0,
+					pointerId: 7,
+					pointerType,
+					clientX,
+					clientY,
+					currentTarget: { setPointerCapture() {} },
+				}) ??
+					(type === "Lost" && press.onLostPointerCapture({ pointerId: 7 }));
+		}
+		delete globalThis.window;
+		return calls.join(" ");
+	};
+	assert.equal(play([["Down"], ["Up", 2, 3]]), "up");
+	assert.equal(play([["Down"], ["Move", 9, 2], ["Up", 9, 40]]), "drag up");
+	// A swipe at the end of the page can finish without a pointercancel.
+	assert.equal(play([["Down"], ["Move", 6, -80], ["Up", 6, -80]]), "cancel");
+	assert.equal(play([["Down"], ["Second"], ["Move", 30], ["Up"]]), "cancel");
+	assert.equal(play([["Down"], ["Lost"], ["Up"]]), "cancel");
+	assert.equal(play([["Down"], ["Up"], ["Lost"]]), "up");
+	// Nothing scrolls under a mouse button, so any direction will do.
+	assert.equal(play([["Down"], ["Move", 6, 80], ["Up"]], "mouse"), "drag up");
 });
 
 test("each of several points is a named slider in its place", () => {

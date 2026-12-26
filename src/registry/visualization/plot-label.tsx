@@ -1,6 +1,8 @@
-import type { ReactNode } from "react";
+import { type ComponentProps, type ReactNode, useContext } from "react";
+import { createPortal } from "react-dom";
 import { Tex } from "@/registry/tex";
 import { paper, pencil } from "@/registry/visualization/colors";
+import { Overlay } from "@/registry/visualization/drawing";
 import { MathText } from "@/registry/visualization/math-text";
 import type { Size } from "@/registry/visualization/scale";
 
@@ -61,6 +63,17 @@ export function PlotLabel({
 			)}
 		</span>
 	);
+}
+
+/**
+ * A PlotLabel from inside a Drawing, for a mark that carries its own number.
+ * It is HTML over the SVG, so it covers every shape in the drawing.
+ */
+export function MathLabel(
+	props: Omit<ComponentProps<typeof PlotLabel>, "frame">,
+) {
+	const { size, layer } = useContext(Overlay);
+	return layer && createPortal(<PlotLabel frame={size} {...props} />, layer);
 }
 
 /**

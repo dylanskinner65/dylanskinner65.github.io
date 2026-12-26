@@ -2,6 +2,7 @@ import { type ReactNode, useState } from "react";
 import { useDocumentMeta } from "@/hooks/use-document-meta";
 import { FigureFrame } from "@/registry/figure-frame";
 import { Tex } from "@/registry/tex";
+import { Grid, Ticks } from "@/registry/visualization/axis";
 import {
 	blue,
 	gold,
@@ -18,35 +19,37 @@ import {
 } from "@/registry/visualization/colors";
 import {
 	BarOptions,
-	Legend,
 	Options,
 	Readouts,
 	Slider,
 	StepArrow,
 	Stepper,
 } from "@/registry/visualization/controls";
-import {
-	Canvas,
-	Clip,
-	Drawing,
-	Label,
-	MathLabel,
-} from "@/registry/visualization/drawing";
+import { Canvas, Clip, Drawing, Label } from "@/registry/visualization/drawing";
 import { fmt, signed } from "@/registry/visualization/format";
 import {
 	DragHandle,
 	DragPoints,
 	Inspector,
 } from "@/registry/visualization/interaction";
+import { Interval } from "@/registry/visualization/interval";
+import { Legend } from "@/registry/visualization/legend";
 import { Plot } from "@/registry/visualization/plot";
-import { PlotLabel, PlotTooltip } from "@/registry/visualization/plot-label";
+import {
+	MathLabel,
+	PlotLabel,
+	PlotTooltip,
+} from "@/registry/visualization/plot-label";
 import {
 	clamp,
 	curvePath,
 	isNarrow,
 	linePath,
+	plotFrame,
 	snap,
 } from "@/registry/visualization/scale";
+import { Scrubber } from "@/registry/visualization/scrubber";
+import { SizedCanvas } from "@/registry/visualization/sized-canvas";
 import { Equation, Workings } from "@/registry/visualization/workings";
 
 const functions = [
@@ -663,6 +666,104 @@ function CompareChoices() {
 	);
 }
 
+const weeks = [44, 47, 43, 52, 58, 55, 61, 66, 63, 70].map((value, i) => ({
+	value,
+	spread: 14 - i,
+}));
+
+function ScrubDashboard() {
+	const [chosen, choose] = useState(weeks.length - 1);
+	const [preview, setPreview] = useState<number | null>(null);
+	const at = preview ?? chosen;
+	const { value, spread } = weeks[at];
+	return (
+		<FigureFrame
+			number={8}
+			title="Scrub a dashboard chart"
+			resetLabel="Show the latest week"
+			reset={() => choose(weeks.length - 1)}
+			caption="Scrubber keeps its selection after the pointer leaves. SizedCanvas takes its height from CSS. Grid, Ticks, Interval and Legend draw the rest without loading KaTeX, so dashboards can use all of them."
+		>
+			<SizedCanvas className="h-56 @lg:h-72">
+				{(size) => {
+					const frame = plotFrame({
+						...size,
+						x: [1, weeks.length],
+						y: [20, 80],
+						margin: { left: 44, right: 12, top: 12, bottom: 28 },
+					});
+					const { x, y } = frame;
+					return (
+						<Scrubber
+							name="Forecast by week"
+							count={weeks.length}
+							index={at}
+							from={chosen}
+							valueText={`Week ${at + 1}, ${value}%, give or take ${spread}`}
+							size={size}
+							nearest={(p) =>
+								clamp(Math.round(x.invert(p.x)) - 1, 0, weeks.length - 1)
+							}
+							preview={setPreview}
+							select={(i) => {
+								setPreview(null);
+								choose(i);
+							}}
+						>
+							<Drawing {...size} label="Forecast by week">
+								<Grid frame={frame} y={[20, 40, 60, 80]} baseline={20} />
+								<Ticks
+									frame={frame}
+									x={[1, 4, 7, 10]}
+									y={[20, 40, 60, 80]}
+									formatY={(v) => `${v}%`}
+								/>
+								<path
+									d={linePath(
+										weeks.map((w, i) => ({ x: x(i + 1), y: y(w.value) })),
+									)}
+									fill="none"
+									stroke={blue}
+									strokeWidth={2.5}
+								/>
+								<Interval
+									axis="y"
+									at={x(at + 1)}
+									low={y(value - spread)}
+									high={y(value + spread)}
+									value={y(value)}
+									color={blue}
+								/>
+							</Drawing>
+						</Scrubber>
+					);
+				}}
+			</SizedCanvas>
+			<Legend
+				compact
+				items={[
+					[blue, "Forecast"],
+					[
+						blue,
+						"Likely range",
+						<svg key="range" width="10" height="16" aria-hidden="true">
+							<Interval
+								axis="y"
+								at={5}
+								low={15}
+								high={1}
+								value={8}
+								color={blue}
+								radius={2.5}
+							/>
+						</svg>,
+					],
+				]}
+			/>
+		</FigureFrame>
+	);
+}
+
 /** Matches the frame that prose gives a figure in a post. */
 function Demo({ number, children }: { number: number; children: ReactNode }) {
 	return (
@@ -702,6 +803,7 @@ export function VisualizationShowcase() {
 				DrawFreely,
 				MovePoints,
 				CompareChoices,
+				ScrubDashboard,
 			].map((Figure, i) => (
 				<Demo key={Figure.name} number={i + 1}>
 					<Figure />

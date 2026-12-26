@@ -14,9 +14,11 @@ import {
 	yes,
 } from "@/registry/tree/model";
 import { ink } from "@/registry/visualization/colors";
-import { BarOptions, Legend, Options } from "@/registry/visualization/controls";
-import { Canvas, Drawing, MathLabel } from "@/registry/visualization/drawing";
+import { BarOptions, Options } from "@/registry/visualization/controls";
+import { Canvas, Drawing } from "@/registry/visualization/drawing";
 import { fmt } from "@/registry/visualization/format";
+import { Legend } from "@/registry/visualization/legend";
+import { MathLabel } from "@/registry/visualization/plot-label";
 
 function SplitPlot({
 	second,

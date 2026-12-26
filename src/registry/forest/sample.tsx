@@ -6,13 +6,9 @@ import { Branch, outcomes, Token } from "@/registry/tree/drawing";
 import { curve } from "@/registry/tree/layout";
 import { names, patients } from "@/registry/tree/model";
 import { ink, pencil, rule } from "@/registry/visualization/colors";
-import { Legend } from "@/registry/visualization/controls";
-import {
-	Canvas,
-	Drawing,
-	Label,
-	MathLabel,
-} from "@/registry/visualization/drawing";
+import { Canvas, Drawing, Label } from "@/registry/visualization/drawing";
+import { Legend } from "@/registry/visualization/legend";
+import { MathLabel } from "@/registry/visualization/plot-label";
 import { isNarrow } from "@/registry/visualization/scale";
 
 const list = new Intl.ListFormat("en");
