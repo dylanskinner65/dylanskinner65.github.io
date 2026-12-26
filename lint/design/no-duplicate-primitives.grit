@@ -1,0 +1,77 @@
+// One implementation of each primitive: src/components/ui, src/registry/visualization
+// (DESIGN.md → Components). Those two folders are out of scope.
+// Raw <table>, <details> and checkboxes are fine: they are native, and the shared Table
+// adds padding and scrolling that a compact table doesn't want.
+// Silence one real exception with: // biome-ignore lint/plugin/no-duplicate-primitives: <reason>
+language js
+
+or {
+	JsModuleSource() as $hit where {
+		or {
+			$hit <: r"^[\x22\x27](?:radix-ui|@radix-ui/.*|vaul|sonner|@headlessui/.*|@base-ui.*/.*|@mui/.*|@chakra-ui/.*|@mantine/.*|antd|react-bootstrap)(?:/.*)?[\x22\x27]$",
+			// cmdk also exports helpers, such as defaultFilter.
+			and {
+				$hit <: r"^[\x22\x27]cmdk[\x22\x27]$",
+				$hit <: within JsImport() as $import where {
+					$import <: r"(?s).*\bCommand\b.*"
+				}
+			}
+		},
+		register_diagnostic(span=$hit, message="Design system (no-duplicate-primitives): UI library imported outside src/components/ui. Use the component there, or add one there first. See DESIGN.md → Components.", severity="error")
+	},
+	JsModuleSource() as $hit where {
+		$hit <: r"^[\x22\x27](?:recharts|plotly\.js.*|react-plotly\.js|chart\.js|react-chartjs-2|victory|@visx/.*|@nivo/.*|echarts.*|highcharts.*|vega.*|apexcharts)(?:/.*)?[\x22\x27]$",
+		register_diagnostic(span=$hit, message="Design system (no-duplicate-primitives): charts are drawn with the shared pieces, which carry the inks, labels, touch and keyboard rules. Use Plot, or Canvas and Drawing. See DESIGN.md → Figures.", severity="error")
+	},
+	or {
+		JsxOpeningElement(name=$hit, attributes=$attrs),
+		JsxSelfClosingElement(name=$hit, attributes=$attrs)
+	} where {
+		or {
+			and {
+				$hit <: r"^textarea$",
+				register_diagnostic(span=$hit, message="Design system (no-duplicate-primitives): use Textarea from @/components/ui/textarea. See DESIGN.md → Inputs / Fields.", severity="error")
+			},
+			and {
+				$hit <: r"^kbd$",
+				register_diagnostic(span=$hit, message="Design system (no-duplicate-primitives): use Kbd from @/components/ui/kbd. See DESIGN.md → Components.", severity="error")
+			},
+			and {
+				or {
+					$hit <: r"^dialog$",
+					and {
+						$hit <: r"^[a-z].*$",
+						$attrs <: some JsxAttribute(name=r"^role$", initializer=r"^=[\x22\x27{\s]*(?:dialog|alertdialog)[\x22\x27}\s]*$")
+					}
+				},
+				register_diagnostic(span=$hit, message="Design system (no-duplicate-primitives): use Dialog or Sheet from @/components/ui, which trap focus and return it. See DESIGN.md → Components.", severity="error")
+			},
+			and {
+				$hit <: r"^[a-z].*$",
+				$attrs <: some JsxAttribute(name=r"^role$", initializer=r"^=[\x22\x27{\s]*(?:tablist|menu|menubar)[\x22\x27}\s]*$"),
+				register_diagnostic(span=$hit, message="Design system (no-duplicate-primitives): use Tabs or DropdownMenu from @/components/ui, which handle the arrow keys. See DESIGN.md → Components.", severity="error")
+			},
+			// A typed-in field: a text type, or no type at all.
+			and {
+				$hit <: r"^input$",
+				not $attrs <: some JsxSpreadAttribute(),
+				not $attrs <: some JsxAttribute(name=r"^type$", initializer=$type) where {
+					not $type <: r"^=[\x22\x27{\s]*(?:text|search|email|url|tel|password|number)[\x22\x27}\s]*$"
+				},
+				register_diagnostic(span=$hit, message="Design system (no-duplicate-primitives): use Input from @/components/ui/input, or InputGroup with an icon or button. See DESIGN.md → Inputs / Fields.", severity="error")
+			}
+		}
+	},
+	// A local component with a shared one's name. It may be unrelated, so this warns.
+	or {
+		JsFunctionDeclaration(id=$hit),
+		JsFunctionExportDefaultDeclaration(id=$hit),
+		JsVariableDeclarator(id=$hit, initializer=JsInitializerClause(expression=or {
+			JsArrowFunctionExpression(),
+			JsFunctionExpression()
+		}))
+	} where {
+		$hit <: r"^(?:Accordion|Alert|Badge|Button|Card|Dialog|DropdownMenu|Input|Kbd|Popover|Separator|Sheet|Skeleton|Spinner|Tabs|Textarea|Toggle|Tooltip|Slider|Stepper|StepArrow|Options|BarOptions|Readouts|Legend|Swatch|PlotLabel|MathLabel|MathText|PlotTooltip|DragHandle|DragPoints|Inspector|Scrubber|Interval|SizedCanvas)$",
+		register_diagnostic(span=$hit, message="Design system (no-duplicate-primitives): a shared component already has this name, in src/components/ui or src/registry/visualization. Use it, extend it, or pick a name that says what is different. See DESIGN.md → Components.", severity="warn")
+	}
+}

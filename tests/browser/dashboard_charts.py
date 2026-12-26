@@ -303,6 +303,44 @@ def touch(view, chart, start):
     page.wait_for_timeout(100)
 
 
+def goal_buttons(view, chart):
+    """With the last goal behind it, "Next goal" is off but keeps its focus."""
+    check, page = view.check, view.page
+    look = lambda button: button.evaluate("""(el) => {
+      const s = getComputedStyle(el), muted = document.createElement('i');
+      muted.className = 'bg-muted';
+      document.body.append(muted);
+      const fill = getComputedStyle(muted).backgroundColor;
+      muted.remove();
+      return {
+        size: [parseFloat(s.width), parseFloat(s.height)], border: s.borderColor, opacity: s.opacity,
+        fill: s.backgroundColor === fill ? 'muted' : s.backgroundColor, outline: `${s.outlineWidth} ${s.outlineStyle}`,
+        // A ring of no width still lists its colour.
+        ring: /[1-9][\\d.]*px/.test(s.boxShadow),
+      };
+    }""")
+    clear, before, at = "rgba(0, 0, 0, 0)", page.url, chart.now
+    for name, off in (("Previous goal", False), ("Next goal", True)):
+        button = page.get_by_role("button", name=name)
+        rest = look(button)
+        check(min(rest["size"]) >= 44, f"{name} is {rest['size']}px")
+        check((button.get_attribute("aria-disabled") == "true") == off, f"{name} is {'on' if off else 'off'}")
+        check(float(rest["opacity"]) == (0.5 if off else 1), f"{name} has opacity {rest['opacity']}")
+        check(rest["fill"] == clear and not rest["ring"], f"{name} rests with {rest}")
+        button.focus()
+        focus = look(button)
+        check(button.evaluate("(el) => el.matches(':focus-visible')"), f"{name} can't take the focus")
+        check(focus["outline"] == "2px solid", f"{name} has a {focus['outline']} focus outline")
+        check(not focus["ring"] and focus["border"] == rest["border"], f"{name} has a second focus mark: {focus}")
+        if not view.touch:
+            button.hover()
+            check(look(button)["fill"] == (clear if off else "muted"), f"{name} is {look(button)['fill']} under the pointer")
+            page.mouse.move(0, 0)
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(100)
+    check(page.url == before and chart.now == at, "Next goal went somewhere past the last goal")
+
+
 def probability(view):
     check = view.check
     slider = lambda page: page.get_by_role("slider", name=PROBABILITY)
@@ -321,6 +359,7 @@ def probability(view):
             # The line stops at the last play, in the middle of the second period.
             line, plot = chart.el.locator("path[stroke-width='3']").first.bounding_box(), chart.el.bounding_box()
             check(line["x"] + line["width"] < plot["x"] + plot["width"] * 0.75, "the live line runs past the last play")
+            goal_buttons(view, chart)
         if kind != "final":
             page.get_by_role("button", name="Previous goal").click()
             chart.el.locator("circle[r='9']").wait_for()

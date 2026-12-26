@@ -304,8 +304,77 @@
 				"./lint/design/no-palette-colour.grit",
 				"./lint/design/no-one-off-type.grit",
 				"./lint/design/no-effects.grit",
-				"./lint/design/no-restyled-components.grit"
+				"./lint/design/no-restyled-components.grit",
+				"./lint/design/no-foreign-object.grit",
+				"./lint/design/no-small-plot-labels.grit",
+				"./lint/design/no-raw-buttons.grit",
+				"./lint/design/no-arbitrary-spacing.grit",
+				"./lint/design/no-custom-focus-styles.grit",
+				"./lint/design/no-undersized-controls.grit",
+				"./lint/design/no-custom-animations.grit"
 			]
+		},
+		{
+			"includes": [
+				"src/**/*.{ts,tsx}",
+				"!src/registry/visualization/drawing.tsx"
+			],
+			"plugins": ["./lint/design/no-raw-plot-text.grit"]
+		},
+		{
+			"includes": [
+				"src/**/*.{ts,tsx}",
+				"!src/registry/visualization/controls.tsx",
+				"!src/registry/visualization/interaction.tsx",
+				"!src/registry/visualization/scrubber.tsx"
+			],
+			"plugins": ["./lint/design/no-raw-figure-controls.grit"]
+		},
+		{
+			"includes": [
+				"src/**/*.{ts,tsx}",
+				"!src/registry/visualization/colors.ts"
+			],
+			"plugins": ["./lint/design/no-custom-chart-colours.grit"]
+		},
+		{
+			"includes": [
+				"src/**/*.{ts,tsx}",
+				"!src/main.tsx",
+				"!src/registry/tex.tsx",
+				"!src/registry/rehype-math.ts"
+			],
+			"plugins": ["./lint/design/no-direct-katex.grit"]
+		},
+		{
+			"includes": [
+				"src/**/*.{ts,tsx}",
+				"!src/components/ui/**",
+				"!src/registry/visualization/**"
+			],
+			"plugins": ["./lint/design/no-duplicate-primitives.grit"]
+		},
+		{
+			"includes": [
+				"src/registry/*/**/*.tsx",
+				"src/registry/figure-*.tsx",
+				"src/app/routes/dev/**"
+			],
+			"plugins": [
+				"./lint/design/no-raw-figure-choices.grit",
+				"./lint/design/no-undersized-figure-controls.grit"
+			]
+		},
+		{
+			"includes": ["lint/design/fixtures/**"],
+			"linter": {
+				"rules": {
+					"a11y": {
+						"noAriaHiddenOnFocusable": "off",
+						"useValidAriaValues": "off"
+					}
+				}
+			}
 		},
 		{
 			"includes": ["src/components/ui/**"],

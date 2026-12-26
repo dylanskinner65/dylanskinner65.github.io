@@ -11,6 +11,7 @@ import {
 import { CopyButton } from "@/registry/copy-button";
 import { docstringLines, FoldedDocstring } from "@/registry/docstring";
 import { renderNotebook } from "@/registry/notebook";
+import { green } from "@/registry/visualization/colors";
 
 interface CodeBlock {
 	lang: string;
@@ -129,8 +130,8 @@ export function CodeTabs({
 								},
 								// One Light’s green has only 3.2:1 contrast on the code card.
 								...(resolvedTheme === "light" && {
-									string: { color: "var(--illustration-3)" },
-									builtin: { color: "var(--illustration-3)" },
+									string: { color: green },
+									builtin: { color: green },
 								}),
 								number: { color: "var(--accent-foreground)" },
 								boolean: { color: "var(--accent-foreground)" },

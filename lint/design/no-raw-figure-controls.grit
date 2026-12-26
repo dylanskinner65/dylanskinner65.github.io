@@ -1,0 +1,52 @@
+// A slider comes from the shared pieces, which add the 44px target, the value
+// and the spoken name (DESIGN.md → Figures).
+// A range that exists only for the keyboard is allowed: always sr-only, named,
+// and not disabled, hidden or taken out of the tab order. DragHandle, DragPoints and Inspector already hold one.
+// Silence one real exception with: // biome-ignore lint/plugin/no-raw-figure-controls: <reason>
+language js
+
+or {
+	JsxOpeningElement(name=$name, attributes=$attrs),
+	JsxSelfClosingElement(name=$name, attributes=$attrs)
+} where {
+	$hit = $name,
+	or {
+		and {
+			$name <: r"^input$",
+			$attrs <: some JsxAttribute(name=$type, initializer=$value) where {
+				$type <: r"^type$",
+				$value <: r"(?s)^=\s*\{?\s*[\x22\x27`]range[\x22\x27`]\s*\}?$"
+			},
+			not {
+				$attrs <: some JsxAttribute(name=$class, initializer=$classes) where {
+					$class <: r"^className$",
+					$classes <: r"^=\{?[\x22\x27`](?:.*\s)?sr-only(?:\s.*)?[\x22\x27`]\}?$",
+					not $classes <: r".*(?:not-sr-only|[\s\x22\x27`](?:hidden|invisible)[\s\x22\x27`]).*"
+				},
+				// A name with something in it: not "", " ", {undefined} or a bare aria-label.
+				$attrs <: some JsxAttribute() as $label where {
+					$label <: r"(?s)^aria-label(?:ledby)?\s*=.*",
+					not $label <: r"(?s)^[a-z-]+\s*=\s*(?:\{\s*)?(?:\x22\s*\x22|\x27\s*\x27|`\s*`|undefined|null|true|false)(?:\s*\})?$"
+				},
+				not $attrs <: some JsxAttribute() as $off where {
+					or {
+						$off <: r"(?s)^tabIndex\s*=[\x22\x27{\s]*-[0-9]+[\x22\x27}\s]*$",
+						// Bare, {true} or "true". {false} and "false" keep it in the tree.
+						$off <: r"(?s)^aria-hidden(?:\s*=[\x22\x27{\s]*true[\x22\x27}\s]*)?$",
+						// Bare, {true} or any text: React reads disabled="false" as on.
+						$off <: r"(?s)^(?:disabled|hidden|inert)(?:\s*=\s*(?:\{\s*true\s*\}|(?:\{\s*)?[\x22\x27][^\x22\x27]+[\x22\x27](?:\s*\})?))?$"
+					}
+				}
+			}
+		},
+		// A hand-made slider thumb.
+		and {
+			$name <: r"^[a-z].*$",
+			$attrs <: some JsxAttribute(name=$role, initializer=$value) where {
+				$role <: r"^role$",
+				$value <: r"^=[\x22\x27{\s]*slider[\x22\x27}\s]*$"
+			}
+		}
+	},
+	register_diagnostic(span=$hit, message="Design system (no-raw-figure-controls): hand-made slider. Use Slider for a continuous value, Stepper for numbered steps, DragHandle for a point, or Scrubber in a dashboard. A keyboard-only range needs a plain sr-only className, an aria-label with text and a place in the tab order, and it can't be disabled or aria-hidden. See DESIGN.md → Figures.", severity="error")
+}

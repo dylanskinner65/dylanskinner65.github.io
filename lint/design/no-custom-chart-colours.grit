@@ -1,0 +1,69 @@
+// Drawings take their inks from visualization/colors.ts (DESIGN.md → Figures: Colour).
+// no-raw-colour covers plain fill="#abc" and full hex strings; this adds the
+// tokens written out by hand and colours inside braces.
+// Silence one real exception with: // biome-ignore lint/plugin/no-custom-chart-colours: <reason>
+language js
+
+or {
+	// "var(--chart-2)", "[--x:var(--illustration-3)]", "fill-chart-4"
+	or {
+		JsStringLiteralExpression(),
+		JsxString(),
+		JsTemplateChunkElement(),
+		JsLiteralMemberName()
+	} as $hit where {
+		// A quick test first: most strings on the site stop here.
+		$hit <: r"(?s).*(?:chart|illustration)-[0-9].*",
+		$hit <: r"(?s).*(?:--(?:color-)?(?:chart|illustration)-[0-9]|\b(?:text|bg|border|outline|ring|fill|stroke|from|via|to|decoration|accent|caret)-chart-[0-9]).*"
+	},
+	JsxAttribute(name=$attr, initializer=$value) where {
+		$attr <: r"^(?:fill|stroke|stopColor|floodColor)$",
+		or {
+			// stroke="var(--muted-foreground)" is pencil.
+			$value <: contains or {
+				JsStringLiteralExpression(),
+				JsxString(),
+				JsTemplateExpression()
+			} as $hit where {
+				$hit <: r"^[\x22\x27`]var\(--(?:foreground|muted-foreground|input|background|primary)\)[\x22\x27`]$"
+			},
+			// fill={on ? "red" : "#abc"}
+			$value <: r"(?s)^=\s*\{.*" where {
+				$value <: contains JsStringLiteralExpression() as $hit where {
+					$hit <: r"^[\x22\x27](?:[a-zA-Z]+|#[0-9a-fA-F]{3,4})[\x22\x27]$",
+					not $hit <: r"^[\x22\x27](?:transparent|currentColor|currentcolor|inherit|initial|unset|none|context-fill|context-stroke)[\x22\x27]$"
+				} until or {
+					JsCallExpression(),
+					JsBinaryExpression(),
+					JsComputedMemberExpression()
+				}
+			}
+		}
+	},
+	// style={{ fill: "var(--primary)" }}, style={{ stroke: on ? "red" : "none" }}
+	// Only in a style: elsewhere, fill can be any setting. no-raw-colour already covers
+	// a colour written straight after the key, so names count only inside a ?: or ??.
+	JsPropertyObjectMember(name=$key, value=$value) as $member where {
+		$key <: r"^[\x22\x27]?(?:fill|stroke|stopColor|floodColor)[\x22\x27]?$",
+		$member <: within JsxAttribute(name=r"^style$") ,
+		$member <: contains or {
+			JsStringLiteralExpression(),
+			JsTemplateExpression()
+		} as $hit where {
+			or {
+				$hit <: r"^[\x22\x27`]var\(--(?:foreground|muted-foreground|input|background|primary)\)[\x22\x27`]$",
+				and {
+					not $value <: JsStringLiteralExpression(),
+					$hit <: r"^[\x22\x27](?:[a-zA-Z]+|#[0-9a-fA-F]{3,4})[\x22\x27]$",
+					not $hit <: r"^[\x22\x27](?:transparent|currentColor|currentcolor|inherit|initial|unset|none|context-fill|context-stroke)[\x22\x27]$"
+				}
+			}
+		} until or {
+			JsCallExpression(),
+			JsBinaryExpression(),
+			JsComputedMemberExpression()
+		}
+	}
+} where {
+	register_diagnostic(span=$hit, message="Design system (no-custom-chart-colours): chart colour written by hand. Import an ink from @/registry/visualization/colors: ink, pencil, rule, paper, primary, or blue to gold for a series. The --chart-* tokens belong to the topics on the writing map. See DESIGN.md → Figures: Colour.", severity="error")
+}

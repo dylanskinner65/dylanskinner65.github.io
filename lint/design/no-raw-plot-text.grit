@@ -1,0 +1,12 @@
+// Words in a drawing are a Label; maths and numbers are a MathLabel or PlotLabel
+// (DESIGN.md → Figures). Label itself, in visualization/drawing.tsx, is out of scope.
+// Silence one real exception with: // biome-ignore lint/plugin/no-raw-plot-text: <reason>
+language js
+
+or {
+	JsxOpeningElement(name=$name),
+	JsxSelfClosingElement(name=$name)
+} where {
+	$name <: r"^text$",
+	register_diagnostic(span=$name, message="Design system (no-raw-plot-text): raw SVG text skips the shared size, ink and halo. Use Label from @/registry/visualization/drawing for words, or MathLabel or PlotLabel from @/registry/visualization/plot-label for maths and numbers. See DESIGN.md → Figures.", severity="error")
+}

@@ -61,7 +61,7 @@ export function TopicIndex({
 								t.label
 							)}
 						</h2>
-						<Accordion type="multiple" className="pl-[1.125rem]">
+						<Accordion type="multiple" className="pl-4.5">
 							{docs.map((index) => {
 								const doc = layout.docs[index];
 								return (

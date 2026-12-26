@@ -1,4 +1,5 @@
 import { type ReactNode, useId } from "react";
+import { pencil } from "@/registry/visualization/colors";
 
 /** One unit per foot. Children use center ice as (0, 0). */
 export function HockeyRink({
@@ -20,6 +21,7 @@ export function HockeyRink({
 				end ? `${end === "home" ? 10 : -101} -43.5 91 87` : "-101 -43.5 202 87"
 			}
 			overflow={end ? "hidden" : "visible"}
+			// biome-ignore lint/plugin/no-custom-chart-colours: 3% of the blue-green cools the ice surface; it isn't a data series.
 			className="block w-full [--ice:color-mix(in_srgb,var(--card),var(--chart-6)_3%)] dark:[--ice:color-mix(in_srgb,var(--card),var(--primary)_8%)] [--blue:color-mix(in_srgb,var(--ice),var(--primary)_48%)] [--red:color-mix(in_srgb,var(--ice),var(--destructive)_52%)] dark:[--red:color-mix(in_srgb,var(--ice),var(--destructive)_66%)]"
 		>
 			<title>{label}</title>
@@ -60,12 +62,7 @@ export function HockeyRink({
 					</g>
 				))}
 			</g>
-			<g
-				stroke="var(--muted-foreground)"
-				opacity=".7"
-				strokeWidth=".55"
-				fill="none"
-			>
+			<g stroke={pencil} opacity=".7" strokeWidth=".55" fill="none">
 				{boards}
 			</g>
 			{children}

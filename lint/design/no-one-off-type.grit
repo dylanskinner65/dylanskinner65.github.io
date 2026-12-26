@@ -27,5 +27,5 @@ or {
 		}
 	}
 } where {
-	register_diagnostic(span=$s, message="Design system: one-off type. Use the type scale (text-xs to text-7xl, at least 12px), sentence case, and font-medium or font-semibold. See DESIGN.md → Typography.", severity="error")
+	register_diagnostic(span=$s, message="Design system (no-one-off-type): one-off type. Use the type scale (text-xs to text-7xl, at least 12px), sentence case, and font-medium or font-semibold. See DESIGN.md → Typography.", severity="error")
 }

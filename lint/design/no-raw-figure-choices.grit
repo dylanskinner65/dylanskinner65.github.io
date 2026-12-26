@@ -1,0 +1,27 @@
+// One of a few modes is Options; one of a few compared by a number is BarOptions
+// (DESIGN.md → Figures). Runs on figures only: dashboards can't load Options,
+// which brings KaTeX, so they keep native selects.
+// Raw buttons aren't checked here. A button over a mark in the drawing is often right.
+// Silence one real exception with: // biome-ignore lint/plugin/no-raw-figure-choices: <reason>
+language js
+
+or {
+	JsxOpeningElement(name=$name, attributes=$attrs),
+	JsxSelfClosingElement(name=$name, attributes=$attrs)
+} where {
+	or {
+		$name <: r"^select$",
+		and {
+			$name <: r"^input$",
+			$attrs <: some JsxAttribute(name=$type, initializer=$value) where {
+				$type <: r"^type$",
+				$value <: r"(?s)^=\s*\{?\s*[\x22\x27`]radio[\x22\x27`]\s*\}?$"
+			}
+		},
+		$attrs <: some JsxAttribute(name=$role, initializer=$value) where {
+			$role <: r"^role$",
+			$value <: r"^=[\x22\x27{\s]*(?:radiogroup|listbox)[\x22\x27}\s]*$"
+		}
+	},
+	register_diagnostic(span=$name, message="Design system (no-raw-figure-choices): hand-made choice in a figure. Use Options for one of a few modes, or BarOptions to compare them by a number, from @/registry/visualization/controls. See DESIGN.md → Figures.", severity="error")
+}

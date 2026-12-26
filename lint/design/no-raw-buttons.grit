@@ -1,0 +1,45 @@
+// A button that looks like a system Button is a Button (DESIGN.md → Buttons).
+// Raw buttons are still right for rows, tabs, chips and targets over a drawing, so only
+// a button's own skin is flagged, never the element or its hover and pressed states.
+// Silence one real exception with: // biome-ignore lint/plugin/no-raw-buttons: <reason>
+language js
+
+or {
+	or {
+		JsxOpeningElement(name=$name, attributes=$attrs),
+		JsxSelfClosingElement(name=$name, attributes=$attrs)
+	} where {
+		$attrs <: some JsxAttribute(name=$attr, initializer=$value) where {
+			$attr <: r"^className$",
+			or {
+				// The filled skins, on a button or on a link dressed as one.
+				and {
+					$name <: r"^(?:button|a|Link|NavLink|RouterLink)$",
+					$value <: r"(?s).*[\s\x22\x27`]bg-(?:primary|secondary|destructive)(?:/[6-9][0-9])?[\s\x22\x27`].*",
+					$value <: r"(?s).*[\s\x22\x27`](?:p|px|h|min-h|size)-[0-9].*",
+					register_diagnostic(span=$name, message="Design system (no-raw-buttons): this repeats a filled Button by hand, so its focus ring, disabled state and size will drift. Use <Button> with a variant, or <Button asChild> around a link. See DESIGN.md → Buttons.", severity="error")
+				},
+				// The outline skin. A bordered chip or tile can be deliberate, so this only warns.
+				and {
+					$name <: r"^button$",
+					$value <: r"(?s).*[\s\x22\x27`]border[\s\x22\x27`].*",
+					$value <: r"(?s).*[\s\x22\x27`]rounded(?:-(?:sm|md|lg))?[\s\x22\x27`].*",
+					$value <: r"(?s).*[\s\x22\x27`]px-[0-9].*",
+					register_diagnostic(span=$name, message="Design system (no-raw-buttons): this looks like an outline Button made by hand. Use Button with the outline or flat-outline variant unless it is a chip, tab or tile. See DESIGN.md → Buttons.", severity="warn")
+				}
+			}
+		}
+	},
+	// <input type="submit"> can't take a variant.
+	or {
+		JsxOpeningElement(name=$name, attributes=$attrs),
+		JsxSelfClosingElement(name=$name, attributes=$attrs)
+	} where {
+		$name <: r"^input$",
+		$attrs <: some JsxAttribute(name=$type, initializer=$value) where {
+			$type <: r"^type$",
+			$value <: r"^=[\x22\x27{\s]*(?:button|submit|reset)[\x22\x27}\s]*$"
+		},
+		register_diagnostic(span=$name, message="Design system (no-raw-buttons): an input can't use the Button styles. Use Button with a type. See DESIGN.md → Buttons.", severity="error")
+	}
+}

@@ -1,0 +1,18 @@
+// Spacing uses Tailwind's 4px steps (DESIGN.md → Layout).
+// Only plain px, rem and em lengths are flagged. Values that depend on something else,
+// such as env(), calc(), var(), %, ch and svh, have no step to use instead.
+// Positions (top, left, inset, translate) are not spacing and are not checked.
+// Silence one real exception with: // biome-ignore lint/plugin/no-arbitrary-spacing: <reason>
+language js
+
+or {
+	JsStringLiteralExpression(),
+	JsxString(),
+	JsTemplateChunkElement(),
+	JsLiteralMemberName()
+} as $s where {
+	// A quick test first: most strings on the site stop here.
+	$s <: r"(?s).*-\[.*",
+	$s <: r"(?s).*(?:^|[\s\x22\x27`:!-])(?:p|px|py|pt|pr|pb|pl|ps|pe|m|mx|my|mt|mr|mb|ml|ms|me|gap|gap-x|gap-y|space-x|space-y|scroll-(?:m|p)[xytrblse]?)-\[-?[0-9.]+(?:px|rem|em)\].*",
+	register_diagnostic(span=$s, message="Design system (no-arbitrary-spacing): spacing off the scale. Use a step, where 1 is 4px: gap-3 for 12px, pl-4.5 for 18px, -mt-0.5 for -2px. See DESIGN.md → Layout.", severity="error")
+}

@@ -1,0 +1,18 @@
+// Maths and HTML over a drawing never go in a foreignObject
+// (DESIGN.md → Figures: The Labels Are HTML Rule).
+// Silence one real exception with: // biome-ignore lint/plugin/no-foreign-object: <reason>
+language js
+
+or {
+	JsxOpeningElement(name=$hit) where { $hit <: r"^foreignObject$" },
+	JsxSelfClosingElement(name=$hit) where { $hit <: r"^foreignObject$" },
+	// createElement("foreignObject"), createElementNS(ns, "foreignObject")
+	JsCallExpression(callee=$callee, arguments=$args) where {
+		$callee <: r"^(?:.*\.)?createElement(?:NS)?$",
+		$args <: contains JsStringLiteralExpression() as $hit where {
+			$hit <: r"^[\x22\x27]foreignObject[\x22\x27]$"
+		}
+	}
+} where {
+	register_diagnostic(span=$hit, message="Design system (no-foreign-object): WebKit scales a foreignObject separately from its SVG under zoom, so its labels drift off the axes. Put maths in PlotLabel, or MathLabel inside a Drawing, from @/registry/visualization/plot-label. See DESIGN.md → Figures.", severity="error")
+}

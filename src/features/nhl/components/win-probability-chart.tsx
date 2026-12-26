@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { type ReactNode, useId, useMemo, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { TeamLogo } from "@/features/nhl/components/team-logo";
 import {
 	isPhoneTimeline,
@@ -132,20 +133,22 @@ function GoalButtons({
 	return (
 		<div className="col-span-full flex justify-between gap-1 @lg:col-auto">
 			{[previous, next].map((goal, i) => (
-				<button
+				<Button
 					key={i === 0 ? "previous" : "next"}
 					type="button"
+					variant="flat-outline"
+					size="icon-lg"
 					aria-label={i === 0 ? "Previous goal" : "Next goal"}
 					aria-disabled={!goal}
 					onClick={() => goal && onSelectPlay(goal.index)}
-					className="flex size-11 w-auto min-w-11 items-center justify-center gap-1 rounded-md border px-2 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-disabled:opacity-50 aria-disabled:hover:bg-transparent @lg:w-11"
+					className="size-11 w-auto min-w-11 gap-1 px-2 @lg:w-11"
 				>
-					{i === 0 && <ChevronLeft className="size-4" />}
+					{i === 0 && <ChevronLeft />}
 					<span className="@lg:hidden">
 						{i === 0 ? "Previous" : "Next goal"}
 					</span>
-					{i === 1 && <ChevronRight className="size-4" />}
-				</button>
+					{i === 1 && <ChevronRight />}
+				</Button>
 			))}
 		</div>
 	);

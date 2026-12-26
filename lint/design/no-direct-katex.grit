@@ -1,0 +1,22 @@
+// KaTeX is set up once: Tex renders it and rehypeMath runs it in Markdown, with the
+// house macros and the accessible markup (DESIGN.md → Prose, Figures).
+// Those two files and the stylesheet import in main.tsx are out of scope.
+// Silence one real exception with: // biome-ignore lint/plugin/no-direct-katex: <reason>
+language js
+
+or {
+	JsModuleSource() as $hit where {
+		$hit <: r"^[\x22\x27](?:katex|rehype-katex|react-katex|@matejmazur/react-katex)(?:/.*)?[\x22\x27]$"
+	},
+	// import("katex"), require("katex")
+	or {
+		JsImportCallExpression(arguments=$args),
+		JsCallExpression(callee=r"^require$", arguments=$args)
+	} where {
+		$args <: contains JsStringLiteralExpression() as $hit where {
+			$hit <: r"^[\x22\x27](?:katex|rehype-katex|react-katex|@matejmazur/react-katex)(?:/.*)?[\x22\x27]$"
+		}
+	}
+} where {
+	register_diagnostic(span=$hit, message="Design system (no-direct-katex): direct KaTeX misses the house macros, the spoken form and the label sizing. Use Tex for a formula, MathText for a sentence with maths, PlotLabel or MathLabel in a drawing, and rehypeMath in Markdown. See DESIGN.md → Prose and Figures.", severity="error")
+}
