@@ -41,9 +41,18 @@ test("the caption's 20 spirals and 280 rays are real", () => {
 		const rest = model.primes.filter((p) => step % p !== 0);
 		assert.equal(new Set(rest.map((p) => p % step)).size, arms);
 	}
-	assert.match(model.pattern(0), /\$280\$ rays/);
-	assert.match(model.pattern(2), /\$20\$ spirals/);
-	assert.match(model.pattern(4), /single primes/);
+	assert.match(model.pattern(0, false), /\$280\$ rays/);
+	assert.match(model.pattern(2, false), /\$20\$ spirals/);
+	assert.match(model.pattern(4, false), /single primes/);
+});
+
+test("an empty view says how to get back, and claims no pattern", () => {
+	assert.deepEqual(model.inView({ x: 0, y: 1000, zoom: 4 }, size), []);
+	for (const zoom of [0, 2, 4]) {
+		const hint = model.pattern(zoom, true);
+		assert.match(hint, /Zoom out or use Reset/);
+		assert.doesNotMatch(hint, /rays|spirals|single/);
+	}
 });
 
 test("the view starts on every prime, stays round and keeps y upward", () => {

@@ -550,6 +550,57 @@ def spiral(browser, name, base, mode, shots):
     eighth = min(box["vw"], box["vh"]) / 8
     finds(23, "after Shift and the arrows", -eighth, eighth)
 
+    # Move into a gap between the primes, then zoom out or reset.
+    claims = ("280", "20 spirals", "single primes")
+
+    def lost():
+        page.emulate_media(reduced_motion="reduce")
+        post.button(1, "Center").click()
+        for _ in range(40):
+            keys.press("Shift+ArrowUp")
+            settle(page)
+            if words().startswith("None of"):
+                break
+        caption = post.caption(1)
+        check(words().startswith("None of"), f"no gap above the center: {words()}")
+        check("Zoom out or use Reset" in caption, f"an empty view says {caption}")
+        check(not any(claim in caption for claim in claims), f"an empty view claims {caption}")
+        check(post.figure(1).get_by_text("No primes here. Zoom out or reset.").is_visible(), "no hint in the empty drawing")
+        check(post.figure(1).locator("[aria-atomic]").get_attribute("aria-live") == "polite", "the hint isn't read out")
+
+    lost()
+    if shots:
+        post.figure(1).screenshot(path=str(Path(shots) / f"prime-spiral-empty-{mode}-{name}.png"))
+    post.slider(1, "Zoom").fill("2")
+    settle(page)
+    check("20 spirals" in post.caption(1) and not words().startswith("None"), f"zooming out left {post.caption(1)}")
+    lost()
+    post.button(1, "Reset prime spiral").click()
+    settle(page)
+    check("280" in post.caption(1) and "Zoom out or" not in post.caption(1), f"reset left {post.caption(1)}")
+    check(post.figure(1).get_by_text("No primes here").count() == 0, "reset left the hint")
+    # Zooming back smoothly goes from the hint to the new caption, once.
+    lost()
+    page.emulate_media(reduced_motion="no-preference")
+    page.evaluate("""() => { const el = document.querySelector('#figure-1 [aria-atomic]'); window.said = []; window.hints = 0;
+      new MutationObserver((all) => { hints += all.flatMap((m) => [...m.addedNodes]).filter((n) => n.nodeName === 'text').length })
+        .observe(document.querySelector('#figure-1 svg[role=img]'), { childList: true });
+      new MutationObserver(() => { if (said.at(-1) !== el.textContent) said.push(el.textContent) }).observe(el, { childList: true, characterData: true, subtree: true }) }""")
+    post.button(1, "All primes").click()
+    page.wait_for_function("document.querySelector('#figure-1 input:not(.sr-only)').value === '0'")
+    settle(page)
+    said = page.evaluate("said")
+    check(len(said) == 1 and "280" in said[0], f"zooming out went through {len(said)} captions")
+    lost()
+    page.emulate_media(reduced_motion="no-preference")
+    page.evaluate("hints = 0")
+    post.button(1, "Center").click()
+    page.wait_for_function("document.querySelector('#figure-1 [aria-pressed=true]') && !document.querySelector('#figure-1 svg[role=img]').ariaLabel.startsWith('None')")
+    page.wait_for_timeout(700)
+    check(words().startswith("12") or words().startswith("13"), f"back at the center: {words()}")
+    check(page.evaluate("hints") == 0, "the hint flashed on the way to the center")
+    page.emulate_media(reduced_motion="reduce")
+
     # The slider zooms, and the ink follows the theme.
     slider = post.slider(1, "Zoom")
     slider.fill("3")

@@ -119,8 +119,10 @@ export function between(from: View, to: View, t: number): View {
 	};
 }
 
-/** What the figure shows at each distance. */
-export function pattern(zoom: number) {
+/** What the figure shows at each distance, or how to get back from nowhere. */
+export function pattern(zoom: number, empty: boolean) {
+	if (empty)
+		return "None are in view here. Zoom out or use Reset to find them.";
 	if (zoom < 1) return "From this far out, they line up in $280$ rays.";
 	if (zoom < 3) return "At this distance, they form $20$ spirals.";
 	return "Up close, you can pick out single primes. Zoom out and they join into spirals.";

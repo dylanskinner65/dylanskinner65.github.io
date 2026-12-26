@@ -23,9 +23,9 @@ import {
 	viewFrame,
 	whole,
 } from "@/registry/spiral/model";
-import { blue, ink } from "@/registry/visualization/colors";
+import { blue, ink, pencil } from "@/registry/visualization/colors";
 import { Options, Readouts, Slider } from "@/registry/visualization/controls";
-import { Canvas, Drawing } from "@/registry/visualization/drawing";
+import { Canvas, Drawing, Label } from "@/registry/visualization/drawing";
 import {
 	calm,
 	dataPoint,
@@ -68,6 +68,7 @@ export default function Spiral(_: { view: SpiralView }) {
 	// Where a zoom is heading. The buttons show it before the view gets there.
 	const [goal, setGoal] = useState<View | null>(null);
 	const [selected, select] = useState<number | null>(null);
+	const [empty, setEmpty] = useState(false);
 	const from = useRef(view);
 
 	useEffect(() => {
@@ -94,6 +95,8 @@ export default function Spiral(_: { view: SpiralView }) {
 		setGoal(next);
 	}
 	const { x, y, zoom } = goal ?? view;
+	// A zoom can cross a gap on its way, which isn't worth a word.
+	const lost = empty && !goal;
 	return (
 		<FigureFrame
 			number={1}
@@ -104,7 +107,7 @@ export default function Spiral(_: { view: SpiralView }) {
 				select(null);
 			}}
 			announce={!goal}
-			caption={`The first $${tex(COUNT)}$ primes. Each prime $p$ sits $p$ units from the center, at an angle of $p$ radians. ${pattern(zoom)}`}
+			caption={`The first $${tex(COUNT)}$ primes. Each prime $p$ sits $p$ units from the center, at an angle of $p$ radians. ${pattern(zoom, lost)}`}
 			details={
 				<>
 					<p className="mt-1.5 text-pretty">
@@ -136,6 +139,8 @@ export default function Spiral(_: { view: SpiralView }) {
 						show={show}
 						selected={selected}
 						select={select}
+						setEmpty={setEmpty}
+						lost={lost}
 					/>
 				)}
 			</Canvas>
@@ -159,12 +164,18 @@ function Primes({
 	show,
 	selected,
 	select,
+	setEmpty,
+	lost,
 }: {
 	width: number;
 	view: View;
 	show: (view: View) => void;
 	selected: number | null;
 	select: (index: number | null) => void;
+	/** Runs when the last prime leaves the view, or the first comes back. */
+	setEmpty: (empty: boolean) => void;
+	/** Whether to say that nothing is here. */
+	lost: boolean;
 }) {
 	const ref = useRef<HTMLCanvasElement>(null);
 	const height = Math.round(clamp(width * 0.8, 260, 520));
@@ -172,6 +183,9 @@ function Primes({
 	const shown = useMemo(() => inView(view, size), [view, size]);
 	const frame = viewFrame(view, size);
 	const step = unit(view, size);
+	const empty = shown.length === 0;
+	// Before the paint, so the caption never lags behind the drawing.
+	useLayoutEffect(() => setEmpty(empty), [empty, setEmpty]);
 
 	useLayoutEffect(() => {
 		const el = ref.current,
@@ -273,8 +287,13 @@ function Primes({
 				/>
 				<Drawing
 					{...size}
-					label={`${count(shown.length)} of the first ${count(COUNT)} primes, each at a radius and an angle equal to the prime.${at === null ? "" : ` Prime ${count(primes[at])} is selected.`}`}
+					label={`${empty ? "None" : count(shown.length)} of the first ${count(COUNT)} primes, each at a radius and an angle equal to the prime.${at === null ? "" : ` Prime ${count(primes[at])} is selected.`}`}
 				>
+					{lost && (
+						<Label x={width / 2} y={height / 2} color={pencil}>
+							No primes here. Zoom out or reset.
+						</Label>
+					)}
 					{spot && (
 						<circle
 							cx={spot.x}
