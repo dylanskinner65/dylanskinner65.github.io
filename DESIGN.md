@@ -224,13 +224,13 @@ Gently rounded: 8px (`--radius`) is the base. Inputs and buttons use 6px, cards 
 
 ## Components
 
-System components live in two places: `src/components/ui/` (shadcn primitives with the house variants below) and `src/registry/` (house components: `Prose`, `RowList`, `PageHeader`, `Compare`, `CodeTabs`, `CopyButton`, `MarkdownText`, and the figure components under Figures below). Pages use these and choose a variant; they don't restyle them. The rules in `lint/design/` enforce this, along with the colour, type and flat-page rules. `npm run lint` and the PR check fail on raw colours, Tailwind palette colours, one-off type, shadows and blur, and on visual classes, or classes passed in from a variable, on `Card`, `CardTitle`, `Badge` or `Button`. `tests/design-lint.test.mjs` checks each rule against the fixtures in `lint/design/fixtures/`. The rules read class strings as written, so they don't follow a renamed import (`Card as Panel`) or classes assembled elsewhere and passed through a variable to a plain element. A real exception names its rule and gives a reason: `// biome-ignore lint/plugin/no-raw-colour: <reason>`.
+System components live in two places: `src/components/ui/` (shadcn primitives with the house variants below) and `src/registry/` (house components: `Prose`, `RowList`, `PageHeader`, `Compare`, `CodeTabs`, `CopyButton`, `MarkdownText`, and the figure components under Figures below). Pages use these and choose a variant; they don't restyle them. [Enforcement](#enforcement) says what checks that, and [Adding a shared piece](#adding-a-shared-piece) says how to make a new one.
 
 ### Buttons
 - **Shape:** 6px radius, 36px tall (32px small, 40px large).
 - **Primary:** periwinkle fill, sheet text. One per view at most.
 - **Ghost / Outline:** ink text; a wash fill on hover. These are the default for toolbars and actions in a row.
-- **Hover / Focus:** colour change only, no movement. The focus ring is periwinkle at 50%.
+- **Hover / Focus:** colour change only, no movement. The focus ring is periwinkle at 50%. A raw control uses `focus-visible:outline-2 focus-visible:outline-ring`.
 
 ### Rows
 The house list format (Latest, Writing, Projects, Talks, Work):
@@ -310,9 +310,9 @@ Every chart and interactive figure is built from `src/registry/visualization/`. 
 
 Dashboards such as Live NHL use the same pieces, but show numbers in Inter and must not load KaTeX, which they have no use for. They can import `axis`, `colors`, `drawing`, `interaction`, `interval`, `legend`, `scale`, `scrubber` and `sized-canvas`. `plot`, `plot-label`, `controls`, `math-text` and `workings` load KaTeX. A test fails if an NHL page does.
 
-A figure keeps its own state and model, and passes numbers in. Nothing in `visualization/` knows about a post. If two figures need the same new piece, add it there with an example on the showcase page. A post keeps only its model and the drawing that no other post needs, such as the terrain in Gradient Descent, the points in Prime Spiral or the patients in Decision Trees.
+A figure keeps its own state and model, and passes numbers in. Nothing in `visualization/` knows about a post. If two figures need the same new piece, [add it there](#adding-a-shared-piece). A post keeps only its model and the drawing that no other post needs, such as the terrain in Gradient Descent, the points in Prime Spiral or the patients in Decision Trees.
 
-To put a figure in a post, add its view to that post's `figureBlock` in `prose.tsx`, with the height to reserve while it loads. Measure the height at 320, 390, 768 and 1280px and reserve slightly less.
+To put a figure in a post, add its view to that post's `figureBlock` in `prose.tsx`, with the height to reserve while it loads. Measure the height at 320, 390, 768 and 1280px and reserve slightly less. Then give the post its browser checks, as [`tests/browser/README.md`](tests/browser/README.md) describes. A test fails if a registered figure has none.
 
 ```tsx
 <FigureFrame number={1} title="How steep is it?" resetLabel="Reset point" reset={() => set(1)} caption={…}>
@@ -363,7 +363,7 @@ To put a figure in a post, add its view to that post's `figureBlock` in `prose.t
 
 [`docs/static-graphs.md`](docs/static-graphs.md) lists the graphs that are still images.
 
-Before merging a figure, run `npm run test:figures`. It checks label positions and sizes, pointer, touch and keyboard input in Chrome and WebKit, on desktop, on phones and zoomed. For a change to the NHL charts, the writing map or a piece they share, also run `npm run test:dashboard`, which builds the site against made-up games.
+Before merging a figure, run `npm run test:figures`. For a change to the NHL charts, the writing map or a piece they share, also run `npm run test:dashboard`, which builds the site against made-up games. Both use Chrome and WebKit, on desktop, on phones and zoomed.
 
 ### Latent Map (signature)
 - Topic-coloured dots on the page surface.
@@ -389,3 +389,55 @@ Before merging a figure, run `npm run test:figures`. It checks label positions a
 - **Don't** use pulsing status dots or a green that isn't a token.
 - **Don't** override a system component's look with `className` at the place it's used. Add or change a variant instead. Layout (margin, width, grid placement) is fine.
 - **Don't** add boilerplate ("© 2026 … ALL RIGHTS RESERVED").
+
+## Enforcement
+
+Each part of the system is checked in the cheapest place that can see it. A dash means nothing checks it there.
+
+| | Lint error | Lint warning | Browser check | A person decides |
+|---|---|---|---|---|
+| **Colour** | Raw values, Tailwind palette colours, chart colours written by hand | – | – | Contrast of a new pair, both themes, and whether colour is the only cue |
+| **Type and labels** | Sizes off the scale or under 12px, all-caps, raw SVG `<text>`, `foreignObject` | – | Maths labels in figures and words in the main NHL charts are at least 12px and stay inside. Maths labels are painted beside their marks, zoomed too | Whether the words are clear and there are few enough of them |
+| **Space and surfaces** | Raw `px`, `rem` or `em` spacing, shadows, blur | – | At normal zoom, the page is never wider than the screen | Hierarchy, balance, a row or a card |
+| **Components** | A restyled `Card`, `CardTitle`, `Badge` or `Button`, a filled button made by hand, a second version of a shared primitive | A button that looks like an outline `Button`, a local component with a shared one's name | – | Whether it needs a variant, a new piece or neither |
+| **Focus and keyboard** | A one-off focus ring, `focus:` for `focus-visible:`, a slider made by hand | A focus outline removed with nothing in its place | Every figure with controls is operated, and every post by keyboard and by pointer | Focus order, and what a screen reader says |
+| **Touch** | A figure control under 44px | Any other button or select under 32px | Figure controls are at least 44px tall. In Chrome, a swipe past a plot doesn't change it | How it feels on a real phone |
+| **Motion** | One-off keyframes, movement on hover, loops that ignore reduced motion, animation libraries | `element.animate()` | With reduced motion, no CSS animation runs in a figure | Whether the motion explains anything |
+| **Maths and data** | KaTeX imported directly | – | The numbers each post's checks expect | The formula, the derivation, the source and the caption |
+
+- **Lint errors** fail `npm run lint` and the PR check. [`lint/design/README.md`](lint/design/README.md) lists every rule, where it runs and what it can't see.
+- **Lint warnings** are printed but don't fail anything. Each marks code that is sometimes right, so fix it or write an exception.
+- **Browser checks** fail `npm run test:figures` or `npm run test:dashboard`. A pull request runs the suites its files need. They open the showcase, every post with interactive figures, the Live NHL pages, the home page and the map lab. Look at every other page yourself. The screenshots are for looking at; nothing compares them with an earlier version.
+- **Node tests** (`tests/*.test.mjs`) also fail the PR check. They test the lint rules themselves, the models behind the figures and the markup of the shared controls.
+- **A person** decides the last column. Passing checks doesn't mean a figure is clear or its maths is right. Check a figure's numbers against a source other than its own code.
+
+### Exceptions
+
+A real exception silences one rule on one element and gives the reason:
+
+```tsx
+// biome-ignore lint/plugin/no-raw-colour: <why this one is right>
+{/* biome-ignore lint/plugin/no-raw-plot-text: <between JSX elements> */}
+```
+
+Don't lower a rule's severity or leave a file out of `biome.json` to get one case through. The files left out today either implement the shared piece or hold colours as data. If the same exception comes up twice, the system probably needs a variant or a shared piece. Browser checks have no exceptions: fix the page, or change the assertion if the behaviour was meant to change.
+
+### When a bug comes back
+
+1. If a shared piece causes it, fix it there, not in the page that showed it. Look for other places with the same bug.
+2. Add the cheapest check that would have caught it: a lint rule for something visible in the source, a Node test for a calculation or markup, a browser check for something that only shows when rendered, such as position, size, touch or zoom. Put a browser check in the shared helpers so every post gets it.
+3. See the check fail on the old code before you trust it.
+4. Make a lint rule an error only if the pattern is always wrong. If it is sometimes right, make it a warning.
+5. If only a person can judge it, add a line to the section of this file it belongs to.
+
+### Adding a shared piece
+
+This covers a new component, a new variant and a new part for figures.
+
+1. **Look for it first**, in the Figures table, `src/components/ui/`, `src/registry/` and `/dev/visualization`. Prefer a variant or a prop to a new component. Keep a drawing in its post until a second one needs it.
+2. **Put it in the right place.** shadcn primitives and their variants go in `src/components/ui/`, house components in `src/registry/`, and parts for figures in `src/registry/visualization/`. It takes values and callbacks as props and knows nothing about the page. A figure's model goes in its own `.ts` file, so Node can test it.
+3. **Build it from the system**: tokens or inks, the type scale, a spoken name, keyboard access and reduced motion. If a dashboard will use it, it can't load KaTeX.
+4. **Show it.** A part for figures gets an example on `/dev/visualization` with its longest label and its first and last values. A house component or variant is shown on the page that needs it.
+5. **Test it.** Test its maths and markup in Node. For a part for figures, operate the new example in `showcase()` in `tests/browser/figures.py`, by pointer and keyboard, and raise the number of figures counted there. No test notices if you skip this.
+6. **Document it** here, in the Figures table or under Components. If it replaces something people write by hand, point a lint rule at it.
+7. **Look at it** in both themes, at 320, 390, 768 and 1280px, with the keyboard alone and with reduced motion. Then go down the last column of the table above.
