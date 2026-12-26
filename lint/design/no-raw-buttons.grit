@@ -25,7 +25,7 @@ or {
 					$value <: r"(?s).*[\s\x22\x27`]border[\s\x22\x27`].*",
 					$value <: r"(?s).*[\s\x22\x27`]rounded(?:-(?:sm|md|lg))?[\s\x22\x27`].*",
 					$value <: r"(?s).*[\s\x22\x27`]px-[0-9].*",
-					register_diagnostic(span=$name, message="Design system (no-raw-buttons): this looks like an outline Button made by hand. Use Button with the outline variant unless it is a chip, tab or tile. See DESIGN.md → Buttons.", severity="warn")
+					register_diagnostic(span=$name, message="Design system (no-raw-buttons): this looks like an outline Button made by hand. Use Button with the outline or flat-outline variant unless it is a chip, tab or tile. See DESIGN.md → Buttons.", severity="warn")
 				}
 			}
 		}

@@ -28,7 +28,7 @@ An **error** fails the lint. A **warning** shows up but doesn't fail it. A rule 
 | `no-one-off-type` | `text-[11px]`, wide tracking, `uppercase`, extra-bold | The type scale |
 | `no-effects` | Shadows, blur, `animate-ping` | A border |
 | `no-restyled-components` | Visual classes on `Card`, `CardTitle`, `Badge`, `Button` | A variant |
-| `no-raw-buttons` | A button or link with a filled Button's look. **Warns** on an outline Button's look | `Button`, or `Button asChild` around a link |
+| `no-raw-buttons` | A button or link with a filled Button's look. **Warns** on an outline Button's look | `Button`, with `outline` or `flat-outline` for a bordered one, or `Button asChild` around a link |
 | `no-arbitrary-spacing` | Padding, margin, gap or scroll margin in raw `px`, `rem` or `em` | A spacing step |
 | `no-custom-focus-styles` | A focus ring in another colour or width; `focus:` where `focus-visible:` is meant. **Warns** when the outline is removed and nothing on the element replaces it | `focus-visible:outline-2 focus-visible:outline-ring` |
 | `no-undersized-controls` | **Warns** on a button or select under 32px, the small Button's height | A Button size, or `min-h-11` |
@@ -72,7 +72,6 @@ These exceptions exist today:
 |---|---|---|
 | `nhl/components/hockey-rink.tsx` | `no-custom-chart-colours` | A 3% tint cools the ice; it isn't a data series |
 | `nhl/components/ice-team.tsx` | `no-custom-focus-styles` | The whole row shows the ring |
-| `nhl/components/win-probability-chart.tsx` | `no-raw-buttons` | Flat border and outline ring match the controls near it |
 
 Two patterns pass without a comment:
 

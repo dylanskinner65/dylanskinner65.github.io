@@ -13,6 +13,9 @@ const buttonVariants = cva(
 					"bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40",
 				outline:
 					"border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
+				/** A see-through outline with the 2px outline ring of the raw controls it sits with. Nothing fades. */
+				"flat-outline":
+					"border bg-transparent transition-none hover:bg-muted focus-visible:border-border focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid aria-disabled:opacity-50 aria-disabled:hover:bg-transparent",
 				secondary:
 					"bg-secondary text-secondary-foreground hover:bg-secondary/80",
 				ghost:

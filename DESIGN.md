@@ -229,6 +229,7 @@ System components live in two places: `src/components/ui/` (shadcn primitives wi
 ### Buttons
 - **Shape:** 6px radius, 36px tall (32px small, 40px large).
 - **Primary:** periwinkle fill, sheet text. One per view at most.
+- **Flat outline** (`flat-outline`): an outline with no fill or shadow and a 2px focus outline, for a button that sits with raw controls, such as the Live NHL goal buttons. Elsewhere use Outline.
 - **Ghost / Outline:** ink text; a wash fill on hover. These are the default for toolbars and actions in a row.
 - **Hover / Focus:** colour change only, no movement. The focus ring is periwinkle at 50%.
 
