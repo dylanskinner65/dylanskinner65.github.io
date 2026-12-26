@@ -1,0 +1,10 @@
+{
+	"blog/decision-trees": { "check": "trees", "figures": 3 },
+	"blog/gradient-boosting": { "check": "boosting", "figures": 5 },
+	"blog/gradient-descent": { "check": "descent", "figures": 3 },
+	"blog/kernel-density-estimation": { "check": "kde", "figures": 3 },
+	"blog/linear-regression": { "check": "linear", "figures": 5 },
+	"blog/prime-spiral": { "check": "spiral", "figures": 1 },
+	"blog/random-forests": { "check": "forests", "figures": 5 },
+	"blog/xgboost": { "check": "xgboost", "figures": 5 }
+}
