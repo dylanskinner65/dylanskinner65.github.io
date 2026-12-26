@@ -72,10 +72,11 @@ test("Gradient Descent mounts three experiments and keeps the original media and
 	const html = renderToStaticMarkup(
 		createElement(MemoryRouter, {}, createElement(Prose, { content })),
 	);
-	assert.equal(
-		html.match(/aria-label="Loading interactive figure"/g)?.length,
-		3,
+	assert.deepEqual(
+		[...html.matchAll(/<figure id="(figure-\d+)"/g)].map((m) => m[1]),
+		["figure-1", "figure-2", "figure-3"],
 	);
+	assert.equal(html.match(/Loading interactive figure/g)?.length, 3);
 	assert.equal(html.match(/<summary\b/g)?.length, 9);
 	assert.doesNotMatch(
 		html,

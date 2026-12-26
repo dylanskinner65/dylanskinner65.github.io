@@ -63,9 +63,10 @@ export function experiment(view: View, parameter: number) {
 }
 
 export function format(value: number) {
-	return (Math.abs(value) < 0.005 ? 0 : value).toFixed(2).replace("-", "−");
+	return (Math.abs(value) < 0.005 ? 0 : value).toFixed(2);
 }
 
+/** What the figure shows right now, with the maths between dollar signs. */
 export function caption(
 	view: View,
 	parameter: number,
@@ -78,20 +79,20 @@ export function caption(
 		const shown = paths.flatMap((path, i) =>
 			hidden.includes(i)
 				? []
-				: [`${METHODS[i]} at ${format(path[step].value)}`],
+				: [`${METHODS[i]} at $${format(path[step].value)}$`],
 		);
-		return `Step ${step} shows ${shown.join(" and ")}. Select a hidden method to bring it back.`;
+		return `Step $${step}$ shows ${shown.join(" and ")}. Select a hidden method to bring it back.`;
 	}
 	if (view === "surface") {
 		if (step === 0)
-			return "We start at (−6.2, 5). Switch between the surface and its contours to see the two valleys.";
+			return "We start at $(-6.2,5)$. Switch between the surface and its contours to see the two valleys.";
 		if (current.value < -3.99)
 			return "The point is near the bottom of the shallow valley. The deeper minimum is still out of reach.";
 		if (current.x < -10)
 			return "The path turns toward the shallow valley. Dots mark every sixth step.";
 		if (current.y > 13)
 			return "The slope flattens near the ridge. Notice how tightly the dots bunch together.";
-		return "The point moves downhill from (−6.2, 5). Dots mark every sixth step.";
+		return "The point moves downhill from $(-6.2,5)$. Dots mark every sixth step.";
 	}
 	if (view === "momentum" && parameter === 0)
 		return "At zero momentum the two updates are identical. The paths coincide.";
@@ -106,11 +107,11 @@ export function caption(
 		if (ball.x > -5)
 			return "Momentum carries the ball to the right. Plain gradient descent takes the left fork.";
 		if (ball.x < -9)
-			return "Both methods turn toward the shallower valley. Try increasing momentum to 0.70.";
+			return "Both methods turn toward the shallower valley. Try increasing momentum to $0.70$.";
 		return "Watch the ridge where the contours pinch together. Change momentum to see which way the ball turns.";
 	}
 	if (step <= 48)
-		return `At step ${step}, heavy ball is at ${format(paths[1][step].value)} and Nesterov is at ${format(paths[2][step].value)}. The lower plot shows the gap.`;
+		return `At step $${step}$, heavy ball is at $${format(paths[1][step].value)}$ and Nesterov is at $${format(paths[2][step].value)}$. The lower plot shows the gap.`;
 	if (parameter === -6.2)
 		return "The paths split near the ridge. Plain descent turns left, while both momentum methods reach the deeper valley on the right.";
 	return parameter < -6.2

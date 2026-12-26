@@ -21,6 +21,7 @@ export function FigureFrame({
 	caption,
 	figureNumber = <Tex>{number}</Tex>,
 	details,
+	announce = true,
 	next,
 }: {
 	resetLabel: string;
@@ -32,6 +33,8 @@ export function FigureFrame({
 	caption: ReactNode;
 	figureNumber?: ReactNode;
 	details?: ReactNode;
+	/** Turn this off while a figure plays, or every step is read out. */
+	announce?: boolean;
 	next?: { label: string; target?: number; click?: () => void };
 }) {
 	// A new sample changes several captions. Only announce the one being used.
@@ -68,7 +71,7 @@ export function FigureFrame({
 			<div className="mt-4 border-t pt-3 text-sm leading-relaxed text-muted-foreground">
 				<div
 					className="text-pretty"
-					aria-live={focused ? "polite" : "off"}
+					aria-live={focused && announce ? "polite" : "off"}
 					aria-atomic="true"
 				>
 					<strong className="font-semibold text-foreground">

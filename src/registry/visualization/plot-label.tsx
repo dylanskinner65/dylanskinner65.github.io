@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Tex } from "@/registry/tex";
-import { pencil } from "@/registry/visualization/colors";
+import { paper, pencil } from "@/registry/visualization/colors";
 import { MathText } from "@/registry/visualization/math-text";
 import type { Size } from "@/registry/visualization/scale";
 
@@ -22,6 +22,7 @@ export function PlotLabel({
 	anchor = "middle",
 	weight = 500,
 	opacity,
+	halo,
 	children,
 }: {
 	frame: Size;
@@ -33,6 +34,8 @@ export function PlotLabel({
 	/** Of the words. Maths is bold with \mathbf. */
 	weight?: number;
 	opacity?: number;
+	/** An outline in the page colour, for a label on top of a drawing. */
+	halo?: boolean;
 	children: string | number;
 }) {
 	return (
@@ -47,6 +50,8 @@ export function PlotLabel({
 				fontWeight: weight,
 				color,
 				opacity,
+				paintOrder: "stroke",
+				WebkitTextStroke: halo ? `3px ${paper}` : undefined,
 			}}
 		>
 			{typeof children === "string" && children.includes("$") ? (
