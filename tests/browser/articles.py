@@ -149,6 +149,8 @@ def descent(browser, name, base, mode, shots):
         page.mouse.down()
         page.mouse.move(*at(box, box["vw"] * 0.6, box["vh"] * 0.5), steps=5)
         page.mouse.up()
+        # The terrain takes a moment to redraw.
+        page.wait_for_timeout(150)
         check(abs(first - angle() - 60) <= 3, f"a fifth of the width turned it {first - angle()} degrees")
     elif name == "chrome":
         hand = Hand(page)
