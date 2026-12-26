@@ -26,8 +26,10 @@ For contributors and coding agents. [`README.md`](README.md) covers setup, comma
 | A post's figure | also `npm run test:figures` |
 | Live NHL, the writing map or the home page | also `npm run test:dashboard` |
 | `src/registry/visualization/`, `src/components/ui/`, `src/index.css` or other shared code | also both browser suites |
-| Anything in `src/content/` | `npm run embed` before the build, and commit `public/latent/` |
+| Markdown in `src/content/blog/`, `projects/` or `talks/`, even one word | `npm run embed` before the build, and commit `public/latent/`. Then `npm run test:figures` for the Markdown and `npm run test:dashboard` for the new map |
 | A blog illustration | also `python3 .agents/skills/blog-illustration/scripts/art.py check` |
+
+For any other path, [`tests/browser/README.md`](tests/browser/README.md#in-a-pull-request) says which browser suites it needs.
 
 - Read lint warnings. They don't fail, but each needs a fix or a reason.
 - Don't silence, loosen or skip a check to get a change through. A real exception follows [Exceptions](DESIGN.md#exceptions).

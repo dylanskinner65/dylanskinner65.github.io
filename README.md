@@ -25,12 +25,12 @@ npm run lint         # Biome: format, lint, design-system and structure rules
 node --test tests/*.test.mjs
 npm run test:figures # figure components in Chrome and WebKit, zoomed too (needs uv)
 npm run test:dashboard # Live NHL charts and the writing map in both browsers (needs uv)
-npm run embed        # rebuild the latent-space map after editing src/content (needs uv)
+npm run embed        # rebuild the latent-space map after editing a post, project or talk (needs uv)
 ```
 
 Live NHL reads `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` from `.env.local`. Without them its pages show an error, and the build, the tests and the browser checks still work.
 
-The build fails if `src/content` changed since the latent map was last built. Run `npm run embed` and commit `public/latent/`.
+The build fails if a Markdown file in `src/content/blog/`, `projects/` or `talks/` changed since the latent map was last built. Run `npm run embed` and commit `public/latent/`.
 
 The browser checks use the Chrome on your machine and the WebKit that Playwright installs. [`tests/browser/README.md`](tests/browser/README.md) covers setup and running one browser or page.
 
@@ -67,7 +67,7 @@ public/
   resume.pdf
 deploy/                  container image, Caddy config, redirects, home-server units
 lint/design/             Biome GritQL rules for the design system, with fixtures and a guide
-scripts/latent/          builds the latent-space map from src/content
+scripts/latent/          builds the latent-space map from the posts, projects and talks
 tests/                   node:test suites; browser/ holds the figure and dashboard checks
 ```
 
