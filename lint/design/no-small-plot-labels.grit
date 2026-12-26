@@ -22,7 +22,7 @@ or {
 			}
 		}
 	},
-	// <text fontSize={10}>, <g fontSize="10">
+	// <text fontSize={10}>, <g fontSize="10">, <g fontSize="0.6rem">
 	JsxAttribute(name=$attr, initializer=$value) where {
 		$attr <: r"^fontSize$",
 		$value <: contains or {
@@ -30,7 +30,7 @@ or {
 			JsxString(),
 			JsStringLiteralExpression()
 		} as $hit where {
-			$hit <: r"^[\x22\x27]?(?:0*(?:[0-9]|1[01])(?:\.[0-9]*)?|\.[0-9]+)(?:px)?[\x22\x27]?$"
+			$hit <: r"^[\x22\x27]?(?:(?:0*(?:[0-9]|1[01])(?:\.[0-9]*)?|\.[0-9]+)(?:px)?|(?:0+|0*\.(?:[0-6][0-9]*|7(?:[0-4][0-9]*)?))rem)[\x22\x27]?$"
 		} until or {
 			JsCallExpression(),
 			JsBinaryExpression(),
@@ -44,8 +44,7 @@ or {
 			JsNumberLiteralExpression(),
 			JsStringLiteralExpression()
 		} as $hit where {
-			$hit <: r"^(?:(?:0*(?:[0-9]|1[01])(?:\.[0-9]*)?|\.[0-9]+)|[\x22\x27](?:0*(?:[0-9]|1[01])(?:\.[0-9]*)?|\.[0-9]+)px[\x22\x27]|[\x22\x27]0*\.(?:[0-6][0-9]*|7[0-4]?[0-9]*)rem[\x22\x27])$",
-			not $hit <: r"^[\x22\x27]0*\.7[5-9][0-9]*rem[\x22\x27]$"
+			$hit <: r"^(?:(?:0*(?:[0-9]|1[01])(?:\.[0-9]*)?|\.[0-9]+)|[\x22\x27](?:(?:0*(?:[0-9]|1[01])(?:\.[0-9]*)?|\.[0-9]+)px|(?:0+|0*\.(?:[0-6][0-9]*|7(?:[0-4][0-9]*)?))rem)[\x22\x27])$"
 		} until or {
 			JsCallExpression(),
 			JsBinaryExpression(),

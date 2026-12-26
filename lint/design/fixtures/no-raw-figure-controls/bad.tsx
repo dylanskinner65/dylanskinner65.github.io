@@ -31,5 +31,53 @@ export const fixtures = (
 			aria-valuemax={2}
 		/>
 		{/* expect: no-raw-figure-controls */}
+		<input type="range" className="sr-only" aria-label="Weight" aria-hidden />
+		{/* expect: no-raw-figure-controls */}
+		<input
+			type="range"
+			className="sr-only"
+			aria-label="Weight"
+			aria-hidden={true}
+		/>
+		{/* expect: no-raw-figure-controls */}
+		<input
+			type="range"
+			className="sr-only"
+			aria-label="Weight"
+			aria-hidden="true"
+		/>
+		{/* expect: no-raw-figure-controls */}
+		<input type="range" className="sr-only" aria-label="Weight" disabled />
+		{/* expect: no-raw-figure-controls */}
+		<input
+			type="range"
+			className="sr-only"
+			aria-label="Weight"
+			disabled={true}
+		/>
+		{/* expect: no-raw-figure-controls */}
+		<input
+			type="range"
+			className="sr-only"
+			aria-label="Weight"
+			disabled="disabled"
+		/>
+		{/* expect: no-raw-figure-controls */}
+		<input type="range" className="sr-only" aria-label="Weight" hidden />
+		{/* expect: no-raw-figure-controls */}
+		<input type="range" className="sr-only" aria-label="Weight" inert />
+		{/* expect: no-raw-figure-controls */}
+		<input type="range" className="sr-only" aria-label="" />
+		{/* expect: no-raw-figure-controls */}
+		<input type="range" className="sr-only" aria-label={" "} />
+		{/* expect: no-raw-figure-controls */}
+		<input type="range" className="sr-only" aria-label={undefined} />
+		{/* expect: no-raw-figure-controls */}
+		<input type="range" className="sr-only" aria-labelledby="" />
+		{/* expect: no-raw-figure-controls */}
+		<input type="range" className="sr-only" aria-label />
+		{/* expect: no-raw-figure-controls */}
+		<input type="range" className="sr-only hidden" aria-label="Weight" />
+		{/* expect: no-raw-figure-controls */}
 	</div>
 );

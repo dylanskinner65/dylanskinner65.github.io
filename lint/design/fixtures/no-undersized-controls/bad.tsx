@@ -14,5 +14,13 @@ export const fixtures = (
 			<option>UTA</option>
 		</select>
 		{/* expect: no-undersized-controls (warning) */}
+		<Button className="h-[1.99rem]">All</Button>
+		{/* expect: no-undersized-controls (warning) */}
+		<button type="button" className="size-[1.5rem]" aria-label="Close" />
+		{/* expect: no-undersized-controls (warning) */}
+		<button type="button" className="min-h-[.5rem]">
+			All
+		</button>
+		{/* expect: no-undersized-controls (warning) */}
 	</div>
 );

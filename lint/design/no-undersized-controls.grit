@@ -12,9 +12,9 @@ or {
 	$name <: r"^(?:button|select|Button)$",
 	$attrs <: some JsxAttribute(name=$attr, initializer=$value) where {
 		$attr <: r"^className$",
-		$value <: r"(?s).*[\s\x22\x27`](?:h|size|min-h)-(?:[0-7](?:\.5)?|px|\[(?:[12]?[0-9]|3[01])(?:\.[0-9]+)?px\])[\s\x22\x27`].*",
+		$value <: r"(?s).*[\s\x22\x27`](?:h|size|min-h)-(?:[0-7](?:\.[0-9]+)?|px|\[(?:(?:[12]?[0-9]|3[01])?(?:\.[0-9]+)?px|[01]?(?:\.[0-9]+)?rem)\])[\s\x22\x27`].*",
 		// A larger minimum wins over h-*; a larger h-* wins over min-h-*.
-		not $value <: r"(?s).*[\s\x22\x27`](?:h|size|min-h)-(?:[89]|[1-9][0-9]+|full|auto|\[(?:3[2-9]|[4-9][0-9]|[1-9][0-9]{2,})(?:\.[0-9]+)?px\])(?:\.5)?[\s\x22\x27`].*",
+		not $value <: r"(?s).*[\s\x22\x27`](?:h|size|min-h)-(?:(?:[89]|[1-9][0-9]+)(?:\.[0-9]+)?|full|auto|\[(?:(?:3[2-9]|[4-9][0-9]|[1-9][0-9]{2,})(?:\.[0-9]+)?px|(?:[2-9]|[1-9][0-9]+)(?:\.[0-9]+)?rem)\])[\s\x22\x27`].*",
 		not $value <: r"(?s).*\b(?:before|after):-inset.*"
 	},
 	register_diagnostic(span=$value, message="Design system (no-undersized-controls): under 32px tall, smaller than the small Button and hard to tap. Use a Button size, or min-h-11 (44px) for a touch target. See DESIGN.md → Buttons.", severity="warn")

@@ -21,5 +21,17 @@ export const fixtures = (
 		<button type="button" className="group h-11">
 			<span className="flex h-9">a smaller face on a 44px target</span>
 		</button>
+		<Button className="h-[2.75rem]">Play</Button>
+		<Button className="min-h-[2.8rem]">Play</Button>
+		<Button className="h-[3rem]">Play</Button>
+		<Button className="h-[44px]">Play</Button>
+		<Button className="h-9 min-h-[2.75rem]">Play</Button>
+		<Button className="h-[2rem] min-h-11">Play</Button>
+		<button type="button" className="min-h-9 h-[2.75rem]">
+			Play
+		</button>
+		<button type="button" className="min-h-11 [&_svg]:size-[1rem]">
+			Play
+		</button>
 	</div>
 );

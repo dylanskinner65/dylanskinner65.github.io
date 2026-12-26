@@ -19,5 +19,15 @@ export const fixtures = (
 		{/* expect: no-custom-chart-colours */}
 		<circle fill={on ? "none" : "#abc"} />
 		{/* expect: no-custom-chart-colours */}
+		<path style={{ fill: "var(--primary)" }} />
+		{/* expect: no-custom-chart-colours */}
+		<path style={{ stroke: on ? "var(--foreground)" : "none" }} />
+		{/* expect: no-custom-chart-colours */}
+		<path style={{ fill: on ? "red" : "none" }} />
+		{/* expect: no-custom-chart-colours */}
+		<path style={{ stroke: on ? "none" : "#abc" }} />
+		{/* expect: no-custom-chart-colours */}
+		<stop style={{ stopColor: "var(--input)" }} />
+		{/* expect: no-custom-chart-colours */}
 	</svg>
 );

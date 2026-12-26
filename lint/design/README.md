@@ -12,11 +12,11 @@ An **error** fails the lint. A **warning** shows up but doesn't fail it. A rule 
 |---|---|---|
 | `no-foreign-object` | `<foreignObject>`, in JSX or `createElement` | `PlotLabel`, or `MathLabel` inside a `Drawing` |
 | `no-raw-plot-text` | SVG `<text>` | `Label` for words, `MathLabel` or `PlotLabel` for maths |
-| `no-small-plot-labels` | A label `size` or `fontSize` below 12px, written as a number | 12 or more, or less text |
+| `no-small-plot-labels` | A label `size` or `fontSize` below 12px, written as a number, `px` or `rem` | 12 or more, or less text |
 | `no-raw-figure-controls` | A visible `<input type="range">`, or `role="slider"` | `Slider`, `Stepper`, `DragHandle`, or `Scrubber` in a dashboard |
 | `no-raw-figure-choices` | `<select>`, radio buttons, `radiogroup` or `listbox` in a figure | `Options` or `BarOptions` |
 | `no-undersized-figure-controls` | A control in a figure under 44px, including a `Button` with no height of its own | `h-11` or `size-11` |
-| `no-custom-chart-colours` | `--chart-*` and `--illustration-*` by hand; `fill="var(--primary)"` and the like; named or short hex colours inside braces | The inks in `visualization/colors.ts` |
+| `no-custom-chart-colours` | `--chart-*` and `--illustration-*` by hand; `var(--primary)` and the like as a `fill` or `stroke`, in an attribute or a `style`; named or short hex colours inside braces | The inks in `visualization/colors.ts` |
 | `no-direct-katex` | Importing `katex` or `rehype-katex` | `Tex`, `MathText`, `PlotLabel` or `rehypeMath` |
 
 ### Everywhere
@@ -39,7 +39,7 @@ An **error** fails the lint. A **warning** shows up but doesn't fail it. A rule 
 
 `biome.json` sets the scope of each rule. New features and new post folders are covered without changing it.
 
-- **All of `src/`** except `src/components/ui/`, which holds the shadcn primitives. Five rules differ, below.
+- **All of `src/`** except `src/components/ui/`, which holds the shadcn primitives. This is the scope of 11 of the 19 rules. The other eight differ as follows.
 - **`no-raw-plot-text`, `no-raw-figure-controls`, `no-custom-chart-colours` and `no-direct-katex`** also cover `src/components/ui/`. Each skips only the files that implement its replacement:
 
   | Rule | Skips |
@@ -76,12 +76,12 @@ These exceptions exist today:
 
 Two patterns pass without a comment:
 
-- **A keyboard-only range.** Something the pointer drags still needs a range input for the keyboard. It passes when it has a plain `sr-only` class and an `aria-label` or `aria-labelledby`, and nothing takes it out of the tab order.
+- **A keyboard-only range.** Something the pointer drags still needs a range input for the keyboard. It passes when it has a plain `sr-only` class and an `aria-label` or `aria-labelledby` that isn't blank. It fails when it is always disabled, hidden, inert, `aria-hidden` or out of the tab order. `disabled={false}` and a state such as `disabled={busy}` pass.
 - **A raw button that isn't dressed as a Button.** Rows, tabs, chips and targets over a drawing are fine.
 
 ## What the rules can't see
 
-- **Classes and values built elsewhere.** The rules read code as written. They don't follow a variable, a spread, a computed size or a renamed import. A shared class string such as `const control = "…"` is checked for spacing, focus colour and motion, but not for height or a missing focus ring.
+- **Classes and values built elsewhere.** The rules read code as written. Heights are read from Tailwind steps, `px` and `rem`, with 1rem as 16px, not from `em`, `calc()` or `var()`. They don't follow a variable, a spread, a computed size or a renamed import. A shared class string such as `const control = "…"` is checked for spacing, focus colour and motion, but not for height or a missing focus ring.
 - **Markdown, HTML and CSS.** Biome doesn't run them on posts, so an inline `<svg>` in a post can hold raw `<text>`. `src/**/*.css` isn't checked either.
 - **Canvas and WebGL.** Text and colour drawn from code aren't checked.
 - **Rendered size and position.** A control with no height of its own can still be too small. `npm run test:figures` measures targets, labels and overlaps.
@@ -92,7 +92,7 @@ Some decisions need a person, so no rule claims them: whether a figure is clear,
 ## Adding or changing a rule
 
 1. Write `lint/design/<rule>.grit`. Start the message with `Design system (<rule>):`, then what is wrong, what to use and the DESIGN.md section.
-2. Add `fixtures/<rule>/bad.tsx` and `fixtures/<rule>/good.tsx`. End each bad case with `expect: <rule>`, or `expect: <rule> (warning)`. Put the near misses in `good.tsx`.
+2. Add `fixtures/<rule>/bad.tsx` and `fixtures/<rule>/good.tsx`. End each bad case with `expect: <rule>`, or `expect: <rule> (warning)`. Put the near misses in `good.tsx`. Fixtures still have to pass Biome's own rules, except two about ARIA that `no-raw-figure-controls/bad.tsx` breaks on purpose.
 3. Add it to `biome.json`, and add a probe and its scope to `tests/design-lint.test.mjs`.
 4. Run `npm run lint` and `node --test tests/design-lint.test.mjs`. The site should have no new findings; if it has many, the rule is too broad.
 

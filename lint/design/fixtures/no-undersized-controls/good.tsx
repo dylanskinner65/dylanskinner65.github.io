@@ -25,5 +25,10 @@ export const fixtures = (
 			a thin line under a tall button
 		</button>
 		<span className="size-2 rounded-full" />
+		<Button className="h-[2rem]">All</Button>
+		<Button className="h-[2.75rem]">All</Button>
+		<button type="button" className="h-6 min-h-[2rem]">
+			All
+		</button>
 	</div>
 );

@@ -32,5 +32,15 @@ export const fixtures = (
 		{/* expect: no-small-plot-labels */}
 		<p style={{ fontSize: "0.7rem" }}>a</p>
 		{/* expect: no-small-plot-labels */}
+		<g fontSize="0.6rem" />
+		{/* expect: no-small-plot-labels */}
+		<g fontSize={small ? ".7rem" : "1rem"} />
+		{/* expect: no-small-plot-labels */}
+		<g fontSize="0.749rem" />
+		{/* expect: no-small-plot-labels */}
+		<g fontSize="11px" />
+		{/* expect: no-small-plot-labels */}
+		<p style={{ fontSize: "0.7499rem" }}>a</p>
+		{/* expect: no-small-plot-labels */}
 	</g>
 );

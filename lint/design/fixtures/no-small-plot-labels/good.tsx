@@ -31,5 +31,10 @@ export const fixtures = (
 		<p style={{ fontSize: "0.75rem", lineHeight: 1 }}>a</p>
 		<p style={{ fontSize: "0.85rem" }}>a</p>
 		<p style={{ fontSize: "0.9em" }}>relative to its parent</p>
+		<g fontSize="0.75rem" />
+		<g fontSize=".8rem" />
+		<g fontSize="1rem" />
+		<g fontSize="12px" />
+		<g fontSize="0.6em" />
 	</g>
 );

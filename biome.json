@@ -366,6 +366,17 @@
 			]
 		},
 		{
+			"includes": ["lint/design/fixtures/**"],
+			"linter": {
+				"rules": {
+					"a11y": {
+						"noAriaHiddenOnFocusable": "off",
+						"useValidAriaValues": "off"
+					}
+				}
+			}
+		},
+		{
 			"includes": ["src/components/ui/**"],
 			"linter": {
 				"rules": {

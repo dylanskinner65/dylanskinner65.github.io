@@ -24,5 +24,21 @@ export const fixtures = (
 			<Button>Play</Button>
 		</div>
 		{/* expect: no-undersized-figure-controls */}
+		<Button className="h-[2rem]">Play</Button>
+		{/* expect: no-undersized-figure-controls */}
+		<Button className="min-h-[2.5rem]">Play</Button>
+		{/* expect: no-undersized-figure-controls */}
+		<Button className="h-[2.749rem]">Play</Button>
+		{/* expect: no-undersized-figure-controls */}
+		<Button className="h-[.5rem]">Play</Button>
+		{/* expect: no-undersized-figure-controls */}
+		<Button className="h-11 @lg:h-[2rem]">Play</Button>
+		{/* expect: no-undersized-figure-controls */}
+		<button type="button" className="size-[2.7rem]" aria-label="Next" />
+		{/* expect: no-undersized-figure-controls */}
+		<button type="button" className="h-[43.9px]">
+			Play
+		</button>
+		{/* expect: no-undersized-figure-controls */}
 	</div>
 );

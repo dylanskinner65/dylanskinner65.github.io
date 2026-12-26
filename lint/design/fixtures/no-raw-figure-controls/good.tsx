@@ -1,6 +1,8 @@
 import { Slider } from "@/registry/visualization/controls";
 
 const set = () => {};
+const busy = false;
+const name = "surface";
 export const selector = '[role="slider"]';
 
 export const fixtures = (
@@ -24,5 +26,43 @@ export const fixtures = (
 		<label>
 			<input type="checkbox" className="size-4 accent-primary" /> Histogram
 		</label>
+		<input
+			type="range"
+			className="sr-only"
+			aria-label="Weight"
+			aria-hidden={false}
+		/>
+		<input
+			type="range"
+			className="sr-only"
+			aria-label="Weight"
+			aria-hidden="false"
+		/>
+		<input
+			type="range"
+			className="sr-only"
+			aria-label="Weight"
+			disabled={false}
+		/>
+		<input
+			type="range"
+			className="sr-only"
+			aria-label="Weight"
+			hidden={false}
+		/>
+		{/* Off for now, and on again later. */}
+		<input
+			type="range"
+			className="sr-only"
+			aria-label="Weight"
+			disabled={busy}
+		/>
+		<input
+			type="range"
+			className="sr-only"
+			aria-label=""
+			aria-labelledby="surface"
+		/>
+		<input type="range" className="sr-only" aria-label={`Rotate ${name}`} />
 	</div>
 );
