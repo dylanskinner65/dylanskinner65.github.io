@@ -32,5 +32,5 @@ or {
 		$key <: r"^[\x22\x27]?(?:boxShadow|textShadow|backdropFilter)[\x22\x27]?$"
 	}
 } where {
-	register_diagnostic(span=$s, message="Design system: shadow, glow, blur or ping. Pages are flat; use a border or the callout Card variant. See DESIGN.md → Elevation & Depth.", severity="error")
+	register_diagnostic(span=$s, message="Design system (no-effects): shadow, glow, blur or ping. Pages are flat; use a border or the callout Card variant. See DESIGN.md → Elevation & Depth.", severity="error")
 }

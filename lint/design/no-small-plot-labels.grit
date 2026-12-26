@@ -1,0 +1,57 @@
+// No text below 12px (DESIGN.md → Typography: The Twelve Pixel Floor).
+// Reads sizes written as numbers, including each side of a ?:, but not computed ones.
+// Class names are covered by no-one-off-type.
+// Silence one real exception with: // biome-ignore lint/plugin/no-small-plot-labels: <reason>
+language js
+
+or {
+	// <Label size={11}>, <MathLabel size={small ? 10 : 12}>
+	or {
+		JsxOpeningElement(name=$name, attributes=$attrs),
+		JsxSelfClosingElement(name=$name, attributes=$attrs)
+	} where {
+		$name <: r"^(?:Label|MathLabel|PlotLabel)$",
+		$attrs <: some JsxAttribute(name=$attr, initializer=$value) where {
+			$attr <: r"^size$",
+			$value <: contains JsNumberLiteralExpression() as $hit where {
+				$hit <: r"^(?:0*(?:[0-9]|1[01])(?:\.[0-9]*)?|\.[0-9]+)$"
+			} until or {
+				JsCallExpression(),
+				JsBinaryExpression(),
+				JsComputedMemberExpression()
+			}
+		}
+	},
+	// <text fontSize={10}>, <g fontSize="10">
+	JsxAttribute(name=$attr, initializer=$value) where {
+		$attr <: r"^fontSize$",
+		$value <: contains or {
+			JsNumberLiteralExpression(),
+			JsxString(),
+			JsStringLiteralExpression()
+		} as $hit where {
+			$hit <: r"^[\x22\x27]?(?:0*(?:[0-9]|1[01])(?:\.[0-9]*)?|\.[0-9]+)(?:px)?[\x22\x27]?$"
+		} until or {
+			JsCallExpression(),
+			JsBinaryExpression(),
+			JsComputedMemberExpression()
+		}
+	},
+	// style={{ fontSize: 10 }}, { fontSize: "0.7rem" }
+	JsPropertyObjectMember(name=$key) as $member where {
+		$key <: r"^[\x22\x27]?fontSize[\x22\x27]?$",
+		$member <: contains or {
+			JsNumberLiteralExpression(),
+			JsStringLiteralExpression()
+		} as $hit where {
+			$hit <: r"^(?:(?:0*(?:[0-9]|1[01])(?:\.[0-9]*)?|\.[0-9]+)|[\x22\x27](?:0*(?:[0-9]|1[01])(?:\.[0-9]*)?|\.[0-9]+)px[\x22\x27]|[\x22\x27]0*\.(?:[0-6][0-9]*|7[0-4]?[0-9]*)rem[\x22\x27])$",
+			not $hit <: r"^[\x22\x27]0*\.7[5-9][0-9]*rem[\x22\x27]$"
+		} until or {
+			JsCallExpression(),
+			JsBinaryExpression(),
+			JsComputedMemberExpression()
+		}
+	}
+} where {
+	register_diagnostic(span=$hit, message="Design system (no-small-plot-labels): text below 12px. Use 12 or more; if it doesn't fit, shorten the label or drop some. See DESIGN.md → Typography: The Twelve Pixel Floor.", severity="error")
+}

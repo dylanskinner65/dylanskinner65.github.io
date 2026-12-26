@@ -1,0 +1,63 @@
+// Motion follows an action and respects reduced motion (DESIGN.md → Figures: Interaction,
+// Buttons: colour change only on hover). animate-ping is covered by no-effects.
+// Silence one real exception with: // biome-ignore lint/plugin/no-custom-animations: <reason>
+language js
+
+or {
+	or {
+		JsStringLiteralExpression(),
+		JsxString(),
+		JsTemplateChunkElement(),
+		JsLiteralMemberName()
+	} as $s where {
+		// A quick test first: most strings on the site stop here.
+		$s <: r"(?s).*(?:hover|animate|-\[).*",
+		or {
+			and {
+				$s <: r"(?s).*(?:\banimate-(?:\[|\()|\b(?:ease|duration|delay)-\[).*",
+				register_diagnostic(span=$s, message="Design system (no-custom-animations): one-off keyframes or timing. Use a colour transition (transition-colors), or a shared component that already moves. See DESIGN.md → Buttons and Figures: Interaction.", severity="error")
+			},
+			and {
+				$s <: r"(?s).*\b(?:group-|peer-)?hover(?:/[a-z]+)?:-?(?:translate|scale|rotate|skew)-.*",
+				register_diagnostic(span=$s, message="Design system (no-custom-animations): hover changes colour, never position or size. Use hover:bg-muted or hover:text-primary. See DESIGN.md → Buttons.", severity="error")
+			}
+		}
+	},
+	// A looping class must stop for readers who ask for less motion.
+	or {
+		JsxAttribute(name=r"^className$", initializer=$value),
+		// A shared class string, such as const spin = "animate-spin".
+		JsStringLiteralExpression() as $value where {
+			$value <: r"(?s).*animate-.*",
+			not $value <: within JsxAttribute(name=r"^className$")
+		}
+	} where {
+		$value <: r"(?s).*(?:^|[\s\x22\x27`:])animate-(?:spin|pulse|bounce)[\s\x22\x27`].*",
+		not $value <: r"(?s).*(?:motion-safe:animate-|motion-reduce:animate-none).*",
+		register_diagnostic(span=$value, message="Design system (no-custom-animations): this loops even for readers who ask for reduced motion. Use Spinner or Skeleton, or write motion-safe:animate-spin. See DESIGN.md → Figures: Interaction.", severity="error")
+	},
+	// style={{ animation: … }} can't hold a reduced-motion query.
+	JsxAttribute(name=r"^style$", initializer=$style) where {
+		$style <: contains JsPropertyObjectMember(name=$key) as $member where {
+			$key <: r"^[\x22\x27]?(?:animation|animationName|transition|transitionDuration)[\x22\x27]?$"
+		},
+		register_diagnostic(span=$member, message="Design system (no-custom-animations): an inline style can't respect reduced motion. Use a motion-safe: class. See DESIGN.md → Figures: Interaction.", severity="error")
+	},
+	// SVG animation plays by itself and ignores reduced motion.
+	or {
+		JsxOpeningElement(name=$tag),
+		JsxSelfClosingElement(name=$tag)
+	} where {
+		$tag <: r"^(?:animate|animateTransform|animateMotion)$",
+		register_diagnostic(span=$tag, message="Design system (no-custom-animations): SVG animation plays by itself and ignores reduced motion. Move the mark from state, and skip the movement when calm() is true. See DESIGN.md → Figures: Interaction.", severity="error")
+	},
+	JsModuleSource() as $source where {
+		$source <: r"^[\x22\x27](?:framer-motion|motion|gsap|animejs|@react-spring/.*|react-spring|lottie-.*|@formkit/auto-animate)(?:/.*)?[\x22\x27]$",
+		register_diagnostic(span=$source, message="Design system (no-custom-animations): the site has no animation library. Use a CSS transition, or move marks from state and check calm(). See DESIGN.md → Figures: Interaction.", severity="error")
+	},
+	// element.animate() may already be behind calm(), so this only warns.
+	JsCallExpression(callee=JsStaticMemberExpression(member=$method)) as $call where {
+		$method <: r"^animate$",
+		register_diagnostic(span=$call, message="Design system (no-custom-animations): check calm() before calling animate(), then say so in a biome-ignore. See DESIGN.md → Figures: Interaction.", severity="warn")
+	}
+}

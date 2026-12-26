@@ -1,5 +1,5 @@
 import { FigureLinks, type Label } from "@/registry/figure-links";
-import { blue, rose } from "@/registry/visualization/colors";
+import { blue, rose, rule } from "@/registry/visualization/colors";
 
 const labels: Label[] = [
 	["Residuals", "Gaps"],
@@ -86,9 +86,7 @@ const sketches = [
 					height={7.3}
 					rx={1}
 					stroke="none"
-					fill={
-						i % 16 >= (i < 16 ? 15 : 9) ? "var(--input)" : i < 16 ? blue : rose
-					}
+					fill={i % 16 >= (i < 16 ? 15 : 9) ? rule : i < 16 ? blue : rose}
 				/>
 			);
 		})}

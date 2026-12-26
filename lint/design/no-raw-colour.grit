@@ -33,5 +33,5 @@ or {
 		not $s <: r"^[\x22\x27](?:transparent|currentColor|currentcolor|inherit|none|var\(.*\)|url\(.*\))[\x22\x27]$"
 	}
 } as $hit where {
-	register_diagnostic(span=$hit, message="Design system: raw colour. Use a token instead, e.g. text-primary, bg-muted or var(--chart-1). See DESIGN.md → Colors.", severity="error")
+	register_diagnostic(span=$hit, message="Design system (no-raw-colour): raw colour. Use a token instead, e.g. text-primary, bg-muted or var(--chart-1). See DESIGN.md → Colors.", severity="error")
 }

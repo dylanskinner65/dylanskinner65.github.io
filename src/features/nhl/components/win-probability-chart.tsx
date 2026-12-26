@@ -132,6 +132,7 @@ function GoalButtons({
 	return (
 		<div className="col-span-full flex justify-between gap-1 @lg:col-auto">
 			{[previous, next].map((goal, i) => (
+				// biome-ignore lint/plugin/no-raw-buttons: a flat border and an outline ring match the other Live NHL controls; Button's outline variant has a shadow and a wider ring.
 				<button
 					key={i === 0 ? "previous" : "next"}
 					type="button"

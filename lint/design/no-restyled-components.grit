@@ -21,6 +21,6 @@ or {
 				JsComputedMemberExpression()
 			}))
 		},
-		register_diagnostic(span=$value, message="Design system: restyled system component. Use its variant or size prop, or add a variant in src/components/ui. Layout classes are fine; classes from a variable are not checked, so use a variant. See DESIGN.md → Components.", severity="error")
+		register_diagnostic(span=$value, message="Design system (no-restyled-components): restyled system component. Use its variant or size prop, or add a variant in src/components/ui. Layout classes are fine; classes from a variable are not checked, so use a variant. See DESIGN.md → Components.", severity="error")
 	}
 }

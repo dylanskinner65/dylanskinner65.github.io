@@ -1,0 +1,52 @@
+// Focus is one periwinkle ring, shown for the keyboard (DESIGN.md → Buttons, Figures).
+// Two spellings are in use and both pass:
+//   focus-visible:outline-2 focus-visible:outline-ring
+//   focus-visible:outline-none focus-visible:ring-2 (or ring-[3px]) focus-visible:ring-ring
+// Silence one real exception with: // biome-ignore lint/plugin/no-custom-focus-styles: <reason>
+language js
+
+or {
+	or {
+		JsStringLiteralExpression(),
+		JsxString(),
+		JsTemplateChunkElement(),
+		JsLiteralMemberName()
+	} as $s where {
+		// A quick test first: most strings on the site stop here.
+		$s <: r"(?s).*focus.*",
+		or {
+			// Another colour: focus-visible:ring-primary, focus-visible:outline-[red].
+			and {
+				$s <: r"(?s).*\bfocus(?:-visible|-within)?(?:/[a-z]+)?\]?:(?:ring|outline|border)-(?:(?:primary|secondary|accent|foreground|muted|destructive|success|card|popover|border|input|background|chart|illustration|current|white|black|transparent)\b|\((?:color:)?--|\[(?:color:|var|#|rgb|hsl|ok|color-mix|[a-z]+\])).*",
+				register_diagnostic(span=$s, message="Design system (no-custom-focus-styles): focus is always the periwinkle ring. Use focus-visible:outline-2 focus-visible:outline-ring. See DESIGN.md → Buttons.", severity="error")
+			},
+			// Another width: focus-visible:ring-4, focus-visible:outline-[5px].
+			and {
+				$s <: r"(?s).*\bfocus(?:-visible|-within)?(?:/[a-z]+)?\]?:(?:(?:ring|outline)-(?:1|[4-9]|[1-9][0-9]+)(?:[\s\x22\x27`]|$)|outline-\[[0-9]|ring-\[(?:[0-24-9]|3[0-9.])).*",
+				register_diagnostic(span=$s, message="Design system (no-custom-focus-styles): one-off focus ring width. Use focus-visible:outline-2, or ring-2 or ring-[3px] where a ring already matches its neighbours. See DESIGN.md → Buttons.", severity="error")
+			},
+			// focus: also shows on a mouse click.
+			and {
+				$s <: r"(?s).*(?:^|[\s\x22\x27`:])focus:(?:ring|outline)-(?:[0-9]|\[|ring\b|offset|inset).*",
+				register_diagnostic(span=$s, message="Design system (no-custom-focus-styles): focus: also shows the ring on a mouse click. Use focus-visible:. See DESIGN.md → Buttons.", severity="error")
+			}
+		}
+	},
+	// Outline removed with nothing in its place. The ring may sit on a parent, so this warns.
+	// A container focused only by script (tabIndex={-1}) doesn't need one.
+	or {
+		JsxOpeningElement(attributes=$attrs),
+		JsxSelfClosingElement(attributes=$attrs)
+	} where {
+		$attrs <: some JsxAttribute(name=$attr, initializer=$value) where {
+			$attr <: r"^className$",
+			$value <: r"(?s).*[\s\x22\x27`](?:focus:|focus-visible:)?outline-(?:none|hidden|0)[\s\x22\x27`].*",
+			not $value <: r"(?s).*focus-visible(?:/[a-z]+)?\]?:(?:outline-(?:2|ring)|ring-(?:2|ring|\[3px\])|border-ring).*"
+		},
+		not $attrs <: some JsxAttribute(name=$tab, initializer=$index) where {
+			$tab <: r"^tabIndex$",
+			$index <: r"^=\{\s*-1\s*\}$"
+		},
+		register_diagnostic(span=$value, message="Design system (no-custom-focus-styles): the focus outline is removed and nothing here replaces it. Add focus-visible:outline-2 focus-visible:outline-ring, or say in a biome-ignore which parent shows the ring. See DESIGN.md → Buttons.", severity="warn")
+	}
+}
