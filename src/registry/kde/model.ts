@@ -122,6 +122,3 @@ export function nextPoint(points: number[]) {
 export function observation(value: number) {
 	return Math.max(0, Math.min(10, Math.round(value * 100) / 100));
 }
-export function fixed(v: number) {
-	return v.toFixed(2).replace("-", "−");
-}

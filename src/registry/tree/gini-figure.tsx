@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Key, Question, Strand, Token } from "@/registry/tree/drawing";
-import { Caption, Heading, Toggle } from "@/registry/tree/figure-parts";
+import { FigureFrame } from "@/registry/figure-frame";
+import { Tex } from "@/registry/tex";
+import { outcomes, Question, Strand, Token } from "@/registry/tree/drawing";
 import { splitLayout } from "@/registry/tree/layout";
 import {
 	describeGroups,
@@ -12,10 +13,12 @@ import {
 	split,
 	yes,
 } from "@/registry/tree/model";
-import { pencil } from "@/registry/visualization/colors";
-import { Canvas, Drawing, Label } from "@/registry/visualization/drawing";
-
-const three = (value: number) => value.toFixed(3);
+import { ink } from "@/registry/visualization/colors";
+import { BarOptions, Options } from "@/registry/visualization/controls";
+import { Canvas, Drawing } from "@/registry/visualization/drawing";
+import { fmt } from "@/registry/visualization/format";
+import { Legend } from "@/registry/visualization/legend";
+import { MathLabel } from "@/registry/visualization/plot-label";
 
 function SplitPlot({
 	second,
@@ -50,34 +53,44 @@ function SplitPlot({
 							label={`${features[feature]} split. ${describeGroups(groups, "group")}`}
 						>
 							{tokens.map((t) => (
-								<g key={t.id} opacity={fade(t.id)}>
-									<Strand
-										path={t}
-										attack={t.patient.attack}
-										width={active === t.id ? 3.5 : small ? 2 : 2.5}
-										opacity={active === t.id ? 1 : undefined}
-									/>
-									<Token patient={t.patient} at={t.start} r={r} />
-									<Token patient={t.patient} at={t.home} r={r} />
+								<g key={t.id}>
+									<g opacity={fade(t.id)}>
+										<Strand
+											path={t}
+											attack={t.patient.attack}
+											width={active === t.id ? 3.5 : small ? 2 : 2.5}
+											opacity={active === t.id ? 1 : undefined}
+										/>
+									</g>
+									{[t.start, t.home].map((at) => (
+										<Token
+											key={at[1]}
+											patient={t.patient}
+											at={at}
+											r={r}
+											opacity={fade(t.id)}
+										/>
+									))}
 								</g>
 							))}
-							<Label x={width / 2} y={11} color={pencil}>
-								{second ? "No chest pain · 3 patients" : "All 6 patients"}
-							</Label>
+							<MathLabel x={width / 2} y={11} size={13}>
+								{second ? "No chest pain · $3$ patients" : "All $6$ patients"}
+							</MathLabel>
 							<Question box={node}>{features[feature]}</Question>
 							{groups.map((group, k) => (
 								<g key={groupX[k]}>
-									<Label
+									<MathLabel
 										x={groupX[k]}
 										y={end + 30}
 										size={small ? 13 : 14}
 										weight={600}
+										color={ink}
 									>
-										{`${yes(!k)} · ${group.length}`}
-									</Label>
-									<Label x={groupX[k]} y={end + 50} color={pencil} mono>
-										{`Gini ${three(impurity[k])}`}
-									</Label>
+										{`${yes(!k)} · $\\mathbf{${group.length}}$`}
+									</MathLabel>
+									<MathLabel x={groupX[k]} y={end + 50} size={13}>
+										{`Gini $${fmt(impurity[k])}$`}
+									</MathLabel>
 								</g>
 							))}
 						</Drawing>
@@ -137,24 +150,32 @@ export function GiniFigure() {
 		setFeature(value ? 3 : 0);
 	}
 	const best = Math.min(...options.map((k) => split(rows, k).cost));
+	const caption = second
+		? cost === best
+			? "Both “Male” and “Exercises” separate these three patients perfectly. Each has zero impurity. The article chooses “Exercises”."
+			: "Splitting on “Smokes” leaves patients $3$ and $6$ together, with different outcomes. Its weighted Gini is $1/3$, so “Male” and “Exercises” are better."
+		: feature === 0
+			? "Lower is better. Chest pain gives the lowest weighted Gini, $2/9$. The “Yes” group is pure, but the “No” group still mixes outcomes."
+			: `Splitting on “${features[feature]}” gives a weighted Gini of $${fmt(cost)}$. Compare that with $0.222$ for chest pain. Lower is better.`;
 	return (
-		<>
-			<Heading
-				number={1}
-				reset={() => {
-					pin(null);
-					setSecond(false);
-					setFeature(0);
-				}}
-			>
-				<Key />
-				<Toggle
-					label="Which question"
-					options={["Root split", "Second split"]}
-					value={second}
-					change={change}
-				/>
-			</Heading>
+		<FigureFrame
+			number={1}
+			title="Which split wins?"
+			resetLabel="Reset split comparison"
+			reset={() => {
+				pin(null);
+				setSecond(false);
+				setFeature(0);
+			}}
+			caption={caption}
+		>
+			<Options
+				label="Which question"
+				names={["Root split", "Second split"]}
+				active={second ? 1 : 0}
+				select={(i) => change(i === 1)}
+			/>
+			<Legend items={outcomes} />
 			<SplitPlot
 				key={String(second)}
 				second={second}
@@ -162,57 +183,32 @@ export function GiniFigure() {
 				pinned={pinned}
 				pin={pin}
 			/>
-			<p className="mt-2 mb-4 flex flex-wrap items-baseline justify-center gap-x-3 text-center text-xs @lg:text-sm">
-				<strong className="w-full font-semibold @lg:w-auto">
-					Weighted Gini
-				</strong>
-				<span className="font-mono text-muted-foreground">
-					{groups
-						.map((g, k) => `${g.length}/${rows.length} × ${three(impurity[k])}`)
-						.join(" + ")}{" "}
-					≈{" "}
-					<strong className="font-semibold text-primary">{three(cost)}</strong>
+			<p className="mt-2 mb-4 flex flex-wrap items-baseline justify-center gap-x-3 gap-y-1 text-center @xs:text-base">
+				<Tex>
+					{`${groups
+						.map(
+							(g, k) =>
+								`\\tfrac{${g.length}}{${rows.length}}\\times ${fmt(impurity[k])}`,
+						)
+						.join("+")}\\approx`}
+				</Tex>
+				<span className="text-primary">
+					<Tex>{fmt(cost)}</Tex>
 				</span>
 			</p>
-			<fieldset
-				aria-label="Compare features"
-				className={`grid grid-cols-2 gap-1.5 ${second ? "@2xl:grid-cols-3 [&>:last-child]:col-span-2 @2xl:[&>:last-child]:col-span-1" : "@2xl:grid-cols-4"}`}
-			>
-				{options.map((k) => {
-					const value = split(rows, k).cost;
-					return (
-						<button
-							key={k}
-							type="button"
-							aria-pressed={k === feature}
-							aria-label={`${features[k]}, weighted Gini ${three(value)}`}
-							onClick={() => setFeature(k)}
-							className="min-h-11 rounded-md border px-2 py-1.5 text-left text-xs text-muted-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-ring aria-pressed:border-primary aria-pressed:bg-primary/5 aria-pressed:text-primary @lg:px-2.5 @lg:py-2 @lg:text-sm"
-						>
-							<span className="flex items-baseline justify-between gap-1">
-								<span className="font-medium">{features[k]}</span>
-								<span className="font-mono text-xs">{three(value)}</span>
-							</span>
-							{/* The scale ends at 0.5, the most impure two classes can be. */}
-							<span className="mt-1.5 block h-1.5 rounded-xs bg-foreground/10">
-								<span
-									className="block h-full rounded-xs bg-current"
-									style={{ width: `${value * 200}%` }}
-								/>
-							</span>
-						</button>
-					);
-				})}
-			</fieldset>
-			<Caption number={1}>
-				{second
-					? cost === best
-						? "Both “Male” and “Exercises” separate these three patients perfectly. Each has zero impurity. The article chooses “Exercises”."
-						: "Splitting on “Smokes” leaves patients 3 and 6 together, with different outcomes. Its weighted Gini is 1/3, so “Male” and “Exercises” are better."
-					: feature === 0
-						? "Lower is better. Chest pain gives the lowest weighted Gini, 2/9. The “Yes” group is pure, but the “No” group still mixes outcomes."
-						: `Splitting on “${features[feature]}” gives a weighted Gini of ${three(cost)}. Compare that with 0.222 for chest pain. Lower is better.`}
-			</Caption>
-		</>
+			<BarOptions
+				label="Weighted Gini"
+				hint="Lower is better"
+				valueName="weighted Gini"
+				// The most impure that two classes can be.
+				domain={[0, 0.5]}
+				items={options.map((k) => ({
+					name: features[k],
+					value: split(rows, k).cost,
+				}))}
+				active={options.indexOf(feature)}
+				select={(i) => setFeature(options[i])}
+			/>
+		</FigureFrame>
 	);
 }

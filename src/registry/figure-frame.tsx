@@ -1,6 +1,9 @@
 import { ArrowRight, RotateCcw } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Tex } from "@/registry/tex";
+import { MathText, spoken } from "@/registry/visualization/math-text";
+
 export function jumpToFigure(number: number) {
 	requestAnimationFrame(() => {
 		const figure = document.getElementById(`figure-${number}`);
@@ -16,8 +19,9 @@ export function FigureFrame({
 	reset,
 	children,
 	caption,
-	figureNumber = number,
+	figureNumber = <Tex>{number}</Tex>,
 	details,
+	announce = true,
 	next,
 }: {
 	resetLabel: string;
@@ -25,9 +29,12 @@ export function FigureFrame({
 	title: string;
 	reset: () => void;
 	children: ReactNode;
+	/** Say what the figure shows right now. A string can hold $maths$. */
 	caption: ReactNode;
 	figureNumber?: ReactNode;
 	details?: ReactNode;
+	/** Turn this off while a figure plays, or every step is read out. */
+	announce?: boolean;
 	next?: { label: string; target?: number; click?: () => void };
 }) {
 	// A new sample changes several captions. Only announce the one being used.
@@ -64,25 +71,32 @@ export function FigureFrame({
 			<div className="mt-4 border-t pt-3 text-sm leading-relaxed text-muted-foreground">
 				<div
 					className="text-pretty"
-					aria-live={focused ? "polite" : "off"}
+					aria-live={focused && announce ? "polite" : "off"}
 					aria-atomic="true"
 				>
 					<strong className="font-semibold text-foreground">
 						Figure {figureNumber}.
 					</strong>{" "}
-					{caption}
+					{typeof caption === "string" ? (
+						<MathText>{caption}</MathText>
+					) : (
+						caption
+					)}
 				</div>
 				{details}
 				{next && (
 					<button
 						type="button"
+						aria-label={spoken(next.label)}
 						onClick={() => {
 							next.click?.();
 							jumpToFigure(next.target ?? number + 1);
 						}}
 						className="cursor-pointer inline-flex min-h-11 items-center gap-2 font-medium text-primary hover:underline"
 					>
-						{next.label}
+						<span>
+							<MathText>{next.label}</MathText>
+						</span>
 						<ArrowRight aria-hidden="true" className="size-4" />
 					</button>
 				)}

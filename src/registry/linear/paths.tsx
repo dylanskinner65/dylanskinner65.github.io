@@ -18,13 +18,10 @@ import {
 	purple,
 	rose,
 } from "@/registry/visualization/colors";
-import {
-	Legend,
-	Options,
-	Readouts,
-	Slider,
-} from "@/registry/visualization/controls";
+import { Options, Readouts, Slider } from "@/registry/visualization/controls";
 import { fmt } from "@/registry/visualization/format";
+import { Legend } from "@/registry/visualization/legend";
+import { math } from "@/registry/visualization/math-text";
 import { Plot } from "@/registry/visualization/plot";
 import { PlotLabel } from "@/registry/visualization/plot-label";
 import { linePath, snap } from "@/registry/visualization/scale";
@@ -129,7 +126,6 @@ export function Paths() {
 	return (
 		<FigureFrame
 			number={5}
-			figureNumber={<Tex>{5}</Tex>}
 			title="Which features stay?"
 			resetLabel="Reset coefficient paths"
 			reset={() => {
@@ -203,8 +199,8 @@ export function Paths() {
 				select={choose}
 			/>
 			<Legend
-				items={inks.map((color, i) => [color, beta(i)])}
-				renderLabel={(label) => <Tex>{label}</Tex>}
+				renderLabel={math}
+				items={inks.map((color, i) => [color, `$${beta(i)}$`])}
 			/>
 			<Plot
 				x={{ domain: [0, 5], ticks: [0, 1, 2, 3, 4, 5] }}

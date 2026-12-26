@@ -32,12 +32,13 @@ import {
 	type CompareTone,
 } from "@/registry/compare";
 import { CopyButton } from "@/registry/copy-button";
-import type { View } from "@/registry/descent/model";
+import type { View as DescentView } from "@/registry/descent/model";
 import type { ForestView } from "@/registry/forest/forest";
 import { ForestSession } from "@/registry/forest/session";
 import type { KdeView } from "@/registry/kde/kde";
 import type { LinearView } from "@/registry/linear/linear";
 import { rehypeMath } from "@/registry/rehype-math";
+import type { SpiralView } from "@/registry/spiral/spiral";
 import type { TreeView } from "@/registry/tree/tree";
 import type { XGBoostView } from "@/registry/xgboost/xgboost";
 
@@ -47,6 +48,7 @@ const Boosting = lazy(() => import("@/registry/boosting/boosting"));
 const Forest = lazy(() => import("@/registry/forest/forest"));
 const Kde = lazy(() => import("@/registry/kde/kde"));
 const Linear = lazy(() => import("@/registry/linear/linear"));
+const Spiral = lazy(() => import("@/registry/spiral/spiral"));
 const Tree = lazy(() => import("@/registry/tree/tree"));
 
 // Isolate each lazy figure so a missing bundle or a render failure leaves
@@ -75,14 +77,6 @@ class FigureBoundary extends React.Component<{
 		);
 	}
 }
-
-// Keep hash targets in the document while the data and plots load.
-const kdeLayout = {
-	index: { id: undefined, height: "h-28 md:h-32" },
-	histogram: { id: "figure-1", height: "h-[35rem] md:h-[37rem]" },
-	build: { id: "figure-2", height: "h-[35rem] md:h-[37rem]" },
-	bandwidth: { id: "figure-3", height: "h-[43rem] md:h-[41rem]" },
-} satisfies Record<KdeView, { id?: string; height: string }>;
 
 // The heading inside a figure names it, so the fallback message keeps its id.
 function LazyFigure({
@@ -138,93 +132,126 @@ function NumberedFigure({
 	);
 }
 
-// Reserve slightly less than the final height so font swaps on a cold
+type Layout<View extends string> = Record<
+	View,
+	{ id?: string; height: string; inline?: boolean }
+>;
+
+/**
+ * The directive for one article's figures. `layout` lists every view with the
+ * height to reserve while it loads, and an id if readers can jump to it.
+ */
+function figureBlock<View extends string>(
+	Figure: React.ComponentType<{ view: View }>,
+	layout: Layout<View>,
+) {
+	return function FigureBlock({ view }: { view?: View }) {
+		if (!view || !Object.hasOwn(layout, view)) return null;
+		const { id, height, inline } = layout[view];
+		const content = (
+			<LazyFigure view={view} id={id} height={height}>
+				<Figure view={view} />
+			</LazyFigure>
+		);
+		if (id) return <NumberedFigure id={id}>{content}</NumberedFigure>;
+		if (!inline) return content;
+		// Diagrams between paragraphs stay within the reading column.
+		return (
+			<figure className="mx-auto w-full max-w-[64ch] tabular-nums">
+				<div className="@container text-sm">{content}</div>
+			</figure>
+		);
+	};
+}
+
+// Each height is slightly less than the final one, so font swaps on a cold
 // WebKit load keep the linked heading below the top of the viewport.
-const xgboostLayout = {
-	index: { id: undefined, height: "h-[6.375rem] md:h-[7.5rem]" },
-	newton: {
-		id: "figure-1",
-		height: "h-[37rem] max-[350px]:h-[38rem] md:h-[39rem] lg:h-[37.5rem]",
-	},
-	taylor: {
+const DescentBlock = figureBlock<DescentView>(DescentFigure, {
+	surface: { id: "figure-1", height: "h-[37.25rem] sm:h-[40.75rem]" },
+	momentum: {
 		id: "figure-2",
-		height: "h-[42rem] max-[350px]:h-[43.5rem] lg:h-[41.5rem]",
+		height: "h-[40rem] sm:h-[42rem] lg:h-[40.25rem]",
 	},
-	leaf: {
+	compare: {
 		id: "figure-3",
-		height: "h-[45rem] max-[375px]:h-[46rem] md:h-[46rem] lg:h-[44.5rem]",
+		height: "h-[57.25rem] sm:h-[58.5rem] lg:h-[57rem]",
 	},
-	gain: { id: "figure-4", height: "h-[97.5rem] lg:h-[94rem]" },
-	faces: { id: "figure-5", height: "h-[51rem] sm:h-[42rem]" },
-} satisfies Record<XGBoostView, { id?: string; height: string }>;
+});
 
-function XGBoostBlock({ view }: { view?: XGBoostView }) {
-	if (!view || !Object.hasOwn(xgboostLayout, view)) return null;
-	const { id, height } = xgboostLayout[view];
-	const content = (
-		<LazyFigure view={view} id={id} height={height}>
-			<XGBoost view={view} />
-		</LazyFigure>
-	);
-	return id ? <NumberedFigure id={id}>{content}</NumberedFigure> : content;
-}
+const KdeBlock = figureBlock<KdeView>(Kde, {
+	index: { height: "h-[6.5rem] md:h-[7.5rem]" },
+	histogram: {
+		id: "figure-1",
+		height: "h-[37.25rem] max-[374px]:h-[40rem] lg:h-[34.25rem]",
+	},
+	build: {
+		id: "figure-2",
+		height: "h-[34.25rem] md:h-[35.25rem] lg:h-[33.75rem]",
+	},
+	bandwidth: { id: "figure-3", height: "h-[43rem] md:h-[40rem]" },
+});
 
-const boostingLayout = {
-	index: { id: undefined, height: "h-24 md:h-32" },
-	residuals: { id: "figure-1", height: "h-[40rem] md:h-[39.5rem]" },
-	ensemble: { id: "figure-2", height: "h-[41rem] md:h-[39.25rem]" },
-	rate: { id: "figure-3", height: "h-[43.5rem] md:h-[43.25rem]" },
-	weights: { id: "figure-4", height: "h-[38.5rem] md:h-[37rem]" },
-	faces: { id: "figure-5", height: "h-[40.5rem] md:h-[34.75rem]" },
-} satisfies Record<BoostingView, { id?: string; height: string }>;
+const TreeBlock = figureBlock<TreeView>(Tree, {
+	index: { height: "h-[6.5rem] md:h-[7.5rem]" },
+	"patient-1": { inline: true, height: "h-[14.5rem]" },
+	"patient-2": { inline: true, height: "h-[11.25rem]" },
+	"patient-3": { inline: true, height: "h-[11.25rem]" },
+	sort: { inline: true, height: "h-[25.75rem] sm:h-[24.5rem] lg:h-[22.25rem]" },
+	male: { inline: true, height: "h-[13.25rem]" },
+	smokes: { inline: true, height: "h-[13.25rem]" },
+	exercises: { inline: true, height: "h-[13.25rem]" },
+	gini: { id: "figure-1", height: "h-[48rem] sm:h-[49.25rem]" },
+	"first-split": { inline: true, height: "h-[9.75rem]" },
+	"second-male": { inline: true, height: "h-[17.25rem]" },
+	"second-smokes": { inline: true, height: "h-[17.25rem]" },
+	"second-exercises": { inline: true, height: "h-[17.25rem]" },
+	final: { inline: true, height: "h-[16.25rem]" },
+	trace: { id: "figure-2", height: "h-[37.75rem] sm:h-[36.75rem]" },
+	overfit: {
+		id: "figure-3",
+		height: "h-[42rem] sm:h-[44.25rem] lg:h-[41.75rem]",
+	},
+});
 
-function BoostingBlock({ view }: { view?: BoostingView }) {
-	if (!view || !Object.hasOwn(boostingLayout, view)) return null;
-	const { id, height } = boostingLayout[view];
-	const content = (
-		<LazyFigure view={view} id={id} height={height}>
-			<Boosting view={view} />
-		</LazyFigure>
-	);
-	return id ? <NumberedFigure id={id}>{content}</NumberedFigure> : content;
-}
-
-const forestLayout = {
-	index: { id: undefined, height: "h-24 md:h-32" },
+const ForestBlock = figureBlock<ForestView>(Forest, {
+	index: { height: "h-[6.25rem] md:h-[7.25rem]" },
 	sample: {
 		id: "figure-1",
-		height: "h-[38rem] md:h-[35.75rem] lg:h-[34.5rem]",
+		height: "h-[37.5rem] sm:h-[36.25rem] lg:h-[35rem]",
 	},
-	grow: { id: "figure-2", height: "h-[40.5rem] md:h-[38.75rem]" },
-	vote: { id: "figure-3", height: "h-[35.5rem] md:h-[36rem]" },
-	oob: { id: "figure-4", height: "h-[36rem] md:h-[36.5rem] lg:h-[35rem]" },
-	digits: { id: "figure-5", height: "h-[38rem] md:h-[37.5rem] lg:h-[36rem]" },
-} satisfies Record<ForestView, { id?: string; height: string }>;
+	grow: { id: "figure-2", height: "h-[40.75rem] sm:h-[39rem]" },
+	vote: { id: "figure-3", height: "h-[38.5rem]" },
+	oob: { id: "figure-4", height: "h-[36rem] lg:h-[35rem]" },
+	digits: { id: "figure-5", height: "h-[37.5rem] lg:h-[35.75rem]" },
+});
 
-function ForestBlock({ view }: { view?: ForestView }) {
-	if (!view || !Object.hasOwn(forestLayout, view)) return null;
-	const { id, height } = forestLayout[view];
-	const content = (
-		<LazyFigure view={view} id={id} height={height}>
-			<Forest view={view} />
-		</LazyFigure>
-	);
-	return id ? <NumberedFigure id={id}>{content}</NumberedFigure> : content;
-}
+const BoostingBlock = figureBlock<BoostingView>(Boosting, {
+	index: { height: "h-[6.25rem] md:h-[7.25rem]" },
+	residuals: { id: "figure-1", height: "h-[39rem]" },
+	ensemble: { id: "figure-2", height: "h-[40.5rem] lg:h-[39.25rem]" },
+	rate: { id: "figure-3", height: "h-[43.25rem]" },
+	weights: { id: "figure-4", height: "h-[38rem] lg:h-[36.5rem]" },
+	faces: { id: "figure-5", height: "h-[39.75rem] sm:h-[33rem] lg:h-[34rem]" },
+});
 
-function KdeBlock({ view }: { view?: KdeView }) {
-	if (!view || !Object.hasOwn(kdeLayout, view)) return null;
-	const { id, height } = kdeLayout[view];
-	const content = (
-		<LazyFigure view={view} id={id} height={height}>
-			<Kde view={view} />
-		</LazyFigure>
-	);
-	return id ? <NumberedFigure id={id}>{content}</NumberedFigure> : content;
-}
+const XGBoostBlock = figureBlock<XGBoostView>(XGBoost, {
+	index: { height: "h-[6.25rem] md:h-[7.25rem]" },
+	newton: {
+		id: "figure-1",
+		height: "h-[37.75rem] max-[350px]:h-[39rem] sm:h-[39.25rem] lg:h-[38rem]",
+	},
+	taylor: { id: "figure-2", height: "h-[41.75rem] max-[350px]:h-[43rem]" },
+	leaf: { id: "figure-3", height: "h-[44.75rem] sm:h-[46rem] lg:h-[44.75rem]" },
+	gain: {
+		id: "figure-4",
+		height:
+			"h-[97.25rem] max-[350px]:h-[100rem] sm:h-[94.75rem] lg:h-[92.5rem]",
+	},
+	faces: { id: "figure-5", height: "h-[49.5rem] sm:h-[40rem] lg:h-[41.5rem]" },
+});
 
-const linearLayout = {
-	index: { id: undefined, height: "h-[6.375rem] md:h-[7.375rem]" },
+const LinearBlock = figureBlock<LinearView>(Linear, {
+	index: { height: "h-[6.375rem] md:h-[7.375rem]" },
 	fit: {
 		id: "figure-1",
 		height: "h-[45.5rem] max-[374px]:h-[46.75rem] md:h-[47rem] lg:h-[45.75rem]",
@@ -242,62 +269,14 @@ const linearLayout = {
 		height: "h-[51rem] max-[374px]:h-[48.5rem] sm:h-[41.5rem] lg:h-[47rem]",
 	},
 	paths: { id: "figure-5", height: "h-[45rem] md:h-[48rem]" },
-} satisfies Record<LinearView, { id?: string; height: string }>;
+});
 
-function LinearBlock({ view }: { view?: LinearView }) {
-	if (!view || !Object.hasOwn(linearLayout, view)) return null;
-	const { id, height } = linearLayout[view];
-	const content = (
-		<LazyFigure view={view} id={id} height={height}>
-			<Linear view={view} />
-		</LazyFigure>
-	);
-	return id ? <NumberedFigure id={id}>{content}</NumberedFigure> : content;
-}
-
-const treeLayout = {
-	index: { id: undefined, height: "h-28 md:h-32" },
-	"patient-1": { id: undefined, height: "h-56" },
-	"patient-2": { id: undefined, height: "h-48" },
-	"patient-3": { id: undefined, height: "h-48" },
-	sort: { id: undefined, height: "h-[26rem] md:h-[22.5rem]" },
-	male: { id: undefined, height: "h-56" },
-	smokes: { id: undefined, height: "h-56" },
-	exercises: { id: undefined, height: "h-56" },
-	gini: { id: "figure-1", height: "h-[40.5rem] md:h-[36rem]" },
-	"first-split": { id: undefined, height: "h-40" },
-	"second-male": { id: undefined, height: "h-72" },
-	"second-smokes": { id: undefined, height: "h-72" },
-	"second-exercises": { id: undefined, height: "h-72" },
-	final: { id: undefined, height: "h-[16.5rem]" },
-	trace: { id: "figure-2", height: "h-[38.5rem] md:h-[37.25rem]" },
-	overfit: { id: "figure-3", height: "h-[40rem] md:h-[38rem]" },
-} satisfies Record<TreeView, { id?: string; height: string }>;
-
-function TreeBlock({ view }: { view?: TreeView }) {
-	if (!view || !Object.hasOwn(treeLayout, view)) return null;
-	const { id, height } = treeLayout[view];
-	const content = (
-		<LazyFigure view={view} id={id} height={height}>
-			<Tree view={view} />
-		</LazyFigure>
-	);
-	if (id) return <NumberedFigure id={id}>{content}</NumberedFigure>;
-	if (view === "index") return content;
-	// Diagrams between paragraphs stay within the reading column.
-	return (
-		<figure className="mx-auto w-full max-w-[64ch] tabular-nums">
-			<div className="@container text-sm">{content}</div>
-		</figure>
-	);
-}
-
-// Reserve the plot, controls and caption while the figure chunk loads.
-const figureHeight: Record<View, string> = {
-	surface: "h-[35rem] sm:h-[37.25rem]",
-	momentum: "h-[36.5rem] sm:h-[38rem] lg:h-[36.75rem]",
-	compare: "h-[55rem] sm:h-[56rem] lg:h-[52.75rem]",
-};
+const SpiralBlock = figureBlock<SpiralView>(Spiral, {
+	primes: {
+		id: "figure-1",
+		height: "h-[44.75rem] sm:h-[51.75rem] md:h-[54.75rem] lg:h-[57.25rem]",
+	},
+});
 
 interface DisclosureProps {
 	summary?: string;
@@ -484,8 +463,9 @@ const markdownComponents: Components & {
 	forest: React.FC<{ view?: ForestView }>;
 	kde: React.FC<{ view?: KdeView }>;
 	linear: React.FC<{ view?: LinearView }>;
+	spiral: React.FC<{ view?: SpiralView }>;
 	tree: React.FC<{ view?: TreeView }>;
-	descent: React.FC<{ view?: View }>;
+	descent: React.FC<{ view?: DescentView }>;
 	disclosure: React.FC<DisclosureProps>;
 	"code-tabs": React.FC<CodeTabsDirectiveProps>;
 	compare: React.FC<CompareDirectiveProps>;
@@ -495,23 +475,10 @@ const markdownComponents: Components & {
 	forest: ForestBlock,
 	kde: KdeBlock,
 	linear: LinearBlock,
+	spiral: SpiralBlock,
 	tree: TreeBlock,
 	disclosure: Disclosure,
-	descent: ({ view }) =>
-		view && ["surface", "momentum", "compare"].includes(view) ? (
-			<Suspense
-				fallback={
-					<figure
-						className={`${figureHeight[view]} animate-pulse bg-muted motion-reduce:animate-none`}
-						aria-label="Loading interactive figure"
-					/>
-				}
-			>
-				<FigureBoundary key={view}>
-					<DescentFigure view={view} />
-				</FigureBoundary>
-			</Suspense>
-		) : null,
+	descent: DescentBlock,
 	"code-tabs": ({ children, paramkey, wrap, notebook, docstring }) => {
 		const blocks = (Array.isArray(children) ? children : [children])
 			.filter(isFencedPreElement)

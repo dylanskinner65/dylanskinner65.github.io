@@ -13,13 +13,9 @@ import {
 import { Action, FitLine, Lead, Scatter } from "@/registry/linear/scatter";
 import { Tex } from "@/registry/tex";
 import { green, ink, purple } from "@/registry/visualization/colors";
-import {
-	Legend,
-	Options,
-	Readouts,
-	Slider,
-} from "@/registry/visualization/controls";
+import { Options, Readouts, Slider } from "@/registry/visualization/controls";
 import { fmt } from "@/registry/visualization/format";
+import { Legend } from "@/registry/visualization/legend";
 import { Equation, Workings } from "@/registry/visualization/workings";
 
 const gap = Math.max(
@@ -38,7 +34,6 @@ export function Solvers() {
 	return (
 		<FigureFrame
 			number={3}
-			figureNumber={<Tex>{3}</Tex>}
 			title="Do the two fits agree?"
 			resetLabel="Reset solvers"
 			reset={() => {
@@ -145,13 +140,12 @@ export function Solvers() {
 				)}
 			</Scatter>
 			<Readouts
-				renderLabel={copied ? (label) => <Tex>{label}</Tex> : undefined}
 				items={
 					copied
 						? [
-								["\\beta_1", fmt(weights[1]), green],
-								["\\beta_2", fmt(weights[2]), green],
-								["\\mathrm{RSS}", fmt(rssPair(weights)), ink],
+								["$\\beta_1$", fmt(weights[1]), green],
+								["$\\beta_2$", fmt(weights[2]), green],
+								["$\\mathrm{RSS}$", fmt(rssPair(weights)), ink],
 							]
 						: [
 								["Normal equations RSS", fmt(rss(ols)), green],

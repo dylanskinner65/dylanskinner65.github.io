@@ -1,6 +1,11 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { type PointerEvent, useId, useMemo, useRef, useState } from "react";
+import { type ReactNode, useId, useMemo, useState } from "react";
 import { TeamLogo } from "@/features/nhl/components/team-logo";
+import {
+	isPhoneTimeline,
+	probabilityFrame,
+	WinProbabilityPlot,
+} from "@/features/nhl/components/win-probability-plot";
 import type { Game, GameDetail, PlayEvent, Team } from "@/features/nhl/types";
 import type { GameView } from "@/features/nhl/utils/links";
 import {
@@ -12,12 +17,14 @@ import { shotForPlay } from "@/features/nhl/utils/shots";
 import {
 	chartForecast,
 	forecastPath,
-	goalOffset,
 	nearestPlay,
 	playChange,
 	timeline,
 } from "@/features/nhl/utils/timeline";
 import { cn } from "@/lib/utils";
+import { clamp } from "@/registry/visualization/scale";
+import { Scrubber } from "@/registry/visualization/scrubber";
+import { SizedCanvas } from "@/registry/visualization/sized-canvas";
 
 interface WinProbabilityChartProps {
 	view: GameView;
@@ -82,136 +89,28 @@ function TeamChance({
 	);
 }
 
-function Axes({
-	away,
-	home,
-	periods,
-	offScale,
-	mirrored,
+/** Text over the drawing. It is HTML so its background fits the words. */
+function Note({
+	x,
+	y,
+	className,
+	children,
 }: {
-	away: string;
-	home: string;
-	periods: ReturnType<typeof timeline>["periods"];
-	offScale: boolean;
-	mirrored: boolean;
+	x: number;
+	y: number;
+	className: string;
+	children: ReactNode;
 }) {
 	return (
-		<>
-			{[100, 75, 50, 25, 0].map((tick) => (
-				<div
-					key={tick}
-					className={cn(
-						"absolute w-full border-t",
-						tick === 50
-							? "border-foreground/70"
-							: "border-dotted border-muted-foreground/60",
-					)}
-					style={{ top: `${100 - tick}%` }}
-				>
-					<span
-						className={cn(
-							"absolute right-full mr-2 -translate-y-1/2 text-right font-mono",
-							mirrored && "@max-lg:hidden",
-						)}
-					>
-						{tick === 100 || tick === 0 ? (
-							<span
-								className="block font-sans font-semibold"
-								style={{ color: tick ? "var(--away)" : "var(--home)" }}
-							>
-								{tick ? away : home}
-							</span>
-						) : (
-							`${tick}%`
-						)}
-					</span>
-					{mirrored && tick % 50 === 0 && (
-						<span
-							className={cn(
-								"absolute left-full ml-2 w-8 -translate-y-1/2 text-right text-foreground/80 tabular-nums @lg:hidden",
-								tick === 50 && "font-semibold text-foreground",
-							)}
-						>
-							{tick === 50 ? "50%" : "100%"}
-						</span>
-					)}
-				</div>
-			))}
-			{periods.map(({ start, width, label }, i) => (
-				<div
-					key={label}
-					className={cn(
-						"absolute inset-y-0 text-center",
-						i > 0 && "border-l border-dashed border-muted-foreground/70",
-					)}
-					style={{ left: `${start}%`, width: `${width}%` }}
-				>
-					<span
-						className={cn(
-							"absolute inset-x-0 top-full whitespace-nowrap font-medium text-foreground",
-							offScale ? "mt-7" : "mt-2",
-						)}
-					>
-						{i < 3 ? (
-							<>
-								{["1st", "2nd", "3rd"][i]}
-								<span
-									className={
-										periods.length > 5 ? "hidden" : "hidden @md:inline"
-									}
-								>
-									{" "}
-									period
-								</span>
-							</>
-						) : (
-							label
-						)}
-					</span>
-				</div>
-			))}
-		</>
-	);
-}
-
-function StepLine({
-	curve,
-}: {
-	curve: NonNullable<ReturnType<typeof forecastPath>>;
-}) {
-	const id = useId();
-	return (
-		<svg
-			aria-hidden="true"
-			className="absolute inset-0 size-full overflow-visible"
-			viewBox="0 0 100 100"
-			preserveAspectRatio="none"
+		<span
+			className={cn(
+				"pointer-events-none absolute -translate-1/2 whitespace-nowrap text-xs",
+				className,
+			)}
+			style={{ left: x, top: y }}
 		>
-			{(["away", "home"] as const).map((side) => (
-				<g key={side} style={{ color: `var(--${side})` }}>
-					<clipPath id={id + side}>
-						<rect
-							x="-1"
-							width="102"
-							y={side === "away" ? -2 : 50}
-							height="52"
-						/>
-					</clipPath>
-					<g clipPath={`url(#${id + side})`}>
-						<path d={curve.area} fill="currentColor" fillOpacity=".18" />
-						<path
-							d={curve.path}
-							fill="none"
-							stroke="currentColor"
-							strokeWidth="3"
-							strokeLinejoin="round"
-							strokeLinecap="round"
-							vectorEffect="non-scaling-stroke"
-						/>
-					</g>
-				</g>
-			))}
-		</svg>
+			{children}
+		</span>
 	);
 }
 
@@ -267,8 +166,6 @@ export function WinProbabilityChart({
 	const { points, periods, goals } = useMemo(() => timeline(detail), [detail]);
 	const [focused, setFocused] = useState(false);
 	const last = detail.trajectory.length - 1;
-	const plot = useRef<HTMLDivElement>(null);
-	const drag = useRef<{ id: number; x: number; y: number } | null>(null);
 	const helpId = useId();
 
 	const index = activeIndex ?? last;
@@ -324,27 +221,15 @@ export function WinProbabilityChart({
 		: forecast.label;
 	const readout = `Play ${index + 1}. ${clock}, ${score}, ${play.description}. ${shotInfo ? `${shotInfo}. ` : ""}${overview ? "Final. " : ""}${chances}${change ? `. ${away} change of ${change.delta.toFixed(1)} percentage points` : ""}`;
 	const offScale = goals.some((goal) => goal.y == null);
-	const markerTop = (y: number | null) =>
-		y == null ? `calc(100% + ${goalOffset}px)` : `${y}%`;
 	const approximate = points.some(
 		({ play }) => play.alignment === "event_count",
 	);
+	const pregame = detail.pregame?.away_win_probability;
+	const name = `${away} and ${home} win probability by play`;
 	const hasUpdates = points.some(
 		({ play, y, winningGoal }) =>
 			!winningGoal && y != null && play.probabilityState === "snapshot",
 	);
-
-	function pick(event: PointerEvent<HTMLDivElement>) {
-		if (!plot.current) return index;
-		const rect = plot.current.getBoundingClientRect();
-		return nearestPlay(
-			points,
-			event.clientX - rect.left,
-			event.clientY - rect.top,
-			rect.width,
-			rect.height,
-		);
-	}
 
 	const summary = (
 		<div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-3 border-t py-3 @lg:grid-cols-[1fr_auto_auto] @lg:gap-3 @lg:py-4">
@@ -439,184 +324,101 @@ export function WinProbabilityChart({
 			{isTimeline && (
 				<TeamChance team={game.away} side="away" forecast={forecast} />
 			)}
-			{/* Only the paths scale. Axis text, targets and the cursor stay in CSS pixels. */}
-			<div
-				role="slider"
-				tabIndex={0}
-				aria-label={`${away} and ${home} win probability by play`}
-				aria-valuemin={1}
-				aria-valuemax={points.length}
-				onFocus={() => setFocused(true)}
-				onBlur={() => setFocused(false)}
-				aria-valuenow={index + 1}
-				aria-valuetext={readout}
-				aria-describedby={helpId}
+			<SizedCanvas
 				className={cn(
-					"relative mt-1 mb-4 cursor-crosshair touch-pan-y select-none rounded-sm pt-[18px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-					isTimeline && "@max-lg:my-0 @max-lg:pt-3",
-					offScale ? "pb-13" : "pb-9",
-					isTimeline && (offScale ? "@max-lg:pb-12" : "@max-lg:pb-8"),
+					"mt-1 mb-4",
+					offScale ? "h-58.5 @4xl:h-68" : "h-54.5 @4xl:h-64",
+					isTimeline && "@max-lg:my-0",
+					isTimeline &&
+						(offScale
+							? "@max-lg:h-[calc(clamp(172px,25svh,232px)+60px)]"
+							: "@max-lg:h-[calc(clamp(172px,25svh,232px)+44px)]"),
 				)}
-				onKeyDown={(event) => {
-					if (event.key === "Escape") {
-						drag.current = null;
-						return;
-					}
-					const pinned = clickedIndex ?? last;
-					const keys: Record<string, number> = {
-						ArrowLeft: pinned - 1,
-						ArrowDown: pinned - 1,
-						ArrowRight: pinned + 1,
-						ArrowUp: pinned + 1,
-						Home: 0,
-						End: last,
-					};
-					const target = keys[event.key];
-					if (typeof target !== "number") return;
-					event.preventDefault();
-					onSelectPlay(Math.max(0, Math.min(last, target)));
-				}}
-				onPointerDown={(event) => {
-					if (!event.isPrimary || event.button !== 0) return;
-					drag.current = {
-						id: event.pointerId,
-						x: event.clientX,
-						y: event.clientY,
-					};
-					event.currentTarget.setPointerCapture(event.pointerId);
-					if (event.pointerType === "mouse") onHoverPlay(pick(event));
-				}}
-				onPointerMove={(event) => {
-					if (
-						!event.isPrimary ||
-						(!drag.current && event.pointerType !== "mouse")
-					)
-						return;
-					onHoverPlay(pick(event));
-				}}
-				onPointerUp={(event) => {
-					const start = drag.current;
-					if (!start || start.id !== event.pointerId) return;
-					drag.current = null;
-					if (
-						event.pointerType === "touch" &&
-						Math.abs(event.clientY - start.y) >
-							Math.abs(event.clientX - start.x) + 10
-					)
-						onHoverPlay(null);
-					else onSelectPlay(pick(event));
-				}}
-				onPointerCancel={() => {
-					drag.current = null;
-					onHoverPlay(null);
-				}}
-				onPointerLeave={() => {
-					if (!drag.current) onHoverPlay(null);
-				}}
 			>
-				<div
-					ref={plot}
-					aria-hidden="true"
-					className={cn(
-						"pointer-events-none relative mr-2.5 ml-10 h-[164px] text-xs text-muted-foreground @4xl:h-[202px]",
-						isTimeline
-							? "@max-lg:mr-10 @max-lg:ml-1 @max-lg:h-[clamp(172px,25svh,232px)] @lg:mr-3.5 @lg:ml-13"
-							: "@md:mr-3.5 @md:ml-13",
-					)}
-				>
-					<Axes
-						away={away}
-						home={home}
-						periods={periods}
-						offScale={offScale}
-						mirrored={isTimeline}
-					/>
-					{curve && <StepLine curve={curve} />}
-					{!hasUpdates && activeIndex === null && (
-						<span
-							className="absolute left-1/2 -translate-1/2 bg-card px-2 whitespace-nowrap"
-							style={{
-								top:
-									(detail.pregame?.away_win_probability ?? 0) > 0.5
-										? "75%"
-										: "25%",
-							}}
+				{(size) => {
+					const frame = probabilityFrame(size, isTimeline, offScale);
+					const phone = isPhoneTimeline(size.width, isTimeline);
+					return (
+						<Scrubber
+							name={name}
+							count={points.length}
+							index={index}
+							from={clickedIndex ?? last}
+							valueText={readout}
+							describedBy={helpId}
+							size={size}
+							nearest={(point) =>
+								nearestPlay(
+									points,
+									point.x - frame.left,
+									point.y - frame.top,
+									frame.right - frame.left,
+									frame.bottom - frame.top,
+								)
+							}
+							preview={onHoverPlay}
+							select={onSelectPlay}
+							onFocusChange={setFocused}
 						>
-							{detail.pregame
-								? "Pregame estimate only"
-								: "No in-game estimates"}
-						</span>
-					)}
-					{goals.map((goal) => (
-						<span
-							key={goal.play.eventId}
-							className={cn(
-								"absolute size-3 -translate-1/2 border-2 border-card",
-								goal.winningGoal ? "rotate-45" : "rounded-full",
-							)}
-							style={{
-								left: `${goal.x}%`,
-								top: markerTop(goal.y),
-								backgroundColor: goal.play.owner
-									? `var(--${goal.play.owner})`
-									: "var(--foreground)",
-							}}
-						/>
-					))}
-					{activeIndex !== null && (
-						<>
-							<span
-								className="absolute -inset-y-1 border-l-2 border-dashed border-primary"
-								style={{ left: `${x}%` }}
-							/>
-							{(y != null || play.event_type === "GOAL") && (
-								<span
-									className="absolute size-5 -translate-1/2 rounded-full border-2 border-primary bg-card p-0.5"
-									style={{ left: `${x}%`, top: markerTop(y) }}
-								>
-									<span
-										className={cn(
-											"block size-full bg-primary",
-											current.winningGoal
-												? "rotate-45 scale-75"
-												: "rounded-full",
-										)}
-										style={{
-											backgroundColor:
-												play.event_type === "GOAL" && play.owner
-													? `var(--${play.owner})`
-													: undefined,
-										}}
-									/>
-								</span>
-							)}
-							<span
-								className={cn(
-									"absolute -translate-1/2 rounded-sm bg-foreground px-2 py-1.5 whitespace-nowrap text-card",
-									isTimeline && "@max-lg:hidden",
-									value && "font-mono",
-								)}
-								style={{
-									left: `clamp(4.75rem,${x}%,100% - 4.75rem)`,
-									top: (y ?? 100) < 50 ? "75%" : "25%",
+							<WinProbabilityPlot
+								label={name}
+								selected={activeIndex === null ? null : current}
+								note={
+									activeIndex === null
+										? !hasUpdates && (
+												<Note
+													x={(frame.left + frame.right) / 2}
+													y={frame.y((pregame ?? 0) > 0.5 ? 75 : 25)}
+													className="bg-card px-2 text-muted-foreground"
+												>
+													{detail.pregame
+														? "Pregame estimate only"
+														: "No in-game estimates"}
+												</Note>
+											)
+										: !phone && (
+												<Note
+													// Half of the longest note, clear of both ends.
+													x={clamp(
+														frame.x(x),
+														frame.left + 76,
+														frame.right - 76,
+													)}
+													y={frame.y((y ?? 100) < 50 ? 75 : 25)}
+													className={cn(
+														"rounded-sm bg-foreground px-2 py-1.5 text-card",
+														value && "font-mono",
+													)}
+												>
+													{final ? (
+														"Final"
+													) : value ? (
+														<>
+															<span className="font-sans">{away}</span>{" "}
+															{change && `${change.from.toFixed(1)} → `}
+															{value}
+														</>
+													) : (
+														"No estimate"
+													)}
+												</Note>
+											)
+								}
+								{...{
+									frame,
+									away,
+									home,
+									periods,
+									goals,
+									curve,
+									offScale,
+									phone,
 								}}
-							>
-								{final ? (
-									"Final"
-								) : value ? (
-									<>
-										<span className="font-sans">{away}</span>{" "}
-										{change && `${change.from.toFixed(1)} → `}
-										{value}
-									</>
-								) : (
-									"No estimate"
-								)}
-							</span>
-						</>
-					)}
-				</div>
-			</div>
+							/>
+						</Scrubber>
+					);
+				}}
+			</SizedCanvas>
 			{isTimeline && (
 				<>
 					<TeamChance team={game.home} side="home" forecast={forecast} />

@@ -1,15 +1,12 @@
 import { useState } from "react";
 import { FigureFrame } from "@/registry/figure-frame";
 import { Tex } from "@/registry/tex";
+import { outcomes } from "@/registry/tree/drawing";
 import { noChestPain, patients } from "@/registry/tree/model";
 import { blue, ink, rose } from "@/registry/visualization/colors";
-import {
-	Legend,
-	Options,
-	Readouts,
-	Slider,
-} from "@/registry/visualization/controls";
+import { Options, Readouts, Slider } from "@/registry/visualization/controls";
 import { fmt, signed } from "@/registry/visualization/format";
+import { Legend } from "@/registry/visualization/legend";
 import { snap } from "@/registry/visualization/scale";
 import { leaf, loss, steps } from "@/registry/xgboost/model";
 import { Plot } from "@/registry/xgboost/plot";
@@ -23,7 +20,6 @@ export function Newton() {
 	return (
 		<FigureFrame
 			number={1}
-			figureNumber={<Tex>{1}</Tex>}
 			title="Why does curvature matter?"
 			resetLabel="Reset starting score"
 			reset={() => set(-0.55)}
@@ -82,7 +78,6 @@ export function Taylor() {
 	return (
 		<FigureFrame
 			number={2}
-			figureNumber={<Tex>{2}</Tex>}
 			title="How local is local?"
 			resetLabel="Reset Taylor series"
 			reset={() => {
@@ -156,7 +151,6 @@ export function LeafWeight() {
 	return (
 		<FigureFrame
 			number={3}
-			figureNumber={<Tex>{3}</Tex>}
 			title="What does one leaf predict?"
 			resetLabel="Reset leaf weights"
 			reset={() => {
@@ -190,12 +184,7 @@ export function LeafWeight() {
 				active={choice}
 				select={choose}
 			/>
-			<Legend
-				items={[
-					[rose, "Heart attack", "dot"],
-					[blue, "No heart attack", "square"],
-				]}
-			/>
+			<Legend items={outcomes} />
 			<div className="flex justify-center items-center gap-1.5 mt-1 mb-4 text-xs text-muted-foreground @xs:gap-2 @xs:text-sm">
 				{["All patients", "Chest pain", "No chest pain"][choice]}
 				{rows.map((p) => (

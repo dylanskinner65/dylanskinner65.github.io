@@ -79,7 +79,7 @@ test("the ridge changes which valley each method reaches", () => {
 test("captions follow the current step, settings and visible paths", () => {
 	const paths = experiment("compare", -6.2);
 	assert.match(caption("compare", -6.2, paths, 0, []), /at rest/);
-	assert.match(caption("compare", -6.2, paths, 40, []), /At step 40/);
+	assert.match(caption("compare", -6.2, paths, 40, []), /At step \$40\$/);
 	const fast = experiment("momentum", 0.9);
 	assert.ok(fast[1][17].y - fast[0][17].y > 10);
 	assert.match(caption("momentum", 0.9, fast, 17, []), /to the right/);

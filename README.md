@@ -19,6 +19,7 @@ npm run build        # typecheck + production build into dist/
 npm run lint         # Biome: format, lint, design-system and structure rules
 node --test tests/*.test.mjs
 npm run test:figures # figure components in Chrome and WebKit, zoomed too (needs uv)
+npm run test:dashboard # Live NHL charts and the writing map in both browsers (needs uv)
 npm run embed        # rebuild the latent-space map after editing src/content (needs uv)
 ```
 

@@ -2,6 +2,7 @@ import { type ReactNode, useState } from "react";
 import { useDocumentMeta } from "@/hooks/use-document-meta";
 import { FigureFrame } from "@/registry/figure-frame";
 import { Tex } from "@/registry/tex";
+import { Grid, Ticks } from "@/registry/visualization/axis";
 import {
 	blue,
 	gold,
@@ -17,24 +18,38 @@ import {
 	teal,
 } from "@/registry/visualization/colors";
 import {
-	Legend,
+	BarOptions,
 	Options,
 	Readouts,
 	Slider,
+	StepArrow,
 	Stepper,
 } from "@/registry/visualization/controls";
 import { Canvas, Clip, Drawing, Label } from "@/registry/visualization/drawing";
 import { fmt, signed } from "@/registry/visualization/format";
-import { DragHandle, Inspector } from "@/registry/visualization/interaction";
+import {
+	DragHandle,
+	DragPoints,
+	Inspector,
+} from "@/registry/visualization/interaction";
+import { Interval } from "@/registry/visualization/interval";
+import { Legend } from "@/registry/visualization/legend";
 import { Plot } from "@/registry/visualization/plot";
-import { PlotLabel, PlotTooltip } from "@/registry/visualization/plot-label";
+import {
+	MathLabel,
+	PlotLabel,
+	PlotTooltip,
+} from "@/registry/visualization/plot-label";
 import {
 	clamp,
 	curvePath,
 	isNarrow,
 	linePath,
+	plotFrame,
 	snap,
 } from "@/registry/visualization/scale";
+import { Scrubber } from "@/registry/visualization/scrubber";
+import { SizedCanvas } from "@/registry/visualization/sized-canvas";
 import { Equation, Workings } from "@/registry/visualization/workings";
 
 const functions = [
@@ -491,6 +506,264 @@ function DrawFreely() {
 	);
 }
 
+const spots = [1.5, 4, 4.8, 8];
+const places = { min: 0, max: 10, step: 0.01 };
+
+function MovePoints() {
+	const [points, setPoints] = useState(spots);
+	const mean = points.reduce((a, b) => a + b) / points.length;
+	const gap = Math.sqrt(
+		points.reduce((sum, p) => sum + (p - mean) ** 2, 0) / points.length,
+	);
+	return (
+		<FigureFrame
+			number={6}
+			title="Move several points"
+			resetLabel="Reset points"
+			reset={() => setPoints(spots)}
+			caption="DragPoints takes the nearest point, so two can sit closer than a fingertip. Arrow keys move one by $0.1$, or by $0.01$ with Shift. Captions and labels can hold maths between dollar signs."
+		>
+			<Plot
+				x={{ domain: [-0.4, 10.4], ticks: [0, 2, 4, 6, 8, 10] }}
+				y={{ domain: [0, 1], ticks: [] }}
+				margin={{ left: 12, bottom: 34 }}
+				height={[150, 180]}
+				label={`Points at ${points.map((p) => fmt(p, 2)).join(", ")}, with a mean of ${fmt(mean, 2)}.`}
+				overlay={(frame) => (
+					<>
+						<PlotLabel
+							frame={frame}
+							x={frame.x(mean)}
+							y={frame.top + 8}
+							color={blue}
+							halo
+						>
+							{`Mean $${fmt(mean, 2)}$`}
+						</PlotLabel>
+						<DragPoints
+							frame={frame}
+							y={0.12}
+							values={points}
+							name={(i) => `Point ${i + 1}`}
+							color={primary}
+							arrow={0.1}
+							onChange={(i, v) =>
+								setPoints(points.map((p, j) => (i === j ? v : p)))
+							}
+							{...places}
+						/>
+					</>
+				)}
+			>
+				{({ x, y, top, bottom }) => (
+					<>
+						<rect
+							x={x(mean - gap)}
+							y={y(0.6)}
+							width={x(2 * gap) - x(0)}
+							height={bottom - y(0.6)}
+							fill={blue}
+							fillOpacity={0.12}
+						/>
+						<path
+							d={`M${x(mean)} ${top + 18}V${bottom}`}
+							stroke={blue}
+							strokeWidth={2}
+							strokeDasharray="6 5"
+						/>
+					</>
+				)}
+			</Plot>
+			<Readouts
+				items={[
+					["Mean $\\bar x$", fmt(mean, 2), blue],
+					["Spread $\\sigma$", fmt(gap, 2), blue],
+				]}
+			/>
+		</FigureFrame>
+	);
+}
+
+const numbers = Array.from({ length: 12 }, (_, i) => i + 1);
+const groups = [
+	{ name: "Even", value: 1 / 2, has: (n: number) => n % 2 === 0 },
+	{
+		name: "Prime",
+		value: 5 / 12,
+		has: (n: number) => /^(2|3|5|7|11)$/.test(`${n}`),
+	},
+	{
+		name: "Square",
+		value: 1 / 4,
+		has: (n: number) => Number.isInteger(n ** 0.5),
+	},
+];
+
+function CompareChoices() {
+	const [active, select] = useState(0);
+	const { name, has } = groups[active];
+	return (
+		<FigureFrame
+			number={7}
+			title="Compare choices by a number"
+			resetLabel="Reset group"
+			reset={() => select(0)}
+			caption="BarOptions, and StepArrow to move through the same choices. MathLabel is a PlotLabel that a mark can carry with it inside a Drawing."
+		>
+			<div className="flex items-center justify-center gap-3">
+				<StepArrow
+					to="previous"
+					label="Previous group"
+					disabled={active === 0}
+					onClick={() => select(active - 1)}
+				/>
+				<Legend items={[[green, `${name} numbers`, "dot"]]} />
+				<StepArrow
+					to="next"
+					label="Next group"
+					disabled={active === groups.length - 1}
+					onClick={() => select(active + 1)}
+				/>
+			</div>
+			<Canvas max={520}>
+				{(width) => (
+					<Drawing
+						width={width}
+						height={112}
+						label={`${name} numbers from 1 to 12: ${numbers.filter(has).join(", ")}.`}
+					>
+						{numbers.map((n, i) => {
+							const x = ((i % 6) + 0.5) * (width / 6),
+								y = i < 6 ? 30 : 82;
+							return (
+								<g key={n}>
+									<circle
+										cx={x}
+										cy={y}
+										r={17}
+										fill={has(n) ? green : "none"}
+										stroke={has(n) ? green : rule}
+									/>
+									<MathLabel x={x} y={y} color={has(n) ? paper : pencil}>
+										{n}
+									</MathLabel>
+								</g>
+							);
+						})}
+					</Drawing>
+				)}
+			</Canvas>
+			<BarOptions
+				label="Share of the numbers"
+				hint="Out of twelve"
+				items={groups}
+				valueName="share"
+				domain={[0, 0.6]}
+				active={active}
+				select={select}
+			/>
+		</FigureFrame>
+	);
+}
+
+const weeks = [44, 47, 43, 52, 58, 55, 61, 66, 63, 70].map((value, i) => ({
+	value,
+	spread: 14 - i,
+}));
+
+function ScrubDashboard() {
+	const [chosen, choose] = useState(weeks.length - 1);
+	const [preview, setPreview] = useState<number | null>(null);
+	const at = preview ?? chosen;
+	const { value, spread } = weeks[at];
+	return (
+		<FigureFrame
+			number={8}
+			title="Scrub a dashboard chart"
+			resetLabel="Show the latest week"
+			reset={() => choose(weeks.length - 1)}
+			caption="Scrubber keeps its selection after the pointer leaves. SizedCanvas takes its height from CSS. Grid, Ticks, Interval and Legend draw the rest without loading KaTeX, so dashboards can use all of them."
+		>
+			<SizedCanvas className="h-56 @lg:h-72">
+				{(size) => {
+					const frame = plotFrame({
+						...size,
+						x: [1, weeks.length],
+						y: [20, 80],
+						margin: { left: 44, right: 12, top: 12, bottom: 28 },
+					});
+					const { x, y } = frame;
+					return (
+						<Scrubber
+							name="Forecast by week"
+							count={weeks.length}
+							index={at}
+							from={chosen}
+							valueText={`Week ${at + 1}, ${value}%, give or take ${spread}`}
+							size={size}
+							nearest={(p) =>
+								clamp(Math.round(x.invert(p.x)) - 1, 0, weeks.length - 1)
+							}
+							preview={setPreview}
+							select={(i) => {
+								setPreview(null);
+								choose(i);
+							}}
+						>
+							<Drawing {...size} label="Forecast by week">
+								<Grid frame={frame} y={[20, 40, 60, 80]} baseline={20} />
+								<Ticks
+									frame={frame}
+									x={[1, 4, 7, 10]}
+									y={[20, 40, 60, 80]}
+									formatY={(v) => `${v}%`}
+								/>
+								<path
+									d={linePath(
+										weeks.map((w, i) => ({ x: x(i + 1), y: y(w.value) })),
+									)}
+									fill="none"
+									stroke={blue}
+									strokeWidth={2.5}
+								/>
+								<Interval
+									axis="y"
+									at={x(at + 1)}
+									low={y(value - spread)}
+									high={y(value + spread)}
+									value={y(value)}
+									color={blue}
+								/>
+							</Drawing>
+						</Scrubber>
+					);
+				}}
+			</SizedCanvas>
+			<Legend
+				compact
+				items={[
+					[blue, "Forecast"],
+					[
+						blue,
+						"Likely range",
+						<svg key="range" width="10" height="16" aria-hidden="true">
+							<Interval
+								axis="y"
+								at={5}
+								low={15}
+								high={1}
+								value={8}
+								color={blue}
+								radius={2.5}
+							/>
+						</svg>,
+					],
+				]}
+			/>
+		</FigureFrame>
+	);
+}
+
 /** Matches the frame that prose gives a figure in a post. */
 function Demo({ number, children }: { number: number; children: ReactNode }) {
 	return (
@@ -522,13 +795,20 @@ export function VisualizationShowcase() {
 					under Figures. This page isn’t in the production build.
 				</p>
 			</header>
-			{[PressCurve, DragLine, InspectBars, StepSums, DrawFreely].map(
-				(Figure, i) => (
-					<Demo key={Figure.name} number={i + 1}>
-						<Figure />
-					</Demo>
-				),
-			)}
+			{[
+				PressCurve,
+				DragLine,
+				InspectBars,
+				StepSums,
+				DrawFreely,
+				MovePoints,
+				CompareChoices,
+				ScrubDashboard,
+			].map((Figure, i) => (
+				<Demo key={Figure.name} number={i + 1}>
+					<Figure />
+				</Demo>
+			))}
 		</div>
 	);
 }

@@ -1,3 +1,5 @@
+import { SplitBar } from "@/features/nhl/components/split-bar";
+
 export interface StatRowProps {
 	label: string;
 	homeVal: number;
@@ -15,17 +17,11 @@ export function StatRow({ label, homeVal, awayVal }: StatRowProps) {
 			</td>
 			<th scope="row" className="text-center font-normal">
 				{label}
-				<span
-					aria-hidden="true"
-					className="absolute inset-x-0 bottom-0 flex h-1 gap-0.5 bg-muted"
-				>
-					{awayVal > 0 && (
-						<span style={{ flex: awayVal, backgroundColor: "var(--away)" }} />
-					)}
-					{homeVal > 0 && (
-						<span style={{ flex: homeVal, backgroundColor: "var(--home)" }} />
-					)}
-				</span>
+				<SplitBar
+					away={awayVal}
+					home={homeVal}
+					className="absolute inset-x-0 bottom-0 h-1 bg-muted"
+				/>
 			</th>
 			<td
 				className="text-right font-mono tabular-nums"

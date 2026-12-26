@@ -1,7 +1,7 @@
-import { FigureLinks } from "@/registry/figure-links";
+import { FigureLinks, type Label } from "@/registry/figure-links";
 import { blue, rose } from "@/registry/visualization/colors";
 
-const labels = [
+const labels: Label[] = [
 	["Residuals", "Gaps"],
 	["Adding trees", "Trees"],
 	["Learning rate", "Rate"],

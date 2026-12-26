@@ -1,6 +1,9 @@
-import type { ReactNode } from "react";
+import { type ComponentProps, type ReactNode, useContext } from "react";
+import { createPortal } from "react-dom";
 import { Tex } from "@/registry/tex";
-import { pencil } from "@/registry/visualization/colors";
+import { paper, pencil } from "@/registry/visualization/colors";
+import { Overlay } from "@/registry/visualization/drawing";
+import { MathText } from "@/registry/visualization/math-text";
 import type { Size } from "@/registry/visualization/scale";
 
 const shift = { start: "0%", middle: "-50%", end: "-100%" };
@@ -9,6 +12,8 @@ const shift = { start: "0%", middle: "-50%", end: "-100%" };
  * KaTeX at a point in a drawing. It is HTML placed by percentage over the SVG,
  * inside the same positioned box, because WebKit scales a foreignObject
  * separately from its SVG when the page is zoomed.
+ *
+ * With words in it, put the maths between dollar signs: "Gini $0.444$".
  */
 export function PlotLabel({
 	frame,
@@ -17,6 +22,9 @@ export function PlotLabel({
 	size = 14,
 	color = pencil,
 	anchor = "middle",
+	weight = 500,
+	opacity,
+	halo,
 	children,
 }: {
 	frame: Size;
@@ -25,6 +33,11 @@ export function PlotLabel({
 	size?: number;
 	color?: string;
 	anchor?: keyof typeof shift;
+	/** Of the words. Maths is bold with \mathbf. */
+	weight?: number;
+	opacity?: number;
+	/** An outline in the page colour, for a label on top of a drawing. */
+	halo?: boolean;
 	children: string | number;
 }) {
 	return (
@@ -36,12 +49,31 @@ export function PlotLabel({
 				top: `${(100 * y) / frame.height}%`,
 				transform: `translate(${shift[anchor]}, -50%)`,
 				fontSize: size,
+				fontWeight: weight,
 				color,
+				opacity,
+				paintOrder: "stroke",
+				WebkitTextStroke: halo ? `3px ${paper}` : undefined,
 			}}
 		>
-			<Tex>{children}</Tex>
+			{typeof children === "string" && children.includes("$") ? (
+				<MathText>{children}</MathText>
+			) : (
+				<Tex>{children}</Tex>
+			)}
 		</span>
 	);
+}
+
+/**
+ * A PlotLabel from inside a Drawing, for a mark that carries its own number.
+ * It is HTML over the SVG, so it covers every shape in the drawing.
+ */
+export function MathLabel(
+	props: Omit<ComponentProps<typeof PlotLabel>, "frame">,
+) {
+	const { size, layer } = useContext(Overlay);
+	return layer && createPortal(<PlotLabel frame={size} {...props} />, layer);
 }
 
 /**

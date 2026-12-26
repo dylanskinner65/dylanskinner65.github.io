@@ -135,7 +135,7 @@ export function subtreeLayout(width: number, feature: Feature) {
 		pain,
 		tokens,
 		end,
-		height: end + 57,
+		height: end + 60,
 	};
 }
 

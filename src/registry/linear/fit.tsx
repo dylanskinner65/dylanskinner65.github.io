@@ -11,9 +11,10 @@ import {
 import { Action, FitLine, Lead, Scatter } from "@/registry/linear/scatter";
 import { Tex } from "@/registry/tex";
 import { ink, primary, purple } from "@/registry/visualization/colors";
-import { Legend, Readouts, Slider } from "@/registry/visualization/controls";
+import { Readouts, Slider } from "@/registry/visualization/controls";
 import { fmt } from "@/registry/visualization/format";
 import { DragHandle } from "@/registry/visualization/interaction";
+import { Legend } from "@/registry/visualization/legend";
 import { Equation, Workings } from "@/registry/visualization/workings";
 
 const start: Line = { intercept: 4, slope: 2.25 };
@@ -71,7 +72,6 @@ export function Fit() {
 	return (
 		<FigureFrame
 			number={1}
-			figureNumber={<Tex>{1}</Tex>}
 			title="Can you find the best fit?"
 			resetLabel="Reset line"
 			reset={() => set(start)}

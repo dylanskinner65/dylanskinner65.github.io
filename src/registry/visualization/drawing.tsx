@@ -1,11 +1,12 @@
 import {
+	createContext,
 	type ReactNode,
 	useId,
 	useLayoutEffect,
 	useRef,
 	useState,
 } from "react";
-import { ink } from "@/registry/visualization/colors";
+import { ink, paper } from "@/registry/visualization/colors";
 import type { Frame, Size } from "@/registry/visualization/scale";
 
 /** Draw at the measured width, so text stays the same size on every screen. */
@@ -38,6 +39,14 @@ export function Canvas({
 	);
 }
 
+/** The HTML over a drawing, where MathLabel puts its text. */
+export const Overlay = createContext<{ size: Size; layer: HTMLElement | null }>(
+	{
+		size: { width: 0, height: 0 },
+		layer: null,
+	},
+);
+
 /** The label is the text alternative: say what the figure shows right now. */
 export function Drawing({
 	width,
@@ -48,20 +57,24 @@ export function Drawing({
 	label: string;
 	children: ReactNode;
 }) {
+	const [layer, setLayer] = useState<HTMLElement | null>(null);
 	return (
-		<svg
-			role="img"
-			aria-label={label}
-			viewBox={`0 0 ${width} ${height}`}
-			className="block w-full overflow-visible"
-			style={{ height }}
-		>
-			{children}
-		</svg>
+		<Overlay value={{ size: { width, height }, layer }}>
+			<svg
+				role="img"
+				aria-label={label}
+				viewBox={`0 0 ${width} ${height}`}
+				className="block w-full overflow-visible"
+				style={{ height }}
+			>
+				{children}
+			</svg>
+			<div ref={setLayer} className="pointer-events-none absolute inset-0" />
+		</Overlay>
 	);
 }
 
-/** Words inside a drawing. Maths and tick values use PlotLabel. */
+/** Words inside a drawing. Maths and numbers use PlotLabel or MathLabel. */
 export function Label({
 	x,
 	y,
@@ -70,6 +83,7 @@ export function Label({
 	color = ink,
 	weight = 500,
 	mono,
+	halo,
 	children,
 }: {
 	x: number;
@@ -79,6 +93,8 @@ export function Label({
 	color?: string;
 	weight?: number;
 	mono?: boolean;
+	/** An outline in the page colour, for words on top of a drawing. */
+	halo?: boolean;
 	children: ReactNode;
 }) {
 	return (
@@ -90,6 +106,12 @@ export function Label({
 			fill={color}
 			textAnchor={anchor}
 			dominantBaseline="central"
+			{...(halo && {
+				stroke: paper,
+				strokeWidth: 4,
+				strokeLinejoin: "round",
+				paintOrder: "stroke",
+			})}
 			className={mono ? "font-mono" : undefined}
 		>
 			{children}

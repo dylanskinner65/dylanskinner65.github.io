@@ -1,0 +1,565 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["pillow>=11", "playwright>=1.50"]
+# ///
+"""Checks the Live NHL charts and the writing map in real browsers.
+
+    uv run tests/browser/dashboard_charts.py
+
+It builds the site against a made-up API host, serves the build, and answers
+every API call from dashboard_fixture.py, so it needs no keys and writes
+nothing. It covers completed, overtime, live and scheduled games, forecasts,
+the shot map, calibration, the homepage map and the lab, in Chrome and WebKit,
+on desktop, on phones and zoomed.
+
+  --browser chrome     run one browser
+  --url URL            use a server for a build with the same API host
+  --shots DIR          also save screenshots
+
+For WebKit, see figures.py.
+"""
+
+import argparse
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from concurrent.futures import ProcessPoolExecutor
+from itertools import combinations, product
+from pathlib import Path
+
+import dashboard_fixture as fx
+from figures import Checks, Hand
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[2]
+PORT = 5655
+# The page may fetch these. Everything else outside localhost is blocked.
+PUBLIC = ("fonts.googleapis.com", "fonts.gstatic.com", "assets.nhle.com")
+
+# name: (viewport width, touch, theme, CSS zoom, reduced motion)
+MODES = {
+    "desktop": (1280, False, "light", 1, "no-preference"),
+    "phone": (390, True, "dark", 1, "reduce"),
+    "small-phone": (320, True, "light", 1, "no-preference"),
+    "zoom-150": (1280, False, "dark", 1.5, "reduce"),
+    "zoom-200": (1280, False, "light", 2, "reduce"),
+}
+PROBABILITY = "WSH and VAN win probability by play"
+DAILY = "Daily win probabilities"
+
+# Words in a drawing, measured where they are rendered.
+LABELS = """(svg) => {
+  const bad = [], frame = svg.getBoundingClientRect();
+  const scale = frame.width / svg.viewBox.baseVal.width;
+  const boxes = [...svg.querySelectorAll('text')].map((el) => {
+    const b = el.getBoundingClientRect(), text = el.textContent;
+    const size = parseFloat(getComputedStyle(el).fontSize);
+    if (size < 12) bad.push(`${text} is ${size}px`);
+    if (b.left < frame.left - scale || b.right > frame.right + scale || b.top < frame.top - scale || b.bottom > frame.bottom + scale)
+      bad.push(`${text} leaves the drawing`);
+    return [text, b.left, b.top, b.right, b.bottom];
+  });
+  return [boxes, bad];
+}"""
+
+
+class View:
+    """One page in one mode, with its checks."""
+
+    def __init__(self, browser, name, base, mode, shots):
+        self.width, self.touch, theme, self.zoom, motion = MODES[mode]
+        self.browser, self.mode, self.base, self.shots = name, mode, base, shots
+        self.check = Checks(f"{name} {mode}")
+        self.size = {"width": self.width, "height": 844}
+        self.context = browser.new_context(
+            viewport=self.size,
+            has_touch=self.touch,
+            color_scheme=theme,
+            reduced_motion=motion,
+            device_scale_factor=2,
+        )
+        self.context.route("**/*", self.answer)
+
+    def browser_zoom(self):
+        """Zoom as the browser's own control does, by shrinking the viewport.
+
+        Columns and the map's camera follow the viewport, which CSS zoom leaves
+        alone.
+        """
+        self.size = {side: round(length / self.zoom) for side, length in self.size.items()}
+        self.zoom = 1
+
+    def answer(self, route):
+        host = re.match(r"\w+://([^/:]+)", route.request.url)[1]
+        if host == fx.HOST:
+            return fx.answer(route)
+        if host == "localhost" or (route.request.method == "GET" and host in PUBLIC):
+            return route.continue_()
+        route.abort()
+
+    def open(self, url, ready):
+        page = self.page = self.context.new_page()
+        page.set_default_timeout(10000)
+        page.set_viewport_size(self.size)
+        self.scripts = []
+        page.on("request", lambda r: self.scripts.append(r.url))
+        page.on("pageerror", lambda e: self.check(False, f"{url} threw {e}"))
+        page.clock.set_fixed_time(fx.NOW)
+        page.goto(self.base + url)
+        if self.zoom != 1:
+            page.evaluate("(z) => { document.getElementById('root').style.zoom = z }", self.zoom)
+        ready(page).wait_for()
+        page.evaluate("document.fonts.ready")
+        self.settle()
+        if self.zoom == 1:
+            over = page.evaluate("document.documentElement.scrollWidth - innerWidth")
+            self.check(over <= 0, f"{url} is {over}px wider than the screen")
+        return page
+
+    def settle(self):
+        self.page.evaluate("() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))")
+
+    def shoot(self, target, name):
+        if self.shots:
+            target.screenshot(path=f"{self.shots}/{name}-{self.mode}-{self.browser}.png")
+
+    def labels(self, drawing, what):
+        boxes, bad = drawing.evaluate(LABELS)
+        self.check(len(boxes) > 3, f"{what} has {len(boxes)} labels")
+        for (a, *p), (b, *q) in combinations(boxes, 2):
+            if min(p[2], q[2]) - max(p[0], q[0]) > 1 and min(p[3], q[3]) - max(p[1], q[1]) > 2:
+                bad.append(f"{a} covers {b}")
+        self.check(not bad, f"{what}: {bad}")
+
+
+class Chart:
+    """A Scrubber on the page, addressed by fractions of its box."""
+
+    def __init__(self, view, name):
+        self.view, self.page = view, view.page
+        self.el = self.page.get_by_role("slider", name=name, exact=True)
+
+    @property
+    def now(self):
+        return int(self.el.get_attribute("aria-valuenow"))
+
+    @property
+    def url(self):
+        return self.page.url.partition("?")[2]
+
+    def at(self, fx_, fy=0.5):
+        # Browsers disagree on scrollIntoView units under CSS zoom, so measure.
+        box = self.el.bounding_box()
+        height = self.page.viewport_size["height"]
+        if box["y"] < 60 or box["y"] + box["height"] > height - 20:
+            self.page.evaluate("(y) => scrollBy({ top: y, behavior: 'instant' })", box["y"] - 200)
+            self.view.settle()
+            box = self.el.bounding_box()
+        return box["x"] + box["width"] * fx_, box["y"] + box["height"] * fy
+
+    def press(self, key):
+        self.el.focus()
+        self.el.press(key)
+        self.view.settle()
+
+    def shows(self, play, what, query=None):
+        """Choosing a play is a navigation, which React may render later."""
+        for _ in range(40):
+            if self.now == play and (query is None or bool(re.search(query, self.url))):
+                return self.view.check(True, what)
+            self.page.wait_for_timeout(50)
+        self.view.check(False, f"{what}: play {self.now}, not {play}, ?{self.url}")
+
+    def move(self, *point):
+        self.page.mouse.move(*point)
+        self.view.settle()
+
+
+def feed(kind):
+    """The fixture's plays, as the NHL's own feed names them."""
+    return fx.plays(kind)[0]
+
+
+def same_clock():
+    """A goal and the faceoff that follows it on the same second."""
+    plays = feed("final")
+    for i, (a, b) in enumerate(zip(plays, plays[1:])):
+        if a["typeDescKey"] == "goal" and (a["periodDescriptor"], a["timeRemaining"]) == (b["periodDescriptor"], b["timeRemaining"]):
+            return i, a["eventId"], b["eventId"]
+    raise AssertionError("the fixture has no same-clock events")
+
+
+def keyboard(view, chart, count):
+    for key, play in (
+        ("End", count),
+        ("ArrowLeft", count - 1),
+        ("ArrowDown", count - 2),
+        ("Home", 1),
+        ("ArrowLeft", 1),
+        ("ArrowRight", 2),
+        ("ArrowUp", 3),
+    ):
+        chart.press(key)
+        chart.shows(play, f"{key} selects a play", "t=e")
+    # Keys can arrive before React has rendered the last one.
+    burst = "(e) => ['Home', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowLeft'].forEach((key) => e.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })))"
+    for _ in range(2):
+        chart.el.evaluate(burst)
+        chart.shows(3, "keys in quick succession all count", "t=e")
+        chart.press("End")
+        chart.shows(count, "End selects the last play after a burst", "t=e")
+    ring = chart.el.evaluate("(e) => getComputedStyle(e).outlineStyle")
+    view.check(ring != "none", "a focused chart has no ring")
+    chart.press("Escape")
+    chart.shows(count, "Escape clears the selection", "^(?!.*t=)")
+
+
+def mouse(view, chart, count):
+    check, page = view.check, view.page
+    before = chart.url
+    chart.move(*chart.at(0.4))
+    hovered = chart.now
+    check(1 < hovered < count and chart.url == before, f"hover showed {hovered} and ?{chart.url}")
+    chart.move(5, 5)
+    chart.shows(count, "a preview ends when the pointer leaves")
+    page.mouse.click(*chart.at(0.4))
+    chart.shows(hovered, "a click selects", "t=e")
+    chart.move(*chart.at(0.7))
+    check(chart.now > hovered, "hover doesn't preview over a selection")
+    chart.move(5, 5)
+    chart.shows(hovered, "the selection comes back")
+    # Drag, then let go.
+    x, y = chart.at(0.3)
+    chart.move(x, y)
+    page.mouse.down()
+    chart.move(x + 60, y)
+    chosen = chart.now
+    page.mouse.up()
+    chart.move(5, 5)
+    check(chosen != hovered, "a drag doesn't preview")
+    chart.shows(chosen, "a drag keeps its last play")
+    chart.press("Escape")
+    chart.shows(count, "Escape clears a pressed play")
+
+
+def touch(view, chart, start):
+    """A tap in both browsers. The CDP gestures are Chrome's."""
+    check, page = view.check, view.page
+    page.touchscreen.tap(*chart.at(0.4))
+    page.wait_for_timeout(400)
+    tapped = chart.now
+    check(tapped != start, "a tap picked nothing")
+    if view.browser != "chrome":
+        return
+    hand = Hand(page)
+    before = chart.url
+    x, y = chart.at(0.7)
+    scroll = page.evaluate("scrollY")
+    hand.down(0, x, y)
+    hand.move({0: (3, -160)})
+    hand.up(0)
+    page.wait_for_timeout(150)
+    check(page.evaluate("scrollY") > scroll + 60, "a swipe on the chart didn't scroll")
+    check(chart.now == tapped and chart.url == before, "a swipe changed the selection")
+    x, y = chart.at(0.6)
+    hand.down(0, x, y)
+    hand.move({0: (3, 0)}, 2)
+    check(chart.now == tapped, "a still finger already previews")
+    hand.move({0: (50, 4)})
+    held = chart.now
+    check(held > tapped and chart.url == before, f"a drag showed {held} after {tapped}, ?{chart.url}")
+    hand.up(0)
+    page.wait_for_timeout(400)
+    chart.shows(held, "a drag keeps its last play")
+    before = chart.url
+    # A second finger can land after a drag has started, and both can lift
+    # before the browser makes it a pinch. That isn't a choice either.
+    for first_up in (0, 1):
+        x, y = chart.at(0.7)
+        hand.down(0, x, y)
+        hand.move({0: (-50, 3)})
+        check(chart.now not in (held, start), f"no preview before the second finger, on {chart.now}")
+        hand.down(1, x - 130, y + 20)
+        check(chart.now == held, f"a second finger left the preview on {chart.now}, not {held}")
+        hand.up(first_up)
+        hand.up(1 - first_up)
+        page.wait_for_timeout(400)
+        check(page.evaluate("visualViewport.scale") == 1, "two still fingers zoomed the page")
+        check(chart.now == held and chart.url == before, f"a drag and a second finger selected {chart.now}")
+    hand.down(0, *chart.at(0.35))
+    hand.down(1, *chart.at(0.65))
+    hand.move({0: (-50, 0), 1: (50, 0)})
+    scale = page.evaluate("visualViewport.scale")
+    hand.up(0)
+    hand.up(1)
+    view.settle()
+    check(scale > 1.1, f"a pinch zoomed the page to {scale:.2f}")
+    check(chart.now == held and chart.url == before, "a pinch changed the selection")
+    hand.cdp.send("Emulation.setPageScaleFactor", {"pageScaleFactor": 1})
+    page.wait_for_timeout(100)
+
+
+def probability(view):
+    check = view.check
+    slider = lambda page: page.get_by_role("slider", name=PROBABILITY)
+    for kind in ("final", "overtime", "live"):
+        page = view.open(fx.path(kind), slider)
+        chart, count = Chart(view, PROBABILITY), len(feed(kind))
+        section = page.locator("section", has=chart.el).last
+        check(chart.now == count, f"{kind} opens on play {chart.now} of {count}")
+        view.labels(chart.el.locator("svg"), kind)
+        check(not [u for u in view.scripts if "katex" in u.lower()], f"{kind} loads KaTeX")
+        view.shoot(section, f"probability-{kind}")
+        goals = chart.el.locator("circle[r='5'], rect[width='10']").count()
+        want = sum(p["typeDescKey"] == "goal" for p in feed(kind))
+        check(goals == want, f"{kind} marks {goals} of {want} goals")
+        if kind == "live":
+            # The line stops at the last play, in the middle of the second period.
+            line, plot = chart.el.locator("path[stroke-width='3']").first.bounding_box(), chart.el.bounding_box()
+            check(line["x"] + line["width"] < plot["x"] + plot["width"] * 0.75, "the live line runs past the last play")
+        if kind != "final":
+            page.get_by_role("button", name="Previous goal").click()
+            chart.el.locator("circle[r='9']").wait_for()
+            ring = chart.el.locator("circle[r='9']").evaluate("(e) => { const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2] }")
+            near = chart.el.locator("circle[r='5'], rect[width='10']").evaluate_all(
+                "(all, [x, y]) => Math.min(...all.map((e) => { const b = e.getBoundingClientRect(); return Math.hypot(b.x + b.width / 2 - x, b.y + b.height / 2 - y) }))", ring)
+            check(near < 1, f"the {kind} cursor is {near:.1f}px from its goal")
+            check("goal" in chart.el.get_attribute("aria-valuetext").lower(), "the goal isn't in the value text")
+            view.shoot(section, f"probability-{kind}-goal")
+            page.close()
+            continue
+        keyboard(view, chart, count)
+        if view.touch:
+            touch(view, chart, count)
+        else:
+            mouse(view, chart, count)
+            # A goal answers within 22px, above the plays around it.
+            chart.at(0.5)
+            box = chart.el.locator("circle[r='5']").first.bounding_box()
+            page.mouse.click(box["x"] + box["width"] / 2, box["y"] - 8)
+            page.wait_for_timeout(400)
+            check("goal" in chart.el.get_attribute("aria-valuetext").lower(), "a click beside a goal missed it")
+        page.close()
+
+    index, goal, faceoff = same_clock()
+    page = view.open(fx.path("final", f"?t=e{goal}"), slider)
+    chart = Chart(view, PROBABILITY)
+    check(chart.now == index + 1, f"the link opened play {chart.now}, not {index + 1}")
+    view.shoot(page.locator("section", has=chart.el).last, "probability-final-goal")
+    chart.press("ArrowRight")
+    chart.shows(index + 2, "the keys reach the next play on the same second", f"e{faceoff}")
+    chart.press("ArrowLeft")
+    chart.shows(index + 1, "the keys return to the goal", f"e{goal}")
+    page.close()
+
+
+def forecasts(view):
+    check = view.check
+    page = view.open(fx.path("scheduled"), lambda p: p.get_by_role("slider", name=DAILY))
+    chart, region = Chart(view, DAILY), page.get_by_role("region", name="Daily forecast")
+    count = int(chart.el.get_attribute("aria-valuemax"))
+    view.labels(chart.el.locator("svg"), "week")
+    view.shoot(region, "forecast-week")
+    chart.press("Home")
+    check(chart.now == 1, "Home didn't go to the first forecast")
+    chart.press("ArrowRight")
+    check(chart.now == 2, "the right arrow didn't go to the next forecast")
+    here = page.url
+    chart.press("Escape")
+    check(chart.now == count and page.url == here, "Escape didn't return to the latest, or left the game")
+    if view.touch:
+        touch(view, chart, count)
+    else:
+        chart.move(*chart.at(0.1))
+        check(chart.now == 1, "hover doesn't preview a forecast")
+        page.mouse.click(*chart.at(0.1))
+        chart.move(5, 5)
+        check(chart.now == count, "a mouse pinned a forecast")
+    page.get_by_role("button", name="Show all daily forecasts").click()
+    view.settle()
+    everything = int(chart.el.get_attribute("aria-valuemax"))
+    check(everything > count and chart.now == everything, f"showing all gives {chart.now} of {everything}")
+    view.labels(chart.el.locator("svg"), "all forecasts")
+    chart.press("ArrowLeft")
+    view.shoot(region, "forecast-all")
+    page.close()
+
+
+def shots(view):
+    check = view.check
+    page = view.open(fx.path("final", "?view=shots"), lambda p: p.get_by_role("region", name="Shot map"))
+    region = page.get_by_role("region", name="Shot map")
+    key = lambda: re.findall("Goal|Saved|Missed|Blocked", region.locator("figcaption").inner_text())
+    check(key() == ["Goal", "Saved"], f"the key is {key()}")
+    page.get_by_label("Outcome").select_option("All attempts")
+    view.settle()
+    check(key() == ["Goal", "Saved", "Missed", "Blocked"], f"the key for all attempts is {key()}")
+    mark = region.locator("figure svg[role=img] g[transform] > title").first.locator("..")
+    name = mark.locator("title").text_content()
+    mark.scroll_into_view_if_needed()
+    box = mark.bounding_box()
+    where = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    page.touchscreen.tap(*where) if view.touch else page.mouse.click(*where)
+    page.wait_for_timeout(400)
+    check("t=e" in page.url, f"pressing {name} selected nothing")
+    view.shoot(region, "shot-map")
+    page.close()
+
+
+def performance(view):
+    check = view.check
+    view.browser_zoom()
+    page = view.open("/live-nhl/performance", lambda p: p.locator("figure svg[role=img]").first)
+    figure = page.locator("figure", has=page.locator("svg[role=img]")).first
+    drawing = figure.locator("svg[role=img]")
+    view.labels(drawing, "calibration")
+    label = drawing.get_attribute("aria-label")
+    ranges = int(re.search(r"in (\d+) range", label)[1])
+    dots = drawing.locator("circle")
+    check(dots.count() == ranges > 5, f"{dots.count()} dots for {ranges} ranges")
+    limited = page.locator("details", has_text="Calibration data").first.locator("tbody").evaluate("(e) => e.textContent.split('Limited').length - 1")
+    rings = drawing.locator("circle[fill='var(--background)']").count()
+    check(rings == limited > 0, f"{rings} rings for {limited} limited ranges")
+    for words in ("30 or more games", "Under 30", "Forecast matches win rate"):
+        check(figure.get_by_text(words).is_visible(), f"the key doesn't say {words}")
+    check(not [u for u in view.scripts if "katex" in u.lower()], "the performance page loads KaTeX")
+    # Percentages place each accuracy bar in its cell.
+    off = page.locator("table svg").evaluate_all("""(all) => all.filter((svg) => {
+      const text = parseFloat(svg.closest('td').textContent), box = svg.getBoundingClientRect();
+      const dot = svg.querySelector('circle, rect').getBoundingClientRect();
+      return Math.abs(dot.x + dot.width / 2 - box.x - box.width * text / 100) > 1;
+    }).length""")
+    check(off == 0, f"{off} accuracy marks are off their value")
+    view.shoot(figure, "calibration")
+    view.shoot(page.locator("section", has=page.get_by_role("heading", name="Forecast comparison")).last, "comparison")
+    page.close()
+
+
+def maps(view):
+    check = view.check
+    view.browser_zoom()
+    for url, action in (("/", "pan-y pinch-zoom"), ("/lab/latent", "pan-y")):
+        page = view.open(url, lambda p: p.locator("canvas").first)
+        canvas = page.locator("canvas").first
+        page.wait_for_timeout(600)
+        got = canvas.evaluate("(e) => e.style.touchAction")
+        check(got == action, f"touch-action on {url} is {got}")
+        dots = page.locator("main button span.rounded-full[style*=background]")
+        check(dots.count() == 7, f"{url} has {dots.count()} topic colours")
+        if view.shots:
+            page.screenshot(path=f"{view.shots}/{'home' if url == '/' else 'lab'}-{view.mode}-{view.browser}.png")
+        box = canvas.bounding_box()
+        middle = box["x"] + box["width"] / 2, min(box["y"] + box["height"] / 2, 700)
+        if view.touch and view.browser == "chrome":
+            hand = Hand(page)
+            hand.down(0, *middle)
+            hand.move({0: (2, -150)})
+            hand.up(0)
+            page.wait_for_timeout(150)
+            check(page.evaluate("scrollY") > 60, f"a swipe on the map doesn't scroll {url}")
+            page.evaluate("scrollTo({ top: 0, behavior: 'instant' })")
+            view.settle()
+            hand.down(0, middle[0] - 40, middle[1])
+            hand.down(1, middle[0] + 40, middle[1])
+            hand.move({0: (-60, 0), 1: (60, 0)})
+            scale = page.evaluate("visualViewport.scale")
+            hand.up(0)
+            hand.up(1)
+            # In the lab, two fingers zoom the map.
+            check((scale > 1.1) == (url == "/"), f"a pinch zoomed {url} to {scale:.2f}")
+            hand.cdp.send("Emulation.setPageScaleFactor", {"pageScaleFactor": 1})
+            page.wait_for_timeout(100)
+        check(page.get_by_label("Close this section").count() == 0, f"a gesture opened a section on {url}")
+        topic = page.locator("main button", has=page.locator("span.rounded-full[style*=background]")).first
+        for on in ("true", "false"):
+            topic.focus()
+            page.keyboard.press("Enter")
+            page.wait_for_timeout(100)
+            state = topic.get_attribute("aria-pressed") or topic.get_attribute("aria-checked")
+            check(state == on, f"the topic key on {url} is {state}, not {on}")
+        page.wait_for_timeout(600)
+        # A dot opens its section, or its post beside the desktop homepage. The
+        # map is a canvas, so try a small grid.
+        canvas.scroll_into_view_if_needed()
+        box, start, opened = canvas.bounding_box(), page.url, False
+        middle = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+        for dx, dy in product(range(-80, 81, 20), range(-60, 61, 20)):
+            x, y = middle[0] + dx, middle[1] + dy
+            page.touchscreen.tap(x, y) if view.touch else page.mouse.click(x, y)
+            page.wait_for_timeout(30)
+            if opened := page.url != start or page.get_by_label("Close this section").count() > 0:
+                break
+        check(opened, f"no dot on {url} opened")
+        page.close()
+
+
+GROUPS = (probability, forecasts, shots, performance, maps)
+
+
+def run(job):
+    name, mode, group, base, folder = job
+    with sync_playwright() as p:
+        if name == "chrome":
+            browser = p.chromium.launch(channel="chrome", args=["--enable-unsafe-swiftshader"])
+        else:
+            browser = p.webkit.launch(executable_path=os.environ.get("WEBKIT_EXECUTABLE"))
+        view = View(browser, name, base, mode, folder)
+        try:
+            group(view)
+        except Exception as error:  # Report it with the other failures.
+            view.check(False, f"{type(error).__name__}: {str(error)[:300]}")
+        browser.close()
+    return f"{view.check.name} {group.__name__}", view.check.passed, view.check.failed
+
+
+def serve(folder):
+    vite = ["node", "node_modules/vite/bin/vite.js"]
+    env = {**os.environ, "VITE_SUPABASE_URL": f"https://{fx.HOST}", "VITE_SUPABASE_ANON_KEY": "fixture"}
+    subprocess.run([*vite, "build", "--outDir", folder, "--logLevel", "error"], cwd=ROOT, env=env, check=True)
+    server = subprocess.Popen(
+        [*vite, "preview", "--outDir", folder, "--port", str(PORT), "--strictPort"], cwd=ROOT, stdout=subprocess.DEVNULL
+    )
+    for _ in range(100):
+        try:
+            urllib.request.urlopen(f"http://localhost:{PORT}/", timeout=2)
+            return server
+        except OSError:
+            time.sleep(0.1)
+    server.terminate()
+    sys.exit("The preview server didn't start")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--browser", choices=["chrome", "webkit"])
+    parser.add_argument("--url")
+    parser.add_argument("--shots")
+    parser.add_argument("--only", choices=[g.__name__ for g in GROUPS])
+    args = parser.parse_args()
+    if args.shots:
+        Path(args.shots).mkdir(parents=True, exist_ok=True)
+    browsers = [args.browser] if args.browser else ["chrome", "webkit"]
+    groups = [g for g in GROUPS if args.only in (None, g.__name__)]
+    with tempfile.TemporaryDirectory() as folder:
+        server = None if args.url else serve(folder)
+        base = args.url or f"http://localhost:{PORT}"
+        jobs = [(b, m, g, base, args.shots) for g in groups for m in MODES for b in browsers]
+        try:
+            with ProcessPoolExecutor(6) as pool:
+                results = list(pool.map(run, jobs))
+        finally:
+            if server:
+                server.terminate()
+    for name, passed, failed in results:
+        print(f"{'FAIL' if failed else 'ok  '} {name}: {passed} passed")
+        for line in failed:
+            print(f"     {line}")
+    sys.exit(any(failed for *_, failed in results))
+
+
+if __name__ == "__main__":
+    main()

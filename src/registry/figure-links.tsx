@@ -1,18 +1,26 @@
 import { ArrowDown } from "lucide-react";
 import type { ReactNode } from "react";
+/** The full name, then a short one if a phone needs it. */
+export type Label = [full: string, short?: string];
+
+/**
+ * A thumbnail link to each figure. Draw five sketches on an 88 by 53 grid, or
+ * three on 132 by 60.
+ */
 export function FigureLinks({
 	labels,
 	sketches,
 }: {
-	labels: string[][];
+	labels: Label[];
 	sketches: ReactNode[];
 }) {
+	const three = labels.length === 3;
 	return (
 		<nav
 			aria-label="Interactive figures"
-			className="@container grid grid-cols-5 border-y py-2"
+			className={`@container grid border-y py-2 ${three ? "grid-cols-3" : "grid-cols-5"}`}
 		>
-			{labels.map(([full, short], i) => (
+			{labels.map(([full, short = full], i) => (
 				<a
 					key={full}
 					href={`#figure-${i + 1}`}
@@ -20,10 +28,10 @@ export function FigureLinks({
 				>
 					<svg
 						aria-hidden="true"
-						viewBox="0 0 88 53"
-						className="h-10 w-11/12 max-w-22 text-foreground @lg:h-14"
+						viewBox={three ? "0 0 132 60" : "0 0 88 53"}
+						className={`w-11/12 text-foreground ${three ? "h-12 max-w-37 @lg:h-16" : "h-10 max-w-22 @lg:h-14"}`}
 						stroke="currentColor"
-						strokeWidth={1.7}
+						strokeWidth={three ? 2.4 : 1.7}
 						strokeLinecap="round"
 						strokeLinejoin="round"
 						fill="none"

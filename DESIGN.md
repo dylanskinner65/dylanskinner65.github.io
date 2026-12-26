@@ -284,22 +284,35 @@ Every chart and interactive figure is built from `src/registry/visualization/`. 
 | The row of thumbnails that opens a post | `FigureLinks` | `figure-links.tsx` |
 | A chart with axes | `Plot` | `visualization/plot.tsx` |
 | A diagram without axes | `Canvas` and `Drawing` | `visualization/drawing.tsx` |
+| A drawing whose height comes from CSS | `SizedCanvas` | `visualization/sized-canvas.tsx` |
+| Rules and tick values in a drawing without maths | `Grid` and `Ticks`; `Plot` has its own | `visualization/axis.tsx` |
+| An estimate with its range | `Interval` | `visualization/interval.tsx` |
 | Words in a drawing | `Label` | `visualization/drawing.tsx` |
 | Marks that must stop at the axes | `Clip` | `visualization/drawing.tsx` |
 | Maths or numbers in a drawing | `PlotLabel` | `visualization/plot-label.tsx` |
+| The same, from a mark inside a `Drawing` | `MathLabel` | `visualization/plot-label.tsx` |
+| A sentence that contains maths | `MathText` | `visualization/math-text.tsx` |
 | A note on the selected mark | `PlotTooltip` | `visualization/plot-label.tsx` |
-| Naming the series, by dot, ring, square, line or dash | `Legend` | `visualization/controls.tsx` |
+| Naming the series, by shape, line or dash | `Legend`, or `Swatch` for one mark | `visualization/legend.tsx` |
 | One of a few modes | `Options` | `visualization/controls.tsx` |
+| One of a few choices, compared by a number | `BarOptions` | `visualization/controls.tsx` |
 | A continuous parameter | `Slider` | `visualization/controls.tsx` |
-| Numbered steps | `Stepper` | `visualization/controls.tsx` |
+| Numbered steps | `Stepper`, or `StepArrow` to build your own row | `visualization/controls.tsx` |
 | The current numbers | `Readouts` | `visualization/controls.tsx` |
 | A point the reader moves | `DragHandle` | `visualization/interaction.tsx` |
+| Several points along one axis | `DragPoints` | `visualization/interaction.tsx` |
+| A press or sideways drag on anything else | `usePress` | `visualization/interaction.tsx` |
 | The arithmetic behind a figure, folded away | `Workings` and `Equation`, passed as `details` | `visualization/workings.tsx` |
-| Keyboard access to data points | `Inspector` | `visualization/interaction.tsx` |
+| Keyboard access to data points, until the focus leaves | `Inspector` | `visualization/interaction.tsx` |
+| A chart that selects one observation and keeps it, as in a link | `Scrubber` | `visualization/scrubber.tsx` |
 | Scales, snapping and paths | `plotFrame`, `linearScale`, `snap`, `linePath`, `curvePath` | `visualization/scale.ts` |
 | Inks | `ink`, `pencil`, `rule`, `paper`, `primary` and seven series inks | `visualization/colors.ts` |
 
-A figure keeps its own state and model, and passes numbers in. Nothing in `visualization/` knows about a post. If two figures need the same new piece, add it there with an example on the showcase page.
+Dashboards such as Live NHL use the same pieces, but show numbers in Inter and must not load KaTeX, which they have no use for. They can import `axis`, `colors`, `drawing`, `interaction`, `interval`, `legend`, `scale`, `scrubber` and `sized-canvas`. `plot`, `plot-label`, `controls`, `math-text` and `workings` load KaTeX. A test fails if an NHL page does.
+
+A figure keeps its own state and model, and passes numbers in. Nothing in `visualization/` knows about a post. If two figures need the same new piece, add it there with an example on the showcase page. A post keeps only its model and the drawing that no other post needs, such as the terrain in Gradient Descent, the points in Prime Spiral or the patients in Decision Trees.
+
+To put a figure in a post, add its view to that post's `figureBlock` in `prose.tsx`, with the height to reserve while it loads. Measure the height at 320, 390, 768 and 1280px and reserve slightly less.
 
 ```tsx
 <FigureFrame number={1} title="How steep is it?" resetLabel="Reset point" reset={() => set(1)} caption={…}>
@@ -324,6 +337,7 @@ A figure keeps its own state and model, and passes numbers in. Nothing in `visua
 - Pass a `margin` when tick labels are wider than two digits, or when there is no axis title. Every label must stay inside the drawing.
 - When a handle sits at the first or last value, widen the `domain` a little past it so the handle doesn't cover a tick label.
 - When both axes need the same scale, as for a circle, pass `height` as a function of the width.
+- A `Drawing` fills its `Canvas`. For two drawings side by side, give each its own `Canvas`.
 - `Readouts` columns are equal. Pass `fitted` when one holds an equation and the others hold short numbers.
 
 **Colour**
@@ -334,17 +348,22 @@ A figure keeps its own state and model, and passes numbers in. Nothing in `visua
 **Interaction**
 - Anything a pointer can do, a keyboard can do. Pair `pick` with a `Slider` for the same value. `DragHandle` and `Inspector` already contain a range input, so give them a name.
 - Controls are at least 44px tall and show a focus ring.
-- A finger that scrolls past a plot must not change it. `pick` waits for a tap or a sideways drag. Two fingers zoom the page and never pick.
+- A finger that scrolls past a plot must not change it. `pick`, `DragPoints` and `Scrubber` share `usePress`, which waits for a tap or a sideways drag. A vertical swipe never picks, even when the browser has nothing to scroll. Two fingers zoom the page and never pick. A second finger leaves a drag alone, except on a `Scrubber`, whose choice can change the address: there it drops the preview (`fragile`).
 - A tooltip never holds the only copy of a fact. Put it in `label` or `valueText` too.
 - Motion follows an action and is skipped when `calm()` is true. Nothing plays by itself.
+- A caption is read out when it changes. Pass `announce={false}` to `FigureFrame` while a figure plays.
 
 **Words**
 - `label` says what the figure shows now, with the current numbers. The caption says what to notice.
-- Numbers and maths are KaTeX. Words are Inter.
+- Numbers and maths are KaTeX. Words are Inter. Captions, option names, readout labels and plot labels are plain strings with maths between dollar signs: `"Step $12$ of $180$"`. A `Legend` with maths also needs `renderLabel={math}`, from `math-text.tsx`.
+- Browsers leave maths out of a control's spoken name. The shared controls spell a number out themselves. Anything more needs `accessibleName` on `Options`, `name` on `Slider`, or an `aria-label`.
+- Words or numbers on top of a busy drawing take `halo`.
 
-**The Labels Are HTML Rule.** Never put maths in a `foreignObject`. WebKit scales it separately from its SVG under zoom, and the labels drift off the axes even though `getBoundingClientRect` says they haven't. `PlotLabel` places HTML by percentage in the box the SVG fills, ignores the pointer, and sets its own size whatever the post does to `.katex`. If you use it with `Canvas` and `Drawing`, keep the drawing the only thing in that box that takes up space.
+**The Labels Are HTML Rule.** Never put maths in a `foreignObject`. WebKit scales it separately from its SVG under zoom, and the labels drift off the axes even though `getBoundingClientRect` says they haven't. `PlotLabel` places HTML by percentage in the box the SVG fills, ignores the pointer, and sets its own size whatever the post does to `.katex`. If you use it with `Canvas` and `Drawing`, keep the drawing the only thing in that box that takes up space. `MathLabel` does the same from inside a `Drawing`, and covers every shape in it.
 
-Before merging a figure, run `npm run test:figures`. It checks label positions and sizes, pointer, touch and keyboard input in Chrome and WebKit, on desktop, on phones and zoomed.
+[`docs/static-graphs.md`](docs/static-graphs.md) lists the graphs that are still images.
+
+Before merging a figure, run `npm run test:figures`. It checks label positions and sizes, pointer, touch and keyboard input in Chrome and WebKit, on desktop, on phones and zoomed. For a change to the NHL charts, the writing map or a piece they share, also run `npm run test:dashboard`, which builds the site against made-up games.
 
 ### Latent Map (signature)
 - Topic-coloured dots on the page surface.

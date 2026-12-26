@@ -1,0 +1,626 @@
+"""The figure checks for the posts, run by figures.py.
+
+Each post gets the same checks of its labels, sizes and links, then its own
+checks of what the reader can do.
+"""
+
+import io
+import math
+from pathlib import Path
+
+from PIL import Image
+
+from figures import (
+    CONTROLS,
+    LABELS,
+    MODES,
+    OVER,
+    Checks,
+    Hand,
+    at,
+    drawing,
+    open_page,
+    painted,
+    settle,
+    shoot,
+    sketches,
+    swipe,
+    value,
+)
+
+# Diagrams between paragraphs have no id, and one figure can hold several
+# drawings, so number them all for the selectors below.
+NUMBER = """() => {
+  document.querySelectorAll('.prose figure:not([id]):has(svg[role=img])').forEach((el, i) => { el.id = `figure-${101 + i}` });
+  return [...document.querySelectorAll('figure[id^=figure-]')].map((figure) => {
+    const drawings = [...figure.querySelectorAll('svg[role=img]')].map((svg) => svg.parentElement);
+    drawings.forEach((el, i) => { el.dataset.drawing = i });
+    return [+figure.id.slice(7), drawings.map((el) => el.querySelectorAll('.plot-label').length)];
+  });
+}"""
+
+
+# Browsers leave MathML out of a button's name, so "6 bins" would be read "bins".
+UNSPOKEN = """(root) => [...document.querySelectorAll(`${root} :is(button, a)`)]
+  .filter((el) => el.querySelector('.katex') && !el.ariaLabel)
+  .map((el) => el.textContent)"""
+
+
+class Post:
+    """A post in one browser and mode, with its figures checked and numbered."""
+
+    def __init__(self, browser, name, base, mode, shots, slug, figures):
+        self.check = Checks(f"{name} {mode} {slug}")
+        self.mode, self.name, self.shots, self.slug = mode, name, shots, slug
+        self.count = figures
+        _, self.touch, _, layout, zoom = MODES[mode]
+        self.zoomed = layout is not None or zoom != 1
+        # A mouse stops on whole screen pixels, which are 3 units when fitted.
+        self.slack = 1 if zoom >= 1 else 2
+        ready = f"#figure-{figures} :is(svg[role=img], fieldset)"
+        self.page = open_page(browser, f"{base}/blog/{slug}", mode, self.check, ready)
+        self.page.wait_for_function(
+            "() => !document.querySelector('[role=status]')?.textContent.includes('Loading interactive')"
+        )
+
+    def figure(self, n):
+        return self.page.locator(f"#figure-{n}")
+
+    def button(self, n, text, exact=True):
+        return self.figure(n).get_by_role("button", name=text, exact=exact)
+
+    def caption(self, n):
+        """The words of the caption, with each number once."""
+        return self.figure(n).locator("[aria-atomic]").evaluate(
+            "el => { const copy = el.cloneNode(true);"
+            "copy.querySelectorAll('.katex-mathml').forEach((m) => m.remove()); return copy.textContent }"
+        )
+
+    def label(self, n, nth=0):
+        return self.figure(n).locator("svg[role=img]").nth(nth).get_attribute("aria-label")
+
+    def value(self, n, name):
+        return value(self.figure(n), name)
+
+    def slider(self, n, name):
+        return self.figure(n).get_by_role("slider", name=name, exact=True)
+
+    def press(self, n, x, y, nth=0):
+        """Press a drawing at two fractions of its size."""
+        self.page.evaluate(NUMBER)
+        box = drawing(self.page, n, f'[data-drawing="{nth}"]')
+        spot = at(box, box["vw"] * x, box["vh"] * y)
+        (self.page.touchscreen.tap if self.touch else self.page.mouse.click)(*spot)
+        settle(self.page)
+        return box
+
+    def look(self, when, least=None):
+        """Every label, control and width, in the state the page is in now."""
+        page, check = self.page, self.check
+        for n, drawings in page.evaluate(NUMBER):
+            count, bad = page.evaluate(LABELS, f"#figure-{n}")
+            check(not bad, f"figure {n} labels {when} {bad}")
+            if least:
+                check(count >= least.get(n, 0), f"figure {n} has {count} labels")
+            for i, labels in enumerate(drawings):
+                if labels:
+                    bad = painted(page, n, f'[data-drawing="{i}"]')
+                    check(not bad, f"figure {n} drawing {i} {when} {bad}")
+            small = page.evaluate(CONTROLS, f"#figure-{n}")
+            check(not small, f"figure {n} small targets {when} {small}")
+            unspoken = page.evaluate(UNSPOKEN, f"#figure-{n}")
+            check(not unspoken, f"figure {n} names without their numbers {when} {unspoken}")
+        if not self.zoomed:
+            wide = page.evaluate("document.documentElement.scrollWidth - innerWidth")
+            check(wide <= 0, f"page is {wide}px too wide {when}")
+
+    def scroll_past(self, n, read, what):
+        """A finger that scrolls past a drawing leaves it alone."""
+        if not (self.touch and self.name == "chrome"):
+            return
+        box = drawing(self.page, n)
+        before = read()
+        swipe(self.page, *at(box, box["vw"] * 0.6, box["vh"] * 0.75), -112)
+        self.check(read() == before, f"scrolling changed {what}")
+
+    def start(self, least):
+        self.look("at first", least)
+        shoot(self.page, self.shots, self.name, self.slug, self.mode, self.count)
+
+    def end(self):
+        self.look("after changes")
+        if self.shots:
+            for n in range(1, self.count + 1):
+                self.figure(n).screenshot(
+                    path=str(Path(self.shots) / f"{self.slug}-fig{n}-changed-{self.mode}-{self.name}.png")
+                )
+        if not self.zoomed:
+            sketches(self.page, self.check)
+        self.page.context.close()
+        return self.check
+
+
+def descent(browser, name, base, mode, shots):
+    post = Post(browser, name, base, mode, shots, "gradient-descent", 3)
+    page, check = post.page, post.check
+    post.start({1: 1, 3: 9})
+
+    # Figure 1: turn the surface by pointer and by key, then look from above.
+    angle = lambda: post.value(1, "Rotate surface")
+    canvas = page.locator("#figure-1 canvas")
+    box = drawing(page, 1)
+    first = angle()
+    if not post.touch:
+        page.mouse.move(*at(box, box["vw"] * 0.4, box["vh"] * 0.5))
+        page.mouse.down()
+        page.mouse.move(*at(box, box["vw"] * 0.6, box["vh"] * 0.5), steps=5)
+        page.mouse.up()
+        # The terrain takes a moment to redraw.
+        page.wait_for_timeout(150)
+        check(abs(first - angle() - 60) <= 3, f"a fifth of the width turned it {first - angle()} degrees")
+    elif name == "chrome":
+        hand = Hand(page)
+        hand.down(0, *at(box, box["vw"] * 0.4, box["vh"] * 0.5))
+        hand.move({0: (60, 0)})
+        hand.up(0)
+        check(angle() < first, "a finger didn't turn the surface")
+    post.button(1, "Reset rotation").click()
+    check(angle() == first, "the rotation didn't reset")
+    post.scroll_past(1, angle, "the rotation")
+    action = canvas.evaluate("el => getComputedStyle(el).touchAction")
+    check(action == "pan-y pinch-zoom", f"surface touch-action is {action}")
+    post.slider(1, "Rotate surface").press("ArrowRight")
+    check(angle() == first + 1, "arrow key on the rotation")
+    ring = canvas.evaluate("el => getComputedStyle(el.parentElement).outlineStyle")
+    check(ring == "solid", f"surface focus ring is {ring}")
+    post.button(1, "Contours").click()
+    check("contour map" in post.label(1), f"contours say {post.label(1)}")
+    post.slider(1, "Step size alpha").fill("2")
+    post.slider(1, "Step").fill("60")
+    check("60" in page.locator("#figure-1 .plot-label").inner_text(), "the step label didn't follow")
+
+    # Figure 2: play, pause, and skip the motion when it isn't wanted.
+    step = lambda: post.value(2, "Step")
+    post.button(2, "Play").click()
+    page.wait_for_function("document.querySelector('#figure-2 input[aria-label=Step]').value > 2")
+    live = post.figure(2).locator("[aria-atomic]").get_attribute("aria-live")
+    check(live == "off", f"the caption is {live} while playing")
+    post.button(2, "Pause").click()
+    held = step()
+    page.wait_for_timeout(200)
+    check(step() == held, "it kept playing after Pause")
+    post.button(2, "Next step").click()
+    check(step() == held + 1, "next step")
+    page.emulate_media(reduced_motion="reduce")
+    post.button(2, "Play").click()
+    check(step() == 180, f"without motion, Play went to {step()}")
+    check(post.button(2, "Replay").count() == 1, "no Replay at the end")
+    page.emulate_media(reduced_motion="no-preference")
+    post.slider(2, "Momentum beta").fill("0")
+    check("identical" in post.caption(2), f"caption at zero momentum: {post.caption(2)}")
+
+    # Figure 3: press the lower plot for a step, and hide a method.
+    box = post.press(3, 0.5, 0.4, nth=1)
+    got, want = post.value(3, "Step"), 180 * (box["vw"] / 2 - 30) / (box["vw"] - 48)
+    check(abs(got - want) <= 2, f"pressed step {want:.0f} of the loss plot, got {got}")
+    paths = lambda: page.locator("#figure-3 svg[role=img]").first.locator("g").count()
+    before = paths()
+    nesterov = post.button(3, "Nesterov", exact=False)
+    nesterov.click()
+    check(nesterov.get_attribute("aria-pressed") == "false" and paths() == before - 1, "Nesterov didn't hide")
+    post.button(3, "-6.1").click()
+    check(post.button(3, "-6.1").get_attribute("aria-pressed") == "true", "the start didn't change")
+    return post.end()
+
+
+def kde(browser, name, base, mode, shots):
+    post = Post(browser, name, base, mode, shots, "kernel-density-estimation", 3)
+    page, check = post.page, post.check
+    post.start({1: 12, 2: 11, 3: 13})
+
+    # Figure 1: the tooltip stays inside at both ends, for few bins and many.
+    tip = page.locator("#figure-1 [data-plot-tooltip]")
+    inspector = post.slider(1, "Inspect bin")
+    for preset in ("6 bins", "48 bins"):
+        post.button(1, preset).click()
+        check(post.value(1, "Number of bins") == int(preset.split()[0]), f"{preset} preset")
+        for key in ("Home", "End"):
+            inspector.press(key)
+            over = tip.evaluate(OVER)
+            check(over <= 1, f"tooltip is {over:.1f}px outside at {key} of {preset}")
+        check("observation" in inspector.get_attribute("aria-valuetext"), "spoken bin")
+    inspector.evaluate("el => el.blur()")
+    check(tip.count() == 0, "tooltip stayed after blur")
+    post.press(1, 0.5, 0.5)
+    check(tip.count() == 1, "a press didn't select a bin")
+    post.scroll_past(1, tip.all_inner_texts, "the selected bin")
+    post.button(1, "Original · 14").click()
+
+    # Figure 2: move an observation, and only sideways with a finger.
+    where = lambda n: post.value(2, f"Observation {n}")
+    point = post.slider(2, "Observation 4").locator("..")
+    size = point.evaluate("el => Math.min(el.offsetWidth, el.offsetHeight)")
+    check(size >= 44, f"point is {size}px")
+
+    def middle():
+        drawing(page, 2)
+        return point.evaluate(
+            "el => { const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] }"
+        )
+
+    x, y = middle()
+    if not post.touch:
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.mouse.move(x - 24, y, steps=4)
+        page.mouse.up()
+        check(where(4) < 6.8, "the mouse didn't move the point")
+    elif name == "chrome":
+        hand = Hand(page)
+        hand.down(0, x, y)
+        hand.move({0: (-30, 0)})
+        hand.up(0)
+        moved = where(4)
+        check(moved < 6.8, "a finger didn't move the point")
+        swipe(page, *middle(), -112)
+        check(where(4) == moved, "scrolling moved the point")
+    check(where(3) == 3.15, "another point moved too")
+    post.button(2, "Reset points").click()
+    for key, want in (("ArrowRight", 6.9), ("Shift+ArrowLeft", 6.89)):
+        post.slider(2, "Observation 4").press(key)
+        check(where(4) == want, f"{key} moved the point to {where(4)}")
+    points = page.locator("#figure-2 input[aria-label^=Observation]")
+    post.button(2, "Add point").click()
+    check(points.count() == 6, f"{points.count()} points after adding one")
+    post.button(2, "Start with one").click()
+    check(points.count() == 1, f"{points.count()} points after starting over")
+    post.button(2, "Reset points").click()
+
+    # Figure 3: every kernel, with and without the histogram.
+    for kernel in ("Uniform", "Triangular", "Epanechnikov"):
+        post.button(3, kernel).click()
+        check(post.label(3).startswith(kernel), f"{kernel} says {post.label(3)}")
+    post.button(3, "Bandwidth 3").click()
+    check(post.value(3, "Bandwidth") == 3, "bandwidth preset")
+    before = post.label(3)
+    post.figure(3).get_by_role("checkbox", name="Histogram").click()
+    check(post.label(3) != before, "the histogram didn't hide")
+    return post.end()
+
+
+def trees(browser, name, base, mode, shots):
+    post = Post(browser, name, base, mode, shots, "decision-trees", 3)
+    page, check = post.page, post.check
+    diagrams = {101: 6, 102: 7, 103: 8, 104: 18, 105: 18, 106: 18, 107: 18, 108: 2, 109: 22, 110: 22, 111: 22, 112: 3}
+    post.start({1: 17, 2: 8, **diagrams})
+
+    # The diagram that sorts one patient at a time.
+    post.button(104, "Restart").click()
+    check(" 0 of 6" in post.label(104), f"restart says {post.label(104)}")
+    post.button(104, "Add patient 1").click()
+    page.wait_for_timeout(100)
+    check(" 1 of 6" in post.label(104), f"step says {post.label(104)}")
+
+    # Figure 1: each split, each question, and one patient's path.
+    for question, impurity in (("Male", "0.333"), ("Smokes", "0.417"), ("Chest pain", "0.222")):
+        bar = post.button(1, f"{question}, weighted Gini {impurity}")
+        bar.click()
+        check(bar.get_attribute("aria-pressed") == "true", f"{question} isn't chosen")
+        check(post.label(1).startswith(question), f"{question} says {post.label(1)}")
+    patient = post.button(1, "Patient 3", exact=False)
+    patient.click()
+    check(patient.get_attribute("aria-pressed") == "true", "patient 3 isn't pinned")
+    post.button(1, "Second split").click()
+    check(post.figure(1).locator("button[aria-label*='weighted Gini']").count() == 3, "second split choices")
+
+    # Figure 2: choose a patient. The arrows stop at both ends.
+    for n in (1, 7, 4):
+        post.button(2, f"Patient {n}").click()
+        check(post.label(2).startswith(f"Patient {n}:"), f"patient {n} says {post.label(2)}")
+    # The smallest phones need the arrows' room for the patients.
+    arrows = (("Next patient", 7), ("Previous patient", 1))
+    for step, stop in arrows if mode != "small-phone" else ():
+        arrow = post.button(2, step)
+        for _ in range(7):
+            arrow.press("Enter")
+        check(post.label(2).startswith(f"Patient {stop}:"), f"{step} ends at {post.label(2)}")
+        check(arrow.get_attribute("aria-disabled") == "true", f"{step} goes past the end")
+        check(arrow.evaluate("el => el === document.activeElement"), f"{step} lost focus")
+
+    # Figure 3: a deeper tree fits the training data better.
+    fit = lambda: float(post.label(3).split("Training accuracy ")[1].split("%")[0])
+    before = fit()
+    post.slider(3, "Max depth").fill("8")
+    check(fit() > before, f"depth 8 fits {fit()}%, depth 4 fits {before}%")
+    post.slider(3, "Min. per leaf").fill("15")
+    check(fit() < before, f"15 per leaf fits {fit()}%")
+    post.button(3, "Test").click()
+    check("test examples" in post.label(3), f"test data says {post.label(3)}")
+    return post.end()
+
+
+def forests(browser, name, base, mode, shots):
+    post = Post(browser, name, base, mode, shots, "random-forests", 5)
+    page, check = post.page, post.check
+    post.start({1: 15, 2: 12, 3: 7, 5: 11})
+
+    # Figure 1: take draws away and put them back.
+    draws = lambda: post.label(1).split("in order")[-1].count(",") if "in order" in post.label(1) else 0
+    before = draws()
+    post.button(1, "Back one draw").click()
+    page.wait_for_timeout(100)
+    check(draws() == before - 1, f"back one draw says {post.label(1)}")
+
+    # Figure 2: another tree, and another question in it.
+    post.button(2, "Tree 3").click()
+    check(post.label(2).startswith("Tree 3."), f"tree 3 says {post.label(2)}")
+    post.button(2, "Tree 1").click()
+    before = post.caption(2)
+    post.button(2, "Chest pain?").click()
+    check(post.caption(2) != before, "another question kept the caption")
+
+    # Figure 3: a vote fewer.
+    votes = lambda: post.label(3).count(" votes ")
+    before = votes()
+    post.button(3, "Remove a vote").click()
+    page.wait_for_timeout(100)
+    check(votes() == before - 1, f"removing a vote says {post.label(3)}")
+
+    # Figure 4: another patient.
+    before = post.caption(4)
+    row = post.button(4, "Patient 1", exact=False)
+    row.click()
+    check(post.caption(4) != before and row.get_attribute("aria-pressed") == "true", "patient 1 isn't chosen")
+
+    # Figure 5: press the plot, then page through the mistakes.
+    post.press(5, 0.5, 0.5)
+    got = post.value(5, "Trees")
+    check(42 <= got <= 60, f"pressed the middle, got {got} trees")
+    post.scroll_past(5, lambda: post.value(5, "Trees"), "the number of trees")
+    post.slider(5, "Trees").fill("1")
+    digits = lambda: post.figure(5).locator("svg[aria-label^=Handwritten]").evaluate_all(
+        "els => els.map((el) => el.ariaLabel).join()"
+    )
+    before = digits()
+    post.button(5, "More mistakes").click()
+    check(digits() != before, "the same mistakes again")
+
+    # A new forest is shared by the figures.
+    before = post.label(3)
+    post.button(4, "New forest").click()
+    page.wait_for_timeout(100)
+    check(post.label(3) != before, "the vote kept the old forest")
+    return post.end()
+
+
+def boosting(browser, name, base, mode, shots):
+    post = Post(browser, name, base, mode, shots, "gradient-boosting", 5)
+    page, check = post.page, post.check
+    post.start({1: 10, 2: 18, 3: 18, 4: 11})
+
+    # Figure 1: choose an observation by pointer, then by keyboard.
+    chosen = lambda: post.label(1).split(",")[0]
+    inspector = post.slider(1, "Inspect an observation")
+    post.press(1, 0.5, 0.5)
+    got = post.value(1, "Inspect an observation")
+    check(8 <= got <= 11, f"pressed the middle, got observation {got}")
+    post.scroll_past(1, chosen, "the observation")
+    for key, point in (("End", 18), ("Home", 1)):
+        inspector.press(key)
+        check(chosen() == f"Point {point}", f"{key} chose {chosen()}")
+    post.button(1, "Fit residuals").click()
+    check(post.button(1, "Fit residuals").get_attribute("aria-pressed") == "true", "fit residuals")
+
+    # Figure 2: add trees one at a time, or press the lower plot for a round.
+    rounds = lambda n: post.value(n, "Boosting round")
+    before = rounds(2)
+    post.button(2, "Add tree").click()
+    check(rounds(2) == before + 1, "add tree")
+    post.press(2, 0.5, 0.5, nth=1)
+    check(9 <= rounds(2) <= 11, f"pressed round 10, got {rounds(2)}")
+
+    # Figure 3: each learning rate, through to the last round.
+    post.slider(3, "Boosting round").fill("20")
+    for rate in ("0.1", "0.3", "1.0"):
+        option = post.button(3, f"Learning rate {rate}")
+        option.click()
+        check(option.get_attribute("aria-pressed") == "true", f"learning rate {rate}")
+    check("20" in post.caption(3), f"last round says {post.caption(3)}")
+
+    # Figure 4: the stumps in turn.
+    post.button(4, "Next stump").click()
+    check(post.label(4).startswith("Round 2."), f"next stump says {post.label(4)}")
+
+    # Figure 5: the other comparison.
+    before = post.caption(5)
+    post.button(5, "Training time").click()
+    check(post.caption(5) != before, "training time kept the caption")
+    return post.end()
+
+
+def spiral(browser, name, base, mode, shots):
+    post = Post(browser, name, base, mode, shots, "prime-spiral", 1)
+    page, check = post.page, post.check
+    post.start({})
+    zoom = lambda: post.value(1, "Zoom")
+    words = lambda: post.label(1)
+    check(words().startswith("25,000 of the first 25,000"), f"it opens on {words()}")
+
+    def spot(prime, box, dx=0, dy=0):
+        """Where a prime is at full zoom, after moving the view by some pixels."""
+        unit = 60 / min(box["vw"], box["vh"])
+        x, y = prime * math.cos(prime), prime * math.sin(prime)
+        return at(box, box["vw"] / 2 + x / unit + dx, box["vh"] / 2 - y / unit + dy)
+
+    def ink(x, y):
+        """The contrast around a point, in a square a little wider than a dot."""
+        box = drawing(page, 1)
+        half = max(3, 6 * box["w"] / box["vw"])
+        clip = {"x": x - half, "y": y - half, "width": 2 * half, "height": 2 * half}
+        shot = Image.open(io.BytesIO(page.screenshot(clip=clip))).convert("RGB")
+        return max(high - low for low, high in shot.getextrema())
+
+    def finds(prime, what, dx=0, dy=0):
+        """The dot is painted there, and pressing it says which prime it is."""
+        page.mouse.move(5, 5)
+        box = drawing(page, 1)
+        where = spot(prime, box, dx, dy)
+        check(ink(*where) > 60, f"{what}: no dot for {prime}")
+        (page.touchscreen.tap if post.touch else page.mouse.click)(*where)
+        settle(page)
+        check(f"Prime {prime} is selected" in words(), f"{what}: pressed {prime}, got {words()}")
+        return box
+
+    # It zooms smoothly to the center, or at once without motion.
+    post.button(1, "Center").click()
+    page.wait_for_function("(() => { const z = +document.querySelector('#figure-1 input:not(.sr-only)').value; return z > 0 && z < 4 })()")
+    page.wait_for_function("document.querySelector('#figure-1 input:not(.sr-only)').value === '4'")
+    settle(page)
+    box = finds(23, "zoomed in")
+    check(ink(*at(box, box["vw"] / 2, box["vh"] * 0.04)) < 30, "ink where there is no prime")
+    tip = page.locator("[data-plot-tooltip]").inner_text()
+    check("23" in tip and "12.26" in tip and "19.46" in tip, f"the note says {tip}")
+    finds(13, "zoomed in")
+    page.emulate_media(reduced_motion="reduce")
+    post.button(1, "All primes").click()
+    check(zoom() == 0, f"without motion, zooming out stopped at {zoom()}")
+    post.button(1, "20 spirals").click()
+    check(zoom() == 2 and "20" in post.caption(1), f"20 spirals went to {zoom()}")
+    if shots:
+        post.figure(1).screenshot(path=str(Path(shots) / f"prime-spiral-fig1-spirals-{mode}-{name}.png"))
+    post.button(1, "Center").click()
+
+    # Drag any way with a mouse, or start sideways with a finger.
+    box = drawing(page, 1)
+    middle = at(box, box["vw"] / 2, box["vh"] / 2)
+    if not post.touch:
+        for dx, dy in ((0, 40), (50, -40)):
+            page.mouse.move(*middle)
+            page.mouse.down()
+            page.mouse.move(*at(box, box["vw"] / 2 + dx, box["vh"] / 2 + dy), steps=5)
+            page.mouse.up()
+        finds(23, "after a drag", 50, 0)
+        page.mouse.move(*spot(13, drawing(page, 1), 50, 0))
+        settle(page)
+        check("Prime 13 is selected" in words(), f"hover says {words()}")
+        page.mouse.move(5, 5)
+        settle(page)
+        check("selected" not in words(), "the note stayed after the mouse left")
+    elif name == "chrome":
+        hand = Hand(page)
+        hand.down(0, *middle)
+        hand.move({0: (30, 4)})
+        hand.move({0: (10, -34)})
+        hand.up(0)
+        finds(23, "after a finger's drag", 40, -30)
+        post.scroll_past(1, words, "the spiral")
+        finds(13, "after scrolling past", 40, -30)
+        before = words()
+        box = drawing(page, 1)
+        hand.down(0, *at(box, box["vw"] * 0.4, box["vh"] * 0.5))
+        hand.down(1, *at(box, box["vw"] * 0.6, box["vh"] * 0.5))
+        hand.move({0: (-50, 0), 1: (50, 0)})
+        check(page.evaluate("visualViewport.scale") > 1.1, "two fingers didn't zoom the page")
+        hand.up(0)
+        hand.up(1)
+        check(words() == before and zoom() == 4, f"a pinch changed the spiral to {words()}")
+        hand.cdp.send("Emulation.setPageScaleFactor", {"pageScaleFactor": 1})
+        page.wait_for_timeout(100)
+    check(page.locator("#figure-1 fieldset").last.evaluate("el => getComputedStyle(el).touchAction") == "pan-y pinch-zoom", "the spiral blocks scrolling")
+
+    # The keys step through the primes, and the view follows.
+    post.button(1, "Reset prime spiral").click()
+    check(zoom() == 0 and words().startswith("25,000 of"), f"reset went to {words()}")
+    post.button(1, "Center").click()
+    keys = post.slider(1, "Inspect a prime")
+    for key, prime in (("Home", "2"), ("ArrowRight", "3"), ("End", "287,117")):
+        keys.press(key)
+        settle(page)
+        spoken = keys.get_attribute("aria-valuetext")
+        check(spoken.startswith(f"Prime {prime}, at x "), f"{key} says {spoken}")
+        check(f"Prime {prime} is selected" in words(), f"{key} shows {words()}")
+    ring = page.locator("#figure-1 fieldset").last.evaluate("el => getComputedStyle(el).outlineStyle")
+    check(ring == "solid", f"the spiral's focus ring is {ring}")
+    post.button(1, "Center").click()
+    keys.press("Home")
+    keys.press("Shift+ArrowRight")
+    keys.press("Shift+ArrowUp")
+    settle(page)
+    check("Prime 2 is selected" in words(), "moving the view changed the prime")
+    eighth = min(box["vw"], box["vh"]) / 8
+    finds(23, "after Shift and the arrows", -eighth, eighth)
+
+    # Move into a gap between the primes, then zoom out or reset.
+    claims = ("280", "20 spirals", "single primes")
+
+    def lost():
+        page.emulate_media(reduced_motion="reduce")
+        post.button(1, "Center").click()
+        for _ in range(40):
+            keys.press("Shift+ArrowUp")
+            settle(page)
+            if words().startswith("None of"):
+                break
+        caption = post.caption(1)
+        check(words().startswith("None of"), f"no gap above the center: {words()}")
+        check("Zoom out or use Reset" in caption, f"an empty view says {caption}")
+        check(not any(claim in caption for claim in claims), f"an empty view claims {caption}")
+        check(post.figure(1).get_by_text("No primes here. Zoom out or reset.").is_visible(), "no hint in the empty drawing")
+        check(post.figure(1).locator("[aria-atomic]").get_attribute("aria-live") == "polite", "the hint isn't read out")
+
+    lost()
+    if shots:
+        post.figure(1).screenshot(path=str(Path(shots) / f"prime-spiral-empty-{mode}-{name}.png"))
+    post.slider(1, "Zoom").fill("2")
+    settle(page)
+    check("20 spirals" in post.caption(1) and not words().startswith("None"), f"zooming out left {post.caption(1)}")
+    lost()
+    post.button(1, "Reset prime spiral").click()
+    settle(page)
+    check("280" in post.caption(1) and "Zoom out or" not in post.caption(1), f"reset left {post.caption(1)}")
+    check(post.figure(1).get_by_text("No primes here").count() == 0, "reset left the hint")
+    # Zooming back smoothly goes from the hint to the new caption, once.
+    lost()
+    page.emulate_media(reduced_motion="no-preference")
+    page.evaluate("""() => { const el = document.querySelector('#figure-1 [aria-atomic]'); window.said = []; window.hints = 0;
+      new MutationObserver((all) => { hints += all.flatMap((m) => [...m.addedNodes]).filter((n) => n.nodeName === 'text').length })
+        .observe(document.querySelector('#figure-1 svg[role=img]'), { childList: true });
+      new MutationObserver(() => { if (said.at(-1) !== el.textContent) said.push(el.textContent) }).observe(el, { childList: true, characterData: true, subtree: true }) }""")
+    post.button(1, "All primes").click()
+    page.wait_for_function("document.querySelector('#figure-1 input:not(.sr-only)').value === '0'")
+    settle(page)
+    said = page.evaluate("said")
+    check(len(said) == 1 and "280" in said[0], f"zooming out went through {len(said)} captions")
+    lost()
+    page.emulate_media(reduced_motion="no-preference")
+    page.evaluate("hints = 0")
+    post.button(1, "Center").click()
+    page.wait_for_function("document.querySelector('#figure-1 [aria-pressed=true]') && !document.querySelector('#figure-1 svg[role=img]').ariaLabel.startsWith('None')")
+    page.wait_for_timeout(700)
+    check(words().startswith("12") or words().startswith("13"), f"back at the center: {words()}")
+    check(page.evaluate("hints") == 0, "the hint flashed on the way to the center")
+    page.emulate_media(reduced_motion="reduce")
+
+    # The slider zooms, and the ink follows the theme.
+    slider = post.slider(1, "Zoom")
+    slider.fill("3")
+    check(slider.get_attribute("aria-valuetext") == "1,000 times", "the zoom isn't spoken")
+    color = "() => { const el = document.querySelector('#figure-1 canvas'), all = el.getContext('2d').getImageData(0, 0, el.width, el.height).data; for (let i = 3; i < all.length; i += 4) if (all[i] > 200) return [...all.slice(i - 3, i)].join(); }"
+    theme = page.evaluate("document.documentElement.dataset.theme")
+    first = page.evaluate(color)
+    page.evaluate("(theme) => { document.documentElement.dataset.theme = theme }", "light" if theme == "dark" else "dark")
+    settle(page)
+    check(first and page.evaluate(color) not in (first, None), "the dots kept the other theme's ink")
+    page.evaluate("(theme) => { document.documentElement.dataset.theme = theme }", theme)
+
+    # The original is a link away.
+    link = post.figure(1).get_by_role("link", name="Open the original Plotly graph")
+    check(link.evaluate("el => el.offsetHeight") >= 44, "the link to the original is small")
+    reply = page.request.get(base + link.get_attribute("href"))
+    check(reply.ok and "Prime Spiral (First 25000 Primes)" in reply.text(), "the original graph is missing")
+    post.button(1, "Center").click()
+    finds(13, "at the end")
+    return post.end()
+
+
+PAGES = (descent, kde, trees, forests, boosting, spiral)

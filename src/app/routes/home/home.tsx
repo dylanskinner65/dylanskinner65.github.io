@@ -28,7 +28,7 @@ import {
 	type LatentRef,
 	resolveRefs,
 } from "@/features/latent/components/latent-focus-map";
-import { TOPIC_COLORS } from "@/features/latent/components/latent-space";
+import { TopicDot } from "@/features/latent/components/topic-dot";
 import { useDocumentMeta } from "@/hooks/use-document-meta";
 import { getAllProjects, getAllTalks } from "@/lib/content";
 import { fmtDate } from "@/lib/format";
@@ -73,11 +73,7 @@ export function Home() {
 					<ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
 						{layout.topics.map((t, i) => (
 							<li key={t.id} className="flex items-center gap-1.5">
-								<span
-									aria-hidden="true"
-									className="size-1.5 rounded-full"
-									style={{ background: TOPIC_COLORS[i] }}
-								/>
+								<TopicDot topic={i} className="size-1.5" />
 								{t.label}
 							</li>
 						))}
@@ -99,10 +95,7 @@ export function Home() {
 									<Item key={d.id} asChild size="sm" className="px-2 py-1.5">
 										<RouterLink to={d.href}>
 											<ItemMedia>
-												<span
-													className="size-1.5 rounded-full"
-													style={{ background: TOPIC_COLORS[d.topic] }}
-												/>
+												<TopicDot topic={d.topic} className="size-1.5" />
 											</ItemMedia>
 											<ItemContent className="min-w-0">
 												<ItemTitle className="block w-full truncate font-normal">

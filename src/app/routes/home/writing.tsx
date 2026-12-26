@@ -4,7 +4,7 @@ import { Lights, type OnLight } from "@/app/routes/home/lights";
 import { Button } from "@/components/ui/button";
 import selected from "@/content/selected-writing.json";
 import { BlogIllustration } from "@/features/articles/components/blog-illustration";
-import { TOPIC_COLORS } from "@/features/latent/components/latent-space";
+import { TopicDot } from "@/features/latent/components/topic-dot";
 import { getAllPosts, getPostBySlug } from "@/lib/content";
 import { fmtDate } from "@/lib/format";
 import { MarkdownText } from "@/registry/markdown-text";
@@ -15,16 +15,6 @@ const recent = posts
 	.filter(({ slug }) => !picks.has(slug))
 	.sort((a, b) => b.date.localeCompare(a.date))
 	.slice(0, 4);
-
-function TopicDot({ index }: { index: number }) {
-	return (
-		<span
-			aria-hidden="true"
-			className="size-2 shrink-0 rounded-full"
-			style={{ background: TOPIC_COLORS[index] }}
-		/>
-	);
-}
 
 export function Writing({
 	onLight,
@@ -75,7 +65,7 @@ export function Writing({
 									<div>
 										{topic && (
 											<div className="mb-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-												<TopicDot index={topic.index} />
+												<TopicDot topic={topic.index} />
 												<span>
 													{topic.label.charAt(0).toUpperCase() +
 														topic.label.slice(1)}
@@ -121,7 +111,7 @@ export function Writing({
 										className="flex min-h-12 items-baseline gap-3 rounded-md py-3 text-sm outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring @sm:text-base"
 									>
 										<span className="flex min-w-0 items-baseline gap-2.5">
-											{topic && <TopicDot index={topic.index} />}
+											{topic && <TopicDot topic={topic.index} />}
 											<MarkdownText
 												className="min-w-0 break-words"
 												content={title}

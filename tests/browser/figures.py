@@ -5,11 +5,13 @@
 """Checks the shared figure components in real browsers, including when zoomed.
 
 Run with `npm run test:figures`. It starts a dev server, then checks
-/dev/visualization and the XGBoost and Linear Regression posts in Chrome and
-WebKit at desktop, phone and zoomed sizes. WebKit is the browser that once moved KaTeX labels away from
-their axes under zoom, so a run without it proves little.
+/dev/visualization and every post with interactive figures in Chrome and WebKit
+at desktop, phone and zoomed sizes. WebKit is the browser that once moved KaTeX
+labels away from their axes under zoom, so a run without it proves little. The
+posts that need no special handling here are in articles.py.
 
   --browser chrome     run one browser
+  --page showcase      run one page, by its name in the results
   --url URL            use a server that is already running
   --shots DIR          also save a screenshot of every figure
 
@@ -23,12 +25,13 @@ import os
 import subprocess
 import sys
 import time
+import traceback
 import urllib.request
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 from PIL import Image, ImageChops
-from playwright.sync_api import Page, sync_playwright
+from playwright.sync_api import Error, Page, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
 PORT = 5312
@@ -49,32 +52,40 @@ LABELS = """(root) => {
   const bad = [];
   let count = 0;
   for (const label of document.querySelectorAll(`${root} .plot-label:not([data-plot-tooltip])`)) {
-    const svg = label.parentElement.querySelector('svg[role=img]').getBoundingClientRect();
+    let around = label.parentElement;
+    while (!around.querySelector('svg[role=img]')) around = around.parentElement;
+    const drawing = around.querySelector('svg[role=img]');
+    const svg = drawing.getBoundingClientRect();
     const box = label.getBoundingClientRect();
     const size = parseFloat(getComputedStyle(label).fontSize);
-    const katex = label.querySelector('.katex');
-    const scale = svg.height / label.parentElement.querySelector('svg[role=img]').viewBox.baseVal.height;
+    const scale = svg.height / drawing.viewBox.baseVal.height;
     const anchor = { '0%': 0, '-50%': 0.5, '-100%': 1 }[label.style.transform.match(/translate\\((-?\\d+%)/)[1]];
     const wantX = svg.left + svg.width * parseFloat(label.style.left) / 100;
     const wantY = svg.top + svg.height * parseFloat(label.style.top) / 100;
-    const text = label.querySelector('.katex-html').textContent;
+    const text = [...label.querySelectorAll('.katex-html')].map((el) => el.textContent).join(' ');
     count++;
     const off = [box.left + box.width * anchor - wantX, box.top + box.height / 2 - wantY];
     if (Math.max(...off.map(Math.abs)) > 1) bad.push(`${text}: ${off.map((v) => v.toFixed(1))} px from its mark`);
     if (box.left < svg.left - 1 || box.right > svg.right + 1 || box.top < svg.top - 1 || box.bottom > svg.bottom + 1)
       bad.push(`${text}: outside the plot`);
-    if (Math.abs(parseFloat(getComputedStyle(katex).fontSize) - size) > 0.1) bad.push(`${text}: KaTeX isn't the label's size`);
     if (size < 12) bad.push(`${text}: ${size}px`);
-    // The glyphs, not only their box, must follow the zoom.
-    const glyphs = katex.querySelector('.katex-html').getBoundingClientRect().height / scale;
-    if (glyphs < size * 0.5 || glyphs > size * 4) bad.push(`${text}: ${glyphs.toFixed(1)}px tall at size ${size}`);
+    for (const katex of label.querySelectorAll('.katex')) {
+      if (Math.abs(parseFloat(getComputedStyle(katex).fontSize) - size) > 0.1) bad.push(`${text}: KaTeX isn't the label's size`);
+      // The glyphs, not only their box, must follow the zoom.
+      const glyphs = katex.querySelector('.katex-html').getBoundingClientRect().height / scale;
+      if (glyphs < size * 0.5 || glyphs > size * 4) bad.push(`${text}: ${glyphs.toFixed(1)}px tall at size ${size}`);
+    }
     if (getComputedStyle(label).pointerEvents !== 'none') bad.push(`${text}: blocks the pointer`);
   }
+  for (const figure of document.querySelectorAll(`${root}:is(figure), ${root} figure`))
+    if (figure.innerText.includes('$')) bad.push(`${figure.id} shows a dollar sign`);
   return [count, bad];
 }"""
 
 CONTROLS = """(root) => [...document.querySelectorAll(`${root} :is(button, input:not(.sr-only), summary)`)]
   .filter((el) => el.offsetHeight && el.offsetHeight < 44)
+  // A checkbox takes presses on its whole label.
+  .filter((el) => !(el.type === 'checkbox' && el.closest('label')?.offsetHeight >= 44))
   .map((el) => `${el.ariaLabel ?? el.textContent}: ${el.offsetHeight}px tall`)"""
 
 
@@ -96,7 +107,10 @@ def drawing(page: Page, figure: int, part: str = ""):
     """
     svg = page.locator(f"#figure-{figure} {part} svg[role=img]").first
     # Browsers disagree on scrollIntoView units under CSS zoom, so measure.
-    svg.evaluate("el => scrollBy(0, el.getBoundingClientRect().top - innerHeight / 4)")
+    svg.evaluate(
+        "el => { const { top, height } = el.getBoundingClientRect();"
+        "scrollBy(0, top - Math.max(0, Math.min(innerHeight / 4, (innerHeight - height) / 2))) }"
+    )
     page.wait_for_timeout(60)
     return svg.evaluate(
         "el => { const r = el.getBoundingClientRect(), v = el.viewBox.baseVal;"
@@ -114,7 +128,8 @@ def painted(page: Page, figure: int, part: str = ""):
     box = drawing(page, figure, part)
     style = page.add_style_tag(
         content=f"#figure-{figure} svg[role=img] {{ visibility: hidden }}"
-        f"{selector} * {{ visibility: visible; color: #f0f !important }}"
+        f"{selector} {{ opacity: 1 !important }}"
+        f"{selector}, {selector} * {{ visibility: visible; color: #f0f !important }}"
         # A tooltip has its own background and may cover a label.
         f"#figure-{figure} [data-plot-tooltip] {{ visibility: hidden }}"
     )
@@ -157,11 +172,25 @@ def at(box, frame_x, frame_y):
     )
 
 
-def value(page: Page, name: str) -> float:
+def settle(page):
+    """Wait until the page has handled its input and drawn the result.
+
+    Chrome reports a finger as sent before the page has seen it, and passes
+    moves on once a frame, so on a busy machine a value read straight away can
+    be the old one. `page` can also be a locator.
+    """
+    getattr(page, "page", page).evaluate(
+        "() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done))))"
+    )
+
+
+def value(page, name: str) -> float:
+    """A slider's value. `page` can also be one figure."""
+    settle(page)
     return float(page.get_by_role("slider", name=name, exact=True).input_value())
 
 
-def open_page(browser, url, mode, checks):
+def open_page(browser, url, mode, checks, ready="#figure-4 svg[role=img]"):
     width, touch, theme, layout, zoom = MODES[mode]
     context = browser.new_context(
         viewport={"width": width, "height": 860},
@@ -173,7 +202,8 @@ def open_page(browser, url, mode, checks):
     page.set_default_timeout(20000)
     page.on("pageerror", lambda e: checks(False, f"page error: {e}"))
     page.goto(url)
-    page.wait_for_selector("#figure-4 svg[role=img]")
+    # The dev server is slow while several browsers load the same post.
+    page.wait_for_selector(ready, timeout=60000)
     page.evaluate("document.fonts.ready")
     if zoom != 1:
         page.evaluate(
@@ -198,9 +228,9 @@ def showcase(browser, name, base, mode, shots):
     page = open_page(browser, f"{base}/dev/visualization", mode, check)
     touch = MODES[mode][1]
     count, bad = page.evaluate(LABELS, "main")
-    check(count > 40, f"only {count} labels")
+    check(count > 60, f"only {count} labels")
     check(not bad, f"labels {bad}")
-    for figure in range(1, 6):
+    for figure in range(1, 9):
         bad = painted(page, figure)
         check(not bad, f"figure {figure} {bad}")
     small = page.evaluate(CONTROLS, "main")
@@ -208,7 +238,7 @@ def showcase(browser, name, base, mode, shots):
     if MODES[mode][3] is None and MODES[mode][4] == 1:
         wide = page.evaluate("document.documentElement.scrollWidth - innerWidth")
         check(wide <= 0, f"page is {wide}px too wide")
-    shoot(page, shots, name, "showcase", mode)
+    shoot(page, shots, name, "showcase", mode, 8)
 
     # Figure 1: press or tap the curve where x = -2, right on top of a label.
     box = drawing(page, 1)
@@ -306,6 +336,53 @@ def showcase(browser, name, base, mode, shots):
     page.get_by_role("button", name="Remove a term").click()
     check(value(page, "Number of terms") == 3, "stepper didn't go back")
 
+    # Figure 6: a point by pointer, then by keyboard in both step sizes.
+    box = drawing(page, 6)
+    x = lambda v: 12 + (box["vw"] - 27) * (v + 0.4) / 10.8
+    points = page.locator("#figure-6 span:has(> input)")
+    size = points.first.evaluate("el => Math.min(el.offsetWidth, el.offsetHeight)")
+    check(size >= 44, f"point is {size}px")
+    y = points.first.evaluate("el => { const r = el.getBoundingClientRect(); return r.y + r.height / 2 }")
+    if not touch:
+        page.mouse.move(at(box, x(8), 0)[0], y)
+        page.mouse.down()
+        page.mouse.move(at(box, x(9), 0)[0], y, steps=5)
+        page.mouse.up()
+        got = value(page, "Point 4")
+        check(abs(got - 9) <= 0.1, f"dragged the last point to 9, got {got}")
+        check(value(page, "Point 3") == 4.8, "another point moved too")
+    second = page.get_by_role("slider", name="Point 2", exact=True)
+    for key, want in (("ArrowRight", 4.1), ("Shift+ArrowRight", 4.11), ("ArrowLeft", 4.01)):
+        second.press(key)
+        check(value(page, "Point 2") == want, f"{key} moved point 2 to {value(page, 'Point 2')}")
+
+    # Figure 7: the arrows and the bars choose the same group.
+    arrow = page.get_by_role("button", name="Next group")
+    for group in ("Prime", "Square"):
+        arrow.click()
+        bar = page.locator(f"#figure-7 button[aria-label^={group}]")
+        check(bar.get_attribute("aria-pressed") == "true", f"the arrow didn't choose {group}")
+    check(arrow.get_attribute("aria-disabled") == "true", "the arrow goes past the end")
+    arrow.press("Enter")
+    check(arrow.evaluate("el => el === document.activeElement"), "the arrow lost focus at the end")
+
+    # Figure 8: a selection stays, and the keys step from it.
+    weeks = page.get_by_role("slider", name="Forecast by week")
+    box = drawing(page, 8, "[aria-hidden]")
+    target = at(box, 44 + (box["vw"] - 56) * 3 / 9, box["vh"] / 2)
+    (page.touchscreen.tap if touch else page.mouse.click)(*target)
+    page.mouse.move(5, 5)
+    settle(page)
+    week = weeks.get_attribute("aria-valuenow")
+    check(week == "4", f"pressed week 4, got {week}")
+    weeks.press("ArrowRight")
+    settle(page)
+    week = weeks.get_attribute("aria-valuenow")
+    check(week == "5", f"the arrow key went to week {week}")
+    check(weeks.get_attribute("aria-valuetext") == "Week 5, 58%, give or take 10", "the week isn't spoken")
+    if shots:
+        page.locator("#figure-8").screenshot(path=str(Path(shots) / f"showcase-fig8-week5-{mode}-{name}.png"))
+
     # A finger that scrolls past a plot must not change it.
     if touch and name == "chrome":
         box = drawing(page, 1)
@@ -313,6 +390,12 @@ def showcase(browser, name, base, mode, shots):
         x, y0 = at(box, box["vw"] * 0.8, box["vh"] * 0.7)
         swipe(page, x, y0, -112)
         check(value(page, "Input x") == before, "scrolling changed the plot")
+        # Chrome only cancels a swipe after 15px, so a shorter one ends like a tap.
+        for figure, part in ((1, ""), (8, "[aria-hidden]")):
+            box = drawing(page, figure, part)
+            swipe(page, *at(box, box["vw"] * 0.7, box["vh"] * 0.8), -13)
+        check(value(page, "Input x") == before, "a short swipe picked a point")
+        check(weeks.get_attribute("aria-valuenow") == week, "a short swipe picked a week")
         two_fingers(page, check)
     if touch:
         action = page.locator("#figure-1 svg[role=img]").evaluate(
@@ -342,8 +425,7 @@ class Hand:
     def send(self, kind, fingers):
         points = [{"id": f, "x": self.at[f][0], "y": self.at[f][1]} for f in fingers]
         self.cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": points})
-        # Chrome holds moves back until the next frame.
-        self.page.wait_for_timeout(20)
+        settle(self.page)
 
     def down(self, finger, x, y):
         self.at[finger] = (x, y)
@@ -406,6 +488,8 @@ def two_fingers(page, check):
             check(value(page, "Input x") == held, f"pinch with a finger {where} the plot picked")
             hand.cdp.send("Emulation.setPageScaleFactor", {"pageScaleFactor": 1})
             page.wait_for_timeout(100)
+            # Zooming out can leave the page scrolled a little.
+            box = drawing(page, 1)
 
     # Two still fingers aren't a tap, and the next tap works.
     hand.down(0, *inside(0.2, 0.5))
@@ -644,17 +728,21 @@ def linear(browser, name, base, mode, shots):
         check(inside.is_visible(), f"{function} docstring didn't open")
         check(toggle.get_attribute("aria-expanded") == "true", f"{function} aria-expanded")
 
-    # The sketches at the top lead to their figures.
     if not zoomed:
-        for link in page.locator("nav[aria-label='Interactive figures'] a").all():
-            link.scroll_into_view_if_needed()
-            link.click()
-            page.wait_for_timeout(100)
-            target = page.locator(link.get_attribute("href"))
-            top = target.evaluate("el => el.getBoundingClientRect().top")
-            check(-1 <= top <= 60, f"{link.get_attribute('href')} is {top:.0f}px down after a jump")
+        sketches(page, check)
     page.context.close()
     return check
+
+
+def sketches(page, check):
+    """The sketches at the top lead to their figures."""
+    for link in page.locator("nav[aria-label='Interactive figures'] a").all():
+        link.scroll_into_view_if_needed()
+        link.click()
+        page.wait_for_timeout(100)
+        target = page.locator(link.get_attribute("href"))
+        top = target.evaluate("el => el.getBoundingClientRect().top")
+        check(-1 <= top <= 60, f"{link.get_attribute('href')} is {top:.0f}px down after a jump")
 
 
 def run(job):
@@ -664,8 +752,15 @@ def run(job):
             browser = p.chromium.launch(channel="chrome")
         else:
             browser = p.webkit.launch(executable_path=os.environ.get("WEBKIT_EXECUTABLE"))
-        done = check(browser, name, base, mode, shots)
-        browser.close()
+        try:
+            done = check(browser, name, base, mode, shots)
+        except Error as error:
+            # A missing control stops this page, but not the others.
+            line = next(f for f in reversed(traceback.extract_tb(error.__traceback__)) if "tests/browser" in f.filename)
+            where = f"{Path(line.filename).name}:{line.lineno}"
+            return f"{name} {mode} {check.__name__}", 0, [f"stopped at {where}: {error.message.splitlines()[0]}"]
+        finally:
+            browser.close()
     return done.name, done.passed, done.failed
 
 
@@ -689,6 +784,7 @@ def serve():
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--browser", choices=["chrome", "webkit"])
+    parser.add_argument("--page")
     parser.add_argument("--url")
     parser.add_argument("--shots")
     args = parser.parse_args()
@@ -697,7 +793,12 @@ def main():
     server = None if args.url else serve()
     base = args.url or f"http://localhost:{PORT}"
     browsers = [args.browser] if args.browser else ["chrome", "webkit"]
-    pages = (linear, showcase, xgboost)
+    # Here, as articles.py uses the helpers above.
+    from articles import PAGES
+
+    pages = [p for p in (linear, showcase, xgboost, *PAGES) if args.page in (None, p.__name__)]
+    if not pages:
+        parser.error(f"no page is called {args.page}")
     jobs = [(b, m, page, base, args.shots) for page in pages for m in MODES for b in browsers]
     try:
         with ProcessPoolExecutor(4) as pool:

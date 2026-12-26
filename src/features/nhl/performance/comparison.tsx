@@ -14,6 +14,8 @@ import {
 	type Scores,
 } from "@/features/nhl/performance/results";
 import { cn } from "@/lib/utils";
+import { ink, pencil, primary, rule } from "@/registry/visualization/colors";
+import { Interval } from "@/registry/visualization/interval";
 
 export function Sample({
 	n,
@@ -53,31 +55,22 @@ function Accuracy({ scores, model }: { scores: Scores; model: boolean }) {
 					{percent(scores.accuracy_low)}–{percent(scores.accuracy_high)}
 				</span>
 			</div>
-			<div
-				aria-hidden="true"
-				className={cn(
-					"relative mx-1 h-3",
-					model ? "text-primary" : "text-foreground",
-				)}
-			>
-				<div className="absolute inset-x-0 top-1/2 border-t border-input" />
-				<div className="absolute inset-y-0 left-1/2 border-l border-muted-foreground" />
-				<div
-					className="absolute top-1/2 h-2 -translate-y-1/2 border-x border-current"
-					style={{
-						left: percent(scores.accuracy_low),
-						right: percent(1 - scores.accuracy_high),
-					}}
-				>
-					<div className="absolute inset-x-0 top-1/2 -translate-y-1/2 border-t-2 border-current" />
-				</div>
-				<div
-					className={cn(
-						"absolute top-1/2 size-1.5 -translate-1/2 sm:size-2 bg-current",
-						model && "rounded-full",
-					)}
-					style={{ left: percent(scores.accuracy) }}
-				/>
+			{/* The cells are narrower than a Canvas, so this scales in percentages. */}
+			<div className="mx-1">
+				<svg aria-hidden="true" className="block h-3 w-full overflow-visible">
+					<line x2="100%" y1="6" y2="6" stroke={rule} />
+					<line x1="50%" x2="50%" y2="12" stroke={pencil} />
+					<Interval
+						axis="x"
+						at={6}
+						low={percent(scores.accuracy_low)}
+						high={percent(scores.accuracy_high)}
+						value={percent(scores.accuracy)}
+						color={model ? primary : ink}
+						mark={model ? "dot" : "square"}
+						radius={2.5}
+					/>
+				</svg>
 			</div>
 		</div>
 	);

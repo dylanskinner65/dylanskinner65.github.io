@@ -120,7 +120,10 @@ test("typeset patient choices, disclosure, gains and leaf headers have spoken na
 	const html = renderToStaticMarkup(createElement(Gain));
 	assert.match(html, /<summary[^>]*>Work through the numbers/);
 	assert.match(html, /aria-label="Chest pain, net gain \+0.564"/);
-	assert.equal(html.match(/<th [^>]*aria-label="[^"]+"/g)?.length, 8);
+	// The symbols need a spoken name. The words don't.
+	assert.equal(html.match(/<th [^>]*aria-label="[^"]+"/g)?.length, 4);
+	for (const word of ["Leaf", "Yes", "No", "Parent"])
+		assert.match(html, new RegExp(`<th scope="(col|row)">${word}</th>`));
 	assert.equal(
 		html.match(/<td><span><span class="katex"><span class="katex-mathml">/g)
 			?.length,

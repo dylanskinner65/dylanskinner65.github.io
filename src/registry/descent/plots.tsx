@@ -2,37 +2,39 @@ import { RotateCcw } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { METHODS, type Point, STEPS } from "@/registry/descent/model";
-import { contours, surface, type XY } from "@/registry/descent/terrain";
+import { contours, surface } from "@/registry/descent/terrain";
+import {
+	blue,
+	green,
+	ink,
+	paper,
+	pencil,
+} from "@/registry/visualization/colors";
+import { Canvas, Drawing, Label } from "@/registry/visualization/drawing";
+import { usePress } from "@/registry/visualization/interaction";
+import { Plot } from "@/registry/visualization/plot";
+import { MathLabel } from "@/registry/visualization/plot-label";
+import {
+	clamp,
+	isNarrow,
+	linePath,
+	snap,
+	type XY,
+} from "@/registry/visualization/scale";
 
-const colors = ["var(--foreground)", "var(--primary)", "var(--illustration-3)"];
-const patterns = ["6 5", undefined, "2 5"];
-const paper = "var(--background)";
+/** One line per method, each with its own dash. The marks match in the key. */
+export const styles = [
+	{ color: ink, mark: "dash", dash: "6 5" },
+	{ color: blue, mark: undefined, dash: undefined },
+	{ color: green, mark: "dots", dash: "2 5" },
+] as const;
 const initialAngle = 197;
 
-export function Swatch({ index }: { index: number }) {
-	return (
-		<svg aria-hidden="true" width="22" height="8">
-			<path
-				d="M1 4H21"
-				stroke={colors[index]}
-				strokeDasharray={patterns[index]}
-				strokeWidth={3}
-				strokeLinecap="round"
-			/>
-		</svg>
-	);
-}
-
-interface Props {
+type Props = {
 	paths: Point[][];
 	step: number;
 	hidden: number[];
-	width: number;
-}
-
-function line(points: XY[]) {
-	return points.map(({ x, y }) => `${x.toFixed(2)},${y.toFixed(2)}`).join(" ");
-}
+};
 
 function Traces({
 	points,
@@ -45,28 +47,30 @@ function Traces({
 	hidden: number[];
 	loss?: boolean;
 }) {
+	// A single path has nothing to tell apart, so it gets the solid line.
 	const single = points.length === 1;
+	const style = (i: number) => styles[single ? 1 : i];
 	return (
 		<>
 			{points.map((path, i) => {
 				if (hidden.includes(i)) return null;
-				const shown = line(path.slice(0, step + 1));
+				const shown = linePath(path.slice(0, step + 1));
 				return (
 					<g
 						key={METHODS[i]}
-						stroke={single ? colors[1] : colors[i]}
-						strokeDasharray={single ? undefined : patterns[i]}
+						stroke={style(i).color}
+						strokeDasharray={style(i).dash}
 						strokeWidth={loss ? 2.4 : 3}
 						strokeLinecap="round"
 						strokeLinejoin="round"
 						fill="none"
 					>
 						{loss ? (
-							<polyline opacity=".2" points={line(path)} />
+							<path opacity=".2" d={linePath(path)} />
 						) : (
-							<polyline points={shown} stroke={paper} strokeWidth="5.5" />
+							<path d={shown} stroke={paper} strokeWidth="5.5" />
 						)}
-						<polyline points={shown} />
+						<path d={shown} />
 					</g>
 				);
 			})}
@@ -77,7 +81,7 @@ function Traces({
 						cx={path[step].x}
 						cy={path[step].y}
 						r={(loss ? 6 : 7) - i * 1.7}
-						fill={single ? colors[1] : colors[i]}
+						fill={style(i).color}
 						stroke={paper}
 						strokeWidth="1.6"
 					/>
@@ -87,20 +91,32 @@ function Traces({
 	);
 }
 
-export function Landscape({
+export function Landscape(props: Props & { tilted: boolean }) {
+	return <Canvas>{(width) => <Terrain {...props} width={width} />}</Canvas>;
+}
+
+/** The two valleys, painted on a canvas, with the paths drawn over them. */
+function Terrain({
 	paths,
 	step,
 	hidden,
 	width,
 	tilted,
-}: { tilted: boolean } & Props) {
+}: Props & { tilted: boolean; width: number }) {
 	const [angle, setAngle] = useState(initialAngle);
-	const drag = useRef<{ x: number; angle: number } | null>(null);
 	const ref = useRef<HTMLCanvasElement>(null);
-	const small = width < 500;
+	const small = isNarrow(width);
 	const height = Math.round(
-		Math.max(218, Math.min(paths.length === 1 ? 360 : 342, width * 0.68)),
+		clamp(width * 0.68, 218, paths.length === 1 ? 360 : 342),
 	);
+	const press = usePress({
+		down: (e) => (tilted ? { x: e.clientX, angle } : null),
+		drag(e, from) {
+			const { width } = e.currentTarget.getBoundingClientRect();
+			const turned = ((e.clientX - from.x) * 300) / width;
+			setAngle((Math.round(from.angle - turned) + 3600) % 360);
+		},
+	});
 	const terrain = useMemo(
 		() =>
 			tilted
@@ -138,120 +154,101 @@ export function Landscape({
 	const start = points[0][0],
 		end = points[0][step];
 	const single = paths.length === 1;
-	const left = terrain.project({ x: -19, y: 29, value: 0 }),
-		right = terrain.project({ x: 8, y: 31, value: 0 });
-	const labelX = Math.max(
+	const labelX = clamp(
+		end.x + (end.x > width * 0.58 ? 1 : -1) * (small ? 42 : 68),
 		39,
-		Math.min(
-			width - 39,
-			end.x + (end.x > width * 0.58 ? 1 : -1) * (small ? 42 : 68),
-		),
+		width - 39,
 	);
 	const labelY = Math.min(
 		height - 14,
 		end.y + (!tilted || end.y < height * 0.28 ? 36 : -38),
 	);
+	const size = small ? 12 : 14;
 	return (
 		<div
-			className="relative has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-ring"
+			className="relative has-[>input:focus-visible]:outline-2 has-[>input:focus-visible]:outline-ring"
 			style={{ height }}
 		>
 			<canvas
 				ref={ref}
-				onPointerDown={(e) => {
-					if (!tilted || !e.isPrimary) return;
-					e.preventDefault();
-
-					drag.current = { x: e.clientX, angle };
-					e.currentTarget.setPointerCapture(e.pointerId);
-				}}
-				onPointerMove={(e) => {
-					if (!drag.current || !e.isPrimary) return;
-					const delta = ((e.clientX - drag.current.x) * 300) / width;
-					setAngle((Math.round(drag.current.angle - delta) + 3600) % 360);
-				}}
-				onLostPointerCapture={() => {
-					drag.current = null;
-				}}
-				className={`block size-full text-[var(--illustration-3)] ${tilted ? "cursor-grab touch-pan-y active:cursor-grabbing" : ""}`}
+				className={`block size-full select-none ${tilted ? "cursor-grab touch-pan-y touch-pinch-zoom active:cursor-grabbing" : ""}`}
+				style={{ color: green }}
+				{...press}
 			/>
-			<svg
-				className="pointer-events-none absolute inset-0 size-full"
-				viewBox={`0 0 ${width} ${height}`}
-				role="img"
-				aria-label={
-					tilted
-						? "Gradient descent on a two-valley surface"
-						: "Optimization paths on a contour map of the two valleys"
-				}
-			>
-				<title>{tilted ? "Surface" : "Contours"}</title>
-				<g
-					textAnchor="middle"
-					fill="var(--foreground)"
-					fontSize={small ? 12 : 14}
-					fontWeight={550}
-					stroke={paper}
-					strokeWidth="4"
-					strokeLinejoin="round"
-					paintOrder="stroke"
+			<div className="pointer-events-none absolute inset-0">
+				<Drawing
+					width={width}
+					height={height}
+					label={
+						tilted
+							? "Gradient descent on a two-valley surface"
+							: "Optimization paths on a contour map of the two valleys"
+					}
 				>
-					{!tilted && (
-						<>
-							<text x={left.x} y={left.y}>
-								Shallower valley
-							</text>
-							<text x={right.x} y={right.y}>
-								Deeper valley
-							</text>
-						</>
-					)}
+					{!tilted &&
+						(
+							[
+								["Shallower valley", -19, 29],
+								["Deeper valley", 8, 31],
+							] as const
+						).map(([name, x, y]) => (
+							<Label
+								key={name}
+								{...terrain.project({ x, y, value: 0 })}
+								size={size}
+								halo
+							>
+								{name}
+							</Label>
+						))}
 					{Math.hypot(start.x - end.x, start.y - end.y) > 30 && (
-						<text
+						<Label
 							x={tilted ? start.x + (start.x > width - 68 ? -34 : 34) : start.x}
-							y={Math.min(height - 5, start.y + (tilted ? 6 : 23))}
+							y={Math.min(height - 9, start.y + (tilted ? 2 : 19))}
+							size={size}
+							halo
 						>
 							Start
-						</text>
+						</Label>
 					)}
+					<circle
+						cx={start.x}
+						cy={start.y}
+						r="5"
+						fill={ink}
+						stroke={paper}
+						strokeWidth="2"
+					/>
 					{single && (
 						<>
 							<path
-								d={`M${end.x} ${end.y}L${labelX} ${labelY + (labelY > end.y ? -14 : 8)}`}
-								stroke="var(--primary)"
+								d={`M${end.x} ${end.y}L${labelX} ${labelY + (labelY > end.y ? -10 : 10)}`}
+								stroke={blue}
 								strokeWidth="1.4"
 							/>
-							<text x={labelX} y={labelY} fill="var(--primary)">
-								Step {step}
-							</text>
+							<MathLabel x={labelX} y={labelY} size={size} color={blue} halo>
+								{`Step $${step}$`}
+							</MathLabel>
 						</>
 					)}
-				</g>
-				<circle
-					cx={start.x}
-					cy={start.y}
-					r="5"
-					fill={colors[0]}
-					stroke={paper}
-					strokeWidth="2"
-				/>
-				<Traces points={points} step={step} hidden={hidden} />
-				{single &&
-					points[0]
-						.slice(1, step)
-						.map((p, i) =>
-							(i + 1) % 6 === 0 && i < step - 3 ? (
-								<circle
-									key={`${p.x},${p.y}`}
-									cx={p.x}
-									cy={p.y}
-									r={small ? 2 : 3}
-									fill={colors[1]}
-									stroke={paper}
-								/>
-							) : null,
-						)}
-			</svg>
+					<Traces points={points} step={step} hidden={hidden} />
+					{single &&
+						points[0]
+							.slice(1, step)
+							.map((p, i) =>
+								(i + 1) % 6 === 0 && i < step - 3 ? (
+									<circle
+										key={`${p.x},${p.y}`}
+										cx={p.x}
+										cy={p.y}
+										r={small ? 2 : 3}
+										fill={blue}
+										stroke={paper}
+									/>
+								) : null,
+							)}
+				</Drawing>
+			</div>
 			{tilted && (
 				<>
 					<input
@@ -281,54 +278,49 @@ export function Landscape({
 	);
 }
 
-export function LossPlot({ paths, width, step, hidden }: Props) {
-	const height = width < 500 ? 118 : 156;
-	const x = (i: number) => 30 + ((width - 48) * i) / STEPS;
-	const y = (value: number) => 10 + ((height - 36) * (2.5 - value)) / 10;
-	const points = paths.map((path) =>
-		path.map((p, i) => ({ x: x(i), y: y(p.value) })),
-	);
+const steps = { min: 0, max: STEPS, step: 1 };
+
+/** The value along every path. Pressing it moves to that step. */
+export function LossPlot({
+	paths,
+	step,
+	hidden,
+	select,
+}: Props & { select: (step: number) => void }) {
 	return (
 		<div className="border-t pt-3">
-			<div className="flex items-baseline justify-between gap-2">
+			<div className="mb-2 flex items-baseline justify-between gap-2">
 				<span className="font-serif text-xl italic">Function value</span>
 				<span className="text-xs text-muted-foreground">
 					By step · Lower is better
 				</span>
 			</div>
-			<svg
-				role="img"
-				aria-label="Function value by step"
-				className="my-2 block w-full font-mono text-xs text-muted-foreground"
-				viewBox={`0 0 ${width} ${height}`}
+			<Plot
+				x={{ domain: [0, STEPS], ticks: [0, 45, 90, 135, 180] }}
+				y={{ domain: [-7.5, 2.5], ticks: [2, -1, -4, -7] }}
+				height={[118, 156]}
+				margin={{ top: 10, right: 18, bottom: 26, left: 30 }}
+				label={`Function value over ${STEPS} steps`}
+				pick={(at) => select(snap(at.x, steps))}
 			>
-				<title>Function value over {STEPS} steps</title>
-				{[2, -1, -4, -7].map((v) => (
-					<g key={v}>
-						<path stroke="var(--input)" d={`M30 ${y(v)}H${width - 18}`} />
-						<text fill="currentColor" x="21" textAnchor="end" y={y(v) + 4}>
-							{v}
-						</text>
-					</g>
-				))}
-				{[0, 45, 90, 135, 180].map((i) => (
-					<text
-						key={i}
-						fill="currentColor"
-						x={x(i)}
-						y={height - 9}
-						textAnchor="middle"
-					>
-						{i}
-					</text>
-				))}
-				<path
-					stroke="currentColor"
-					strokeDasharray="2 3"
-					d={`M${x(step)} 5V${height - 24}`}
-				/>
-				<Traces points={points} hidden={hidden} step={step} loss />
-			</svg>
+				{({ x, y, top, bottom }) => (
+					<>
+						<path
+							stroke={pencil}
+							strokeDasharray="2 3"
+							d={`M${x(step)} ${top}V${bottom}`}
+						/>
+						<Traces
+							points={paths.map((path) =>
+								path.map((p, i) => ({ x: x(i), y: y(p.value) })),
+							)}
+							hidden={hidden}
+							step={step}
+							loss
+						/>
+					</>
+				)}
+			</Plot>
 		</div>
 	);
 }

@@ -1,14 +1,16 @@
-import { useState } from "react";
-import { results, testSize } from "@/registry/boosting/model";
-import { FigureFrame } from "@/registry/figure-frame";
+import { FaceComparison } from "@/registry/boosting/faces";
+import { results } from "@/registry/boosting/model";
 import { FigureLinks } from "@/registry/figure-links";
-import { Tex } from "@/registry/tex";
-import { blue, rose } from "@/registry/visualization/colors";
-import { Options } from "@/registry/visualization/controls";
+import {
+	blue,
+	green,
+	paper,
+	rose,
+	rule,
+} from "@/registry/visualization/colors";
 import { LeafWeight, Newton, Taylor } from "@/registry/xgboost/curves";
 import { Gain } from "@/registry/xgboost/gain";
 
-const green = "var(--illustration-3)";
 const sketches = [
 	<g key="steps">
 		<path d="M5 5Q48 81 82 12" strokeWidth={2.2} />
@@ -40,14 +42,7 @@ const sketches = [
 	</g>,
 	<g key="splits">
 		<path d="M44 9v10 M44 29L21 41M44 29L67 41 M23 9L41 19M65 9L47 19" />
-		<rect
-			x={30}
-			y={18}
-			width={28}
-			height={11}
-			rx={3}
-			fill="var(--background)"
-		/>
+		<rect x={30} y={18} width={28} height={11} rx={3} fill={paper} />
 		{[
 			[23, 8],
 			[44, 8],
@@ -84,124 +79,27 @@ const sketches = [
 					height={8}
 					rx={1}
 					stroke="none"
-					fill={i < [7, 6, 4][j] ? color : "var(--input)"}
+					fill={i < [7, 6, 4][j] ? color : rule}
 				/>
 			)),
 		)}
 	</g>,
 ];
-const models = [
-	results[0],
-	{ name: "XGBoost", correct: 61, seconds: 15.1 },
-	results[1],
-];
-const predictions = Array.from({ length: testSize }, (_, i) => i + 1);
+const [forest, boost] = results;
 function Faces() {
-	const [mode, choose] = useState(0);
 	return (
-		<FigureFrame
-			number={5}
-			figureNumber={<Tex>{5}</Tex>}
-			title="Recognizing faces"
-			resetLabel="Reset model comparison"
-			reset={() => choose(0)}
-			caption={
-				mode ? (
-					<>
-						On this split, training XGBoost took about <Tex>{11}</Tex> times as
-						long as training the random forest. The scikit-learn gradient
-						boosting fit took about <Tex>{42}</Tex> times as long as XGBoost.
-					</>
-				) : (
-					<>
-						XGBoost recognized <Tex>{18}</Tex> more faces than gradient boosting
-						and <Tex>{12}</Tex> fewer than the random forest. Switch to training
-						time to compare the cost of fitting each model.
-					</>
-				)
-			}
-			next={{ label: "Back to the first figure", target: 1 }}
-		>
-			<Options
-				label="Model comparison"
-				names={["Test accuracy", "Training time"]}
-				active={mode}
-				select={choose}
-			/>
-			<div className="flex justify-between">
-				<strong>Olivetti faces</strong>
-				<span className="text-muted-foreground">
-					<Tex>{320}</Tex> train · <Tex>{testSize}</Tex> test
-				</span>
-			</div>
-			{models.map(({ name, correct, seconds }, i) => {
-				const color = [blue, green, rose][i];
-				return (
-					<div key={name} className="my-4 border-t pt-3">
-						<div className="flex justify-between items-baseline gap-1 font-semibold">
-							{name}
-							<span className="text-base @xs:text-lg" style={{ color }}>
-								<Tex>
-									{mode
-										? seconds === 636
-											? "10\\,\\mathrm{min}\\;36\\,\\mathrm{s}"
-											: `${seconds}\\,\\mathrm{s}`
-										: `${((correct / testSize) * 100).toFixed(2)}\\%`}
-								</Tex>
-							</span>
-						</div>
-						{mode ? (
-							<div aria-hidden="true" className="my-3 h-3 bg-input">
-								<div
-									className="h-full"
-									style={{
-										background: color,
-										width: `${(100 * seconds) / results[1].seconds}%`,
-									}}
-								/>
-							</div>
-						) : (
-							<div
-								aria-hidden="true"
-								className="my-2 grid grid-cols-20 gap-1 @lg:grid-cols-40"
-							>
-								{predictions.map((n) => (
-									<span
-										key={n}
-										className="aspect-square rounded-xs"
-										style={{
-											background: n <= correct ? color : "var(--input)",
-										}}
-									/>
-								))}
-							</div>
-						)}
-						<div className="text-xs text-muted-foreground">
-							{mode ? (
-								<>
-									<Tex>{seconds}</Tex> seconds per fit
-								</>
-							) : (
-								<>
-									<Tex>{correct}</Tex> correct · <Tex>{testSize - correct}</Tex>{" "}
-									incorrect
-								</>
-							)}
-						</div>
-					</div>
-				);
-			})}
-			<p className="text-xs text-muted-foreground">
-				{mode ? (
-					<>
-						Mean time per fit over <Tex>{7}</Tex> runs in the original
-						notebooks. Bars share a linear scale.
-					</>
-				) : (
-					"Each square represents a test prediction, grouped by outcome. Filled squares count correct answers."
-				)}
-			</p>
-		</FigureFrame>
+		<FaceComparison
+			models={[
+				{ ...forest, color: blue },
+				{ name: "XGBoost", correct: 61, seconds: 15.1, color: green },
+				{ ...boost, color: rose },
+			]}
+			captions={{
+				accuracy:
+					"XGBoost recognized $18$ more faces than gradient boosting and $12$ fewer than the random forest. Switch to training time to compare the cost of fitting each model.",
+				time: "On this split, training XGBoost took about $11$ times as long as training the random forest. The scikit-learn gradient boosting fit took about $42$ times as long as XGBoost.",
+			}}
+		/>
 	);
 }
 
