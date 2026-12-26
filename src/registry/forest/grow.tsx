@@ -7,15 +7,7 @@ import {
 } from "@/registry/forest/model";
 import { Frame } from "@/registry/forest/parts";
 import { useSession } from "@/registry/forest/session";
-import {
-	Branch,
-	Canvas,
-	Drawing,
-	ink,
-	Label,
-	pencil,
-	Token,
-} from "@/registry/tree/drawing";
+import { Branch, Token } from "@/registry/tree/drawing";
 import { curve } from "@/registry/tree/layout";
 import {
 	features,
@@ -24,6 +16,8 @@ import {
 	outcome,
 	yes,
 } from "@/registry/tree/model";
+import { ink, pencil } from "@/registry/visualization/colors";
+import { Canvas, Drawing, Label } from "@/registry/visualization/drawing";
 
 function Leaf({
 	node,

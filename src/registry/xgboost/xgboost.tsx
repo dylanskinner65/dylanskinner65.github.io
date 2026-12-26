@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { Options } from "@/registry/boosting/controls";
 import { results, testSize } from "@/registry/boosting/model";
 import { FigureFrame } from "@/registry/figure-frame";
 import { FigureLinks } from "@/registry/figure-links";
 import { Tex } from "@/registry/tex";
-import { blue, rose } from "@/registry/tree/drawing";
+import { blue, rose } from "@/registry/visualization/colors";
+import { Options } from "@/registry/visualization/controls";
 import { LeafWeight, Newton, Taylor } from "@/registry/xgboost/curves";
 import { Gain } from "@/registry/xgboost/gain";
 

@@ -10,6 +10,7 @@
 		"embed:check": "node scripts/latent/check_parity.mjs",
 		"lint": "biome check .",
 		"lint:fix": "biome check --write --unsafe .",
+		"test:figures": "uv run tests/browser/figures.py",
 		"format": "biome format --write src/",
 		"preview": "vite preview",
 		"prepare": "husky"

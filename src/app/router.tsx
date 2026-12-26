@@ -42,6 +42,14 @@ const Search = lazy(() =>
 const NotFound = lazy(() =>
 	import("@/app/routes/not-found").then((m) => ({ default: m.NotFound })),
 );
+// Vite replaces DEV with false in a build, which drops the import and its chunk.
+const VisualizationShowcase = import.meta.env.DEV
+	? lazy(() =>
+			import("@/app/routes/dev/visualization").then((m) => ({
+				default: m.VisualizationShowcase,
+			})),
+		)
+	: null;
 
 export function AppRouter() {
 	return (
@@ -61,6 +69,12 @@ export function AppRouter() {
 					<Route path="live-nhl/game/:gameId/:slug?" element={<LiveNhl />} />
 					<Route path="search" element={<Search />} />
 					<Route path="lab/latent" element={<LatentLab />} />
+					{VisualizationShowcase && (
+						<Route
+							path="dev/visualization"
+							element={<VisualizationShowcase />}
+						/>
+					)}
 					<Route path="*" element={<NotFound />} />
 				</Route>
 			</Routes>

@@ -1,14 +1,8 @@
 import {
 	Branch,
-	blue,
-	Canvas,
-	Drawing,
 	Key,
-	Label,
 	Mark,
-	pencil,
 	Question,
-	rose,
 	Strand,
 	Tally,
 	Token,
@@ -34,6 +28,8 @@ import {
 	patients,
 	yes,
 } from "@/registry/tree/model";
+import { blue, pencil, rose } from "@/registry/visualization/colors";
+import { Canvas, Drawing, Label } from "@/registry/visualization/drawing";
 
 /** The Chest pain tree just after one patient has been added. */
 export function AddPatient({ id }: { id: number }) {

@@ -9,21 +9,11 @@ import {
 } from "@/registry/forest/model";
 import { Frame, Steps } from "@/registry/forest/parts";
 import { useSession } from "@/registry/forest/session";
-import {
-	Branch,
-	blue,
-	Canvas,
-	Drawing,
-	ink,
-	Key,
-	Label,
-	Mark,
-	pencil,
-	rose,
-	Token,
-} from "@/registry/tree/drawing";
+import { Branch, Key, Mark, Token } from "@/registry/tree/drawing";
 import { curve } from "@/registry/tree/layout";
 import { newPatient, outcome } from "@/registry/tree/model";
+import { blue, ink, pencil, rose } from "@/registry/visualization/colors";
+import { Canvas, Drawing, Label } from "@/registry/visualization/drawing";
 
 function MiniTree({
 	root,

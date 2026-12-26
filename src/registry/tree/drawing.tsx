@@ -4,7 +4,6 @@ import {
 	useEffectEvent,
 	useLayoutEffect,
 	useRef,
-	useState,
 } from "react";
 import {
 	type Box,
@@ -13,103 +12,11 @@ import {
 	type XY,
 } from "@/registry/tree/layout";
 import type { Patient } from "@/registry/tree/model";
+import { blue, ink, pencil, rose } from "@/registry/visualization/colors";
+import { Label } from "@/registry/visualization/drawing";
 
 // Colour and shape always mean the outcome: a rose circle had a heart attack,
 // a blue square did not. Questions, Yes/No labels and traced routes are ink.
-export const ink = "var(--foreground)";
-export const pencil = "var(--muted-foreground)";
-export const rule = "var(--input)";
-export const rose = "var(--illustration-4)";
-export const blue = "var(--illustration-1)";
-
-/** Draw at the measured width, so text stays the same size on every screen. */
-export function Canvas({
-	max,
-	children,
-}: {
-	max?: number;
-	children: (width: number) => ReactNode;
-}) {
-	const ref = useRef<HTMLDivElement>(null);
-	const [width, setWidth] = useState(0);
-	useLayoutEffect(() => {
-		const el = ref.current;
-		if (!el) return;
-		setWidth(el.clientWidth);
-		const resize = new ResizeObserver(() => setWidth(el.clientWidth));
-		resize.observe(el);
-		return () => resize.disconnect();
-	}, []);
-	return (
-		<div
-			ref={ref}
-			className="relative mx-auto w-full"
-			style={{ maxWidth: max }}
-		>
-			{/* The column can measure near zero before its styles settle. */}
-			{width >= 200 && children(width)}
-		</div>
-	);
-}
-
-export function Drawing({
-	width,
-	height,
-	label,
-	children,
-}: {
-	width: number;
-	height: number;
-	label: string;
-	children: ReactNode;
-}) {
-	return (
-		<svg
-			role="img"
-			aria-label={label}
-			viewBox={`0 0 ${width} ${height}`}
-			className="block w-full overflow-visible"
-			style={{ height }}
-		>
-			{children}
-		</svg>
-	);
-}
-
-export function Label({
-	x,
-	y,
-	size = 13,
-	anchor = "middle",
-	color = ink,
-	weight = 500,
-	mono,
-	children,
-}: {
-	x: number;
-	y: number;
-	size?: number;
-	anchor?: "start" | "middle" | "end";
-	color?: string;
-	weight?: number;
-	mono?: boolean;
-	children: ReactNode;
-}) {
-	return (
-		<text
-			x={x}
-			y={y}
-			fontSize={size}
-			fontWeight={weight}
-			fill={color}
-			textAnchor={anchor}
-			dominantBaseline="central"
-			className={mono ? "font-mono" : undefined}
-		>
-			{children}
-		</text>
-	);
-}
 
 /** The outcome mark. An unknown outcome is a dashed diamond, so it reads as neither. */
 export function Mark({
@@ -318,9 +225,6 @@ export function Key({
 		</div>
 	);
 }
-
-export const calm = () =>
-	window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Moves its children along a path once, then calls `done`. */
 export function Traveler({

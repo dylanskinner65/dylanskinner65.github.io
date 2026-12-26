@@ -3,17 +3,8 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
 	Branch,
-	blue,
-	Canvas,
-	calm,
-	Drawing,
-	ink,
-	Label,
 	Mark,
-	pencil,
 	Question,
-	rose,
-	rule,
 	Strand,
 	Token,
 	Traveler,
@@ -26,6 +17,9 @@ import {
 	patients,
 	yes,
 } from "@/registry/tree/model";
+import { blue, ink, pencil, rose, rule } from "@/registry/visualization/colors";
+import { Canvas, Drawing, Label } from "@/registry/visualization/drawing";
+import { calm } from "@/registry/visualization/interaction";
 
 const total = patients.length;
 const people = (n: number) => `${n} ${n === 1 ? "patient" : "patients"}`;

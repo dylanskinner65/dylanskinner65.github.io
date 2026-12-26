@@ -1,18 +1,11 @@
 import type { TreeNode } from "@/registry/forest/model";
 import { Frame, Steps } from "@/registry/forest/parts";
 import { useSession } from "@/registry/forest/session";
-import {
-	Branch,
-	Canvas,
-	Drawing,
-	Key,
-	Label,
-	pencil,
-	rule,
-	Token,
-} from "@/registry/tree/drawing";
+import { Branch, Key, Token } from "@/registry/tree/drawing";
 import { curve } from "@/registry/tree/layout";
 import { names, patients } from "@/registry/tree/model";
+import { pencil, rule } from "@/registry/visualization/colors";
+import { Canvas, Drawing, Label } from "@/registry/visualization/drawing";
 
 export function Sample({ root }: { root: TreeNode }) {
 	const {

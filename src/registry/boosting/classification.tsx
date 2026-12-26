@@ -1,22 +1,22 @@
 import { useState } from "react";
-import { Legend, Options, Stepper } from "@/registry/boosting/controls";
+import { Stepper } from "@/registry/boosting/controls";
 import {
 	results,
 	samples,
 	testSize,
 	trainAdaBoost,
 } from "@/registry/boosting/model";
-import { fmt, primary } from "@/registry/boosting/plot";
+import { fmt } from "@/registry/boosting/plot";
 import { FigureFrame } from "@/registry/figure-frame";
 import {
-	Canvas,
-	Drawing,
 	ink,
-	Label,
 	pencil,
+	primary,
 	rose,
 	rule,
-} from "@/registry/tree/drawing";
+} from "@/registry/visualization/colors";
+import { Legend, Options } from "@/registry/visualization/controls";
+import { Canvas, Drawing, Label } from "@/registry/visualization/drawing";
 
 const rounds = trainAdaBoost();
 export function Weights() {

@@ -1,0 +1,5 @@
+/* A plot label sets its own size. Posts may size the rest of a figure's
+   maths (.my-article > figure .katex), and that must not reach the ticks. */
+.plot-label .katex {
+	font-size: 1em !important;
+}

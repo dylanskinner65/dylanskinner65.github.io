@@ -4,9 +4,6 @@ import { Button } from "@/components/ui/button";
 import { BranchLabels, Leaf } from "@/registry/tree/diagrams";
 import {
 	Branch,
-	Canvas,
-	calm,
-	Drawing,
 	Key,
 	Question,
 	Token,
@@ -29,6 +26,8 @@ import {
 	patients,
 	yes,
 } from "@/registry/tree/model";
+import { Canvas, Drawing } from "@/registry/visualization/drawing";
+import { calm } from "@/registry/visualization/interaction";
 
 const everyone = [...patients, newPatient];
 const members = [0, 1, 2].map((leaf) =>

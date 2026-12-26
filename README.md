@@ -18,6 +18,7 @@ npm run dev          # local dev server
 npm run build        # typecheck + production build into dist/
 npm run lint         # Biome: format, lint, design-system and structure rules
 node --test tests/*.test.mjs
+npm run test:figures # figure components in Chrome and WebKit, zoomed too (needs uv)
 npm run embed        # rebuild the latent-space map after editing src/content (needs uv)
 ```
 
@@ -42,6 +43,7 @@ src/
     ui/                  shadcn primitives with the house variants (see DESIGN.md)
     theme-provider.tsx   light/dark theme
   registry/              house components (Prose, RowList, PageHeader, …), to be published as a shadcn registry
+    visualization/       plots, labels, controls and interaction for figures
   hooks/                 hooks shared across features
   lib/                   shared helpers: content loading, formatting, Supabase client, cn()
   types/                 ambient types (the virtual content index)
@@ -56,7 +58,7 @@ public/
 deploy/                  container image, Caddy config, redirects, home-server units
 lint/design/             Biome GritQL rules for the design system, with fixtures
 scripts/latent/          builds the latent-space map from src/content
-tests/                   node:test suites
+tests/                   node:test suites; browser/ holds the figure checks
 ```
 
 ### Rules

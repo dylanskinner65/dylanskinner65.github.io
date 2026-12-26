@@ -3,7 +3,8 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import data from "@/registry/forest/digits.json";
 import { Frame } from "@/registry/forest/parts";
-import { Canvas, Drawing, Label, pencil, rule } from "@/registry/tree/drawing";
+import { pencil, rule } from "@/registry/visualization/colors";
+import { Canvas, Drawing, Label } from "@/registry/visualization/drawing";
 
 const { images, size } = data;
 const total = images[0].predictions.length;

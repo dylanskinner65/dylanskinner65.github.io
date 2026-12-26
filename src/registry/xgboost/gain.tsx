@@ -1,10 +1,10 @@
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
-import { Legend, Options } from "@/registry/boosting/controls";
 import { FigureFrame } from "@/registry/figure-frame";
 import { Tex } from "@/registry/tex";
-import { blue, rose } from "@/registry/tree/drawing";
-import { fmt, Slider, signed } from "@/registry/xgboost/math";
+import { blue, rose } from "@/registry/visualization/colors";
+import { Legend, Options, Slider } from "@/registry/visualization/controls";
+import { fmt, signed } from "@/registry/visualization/format";
 import { compareSplits, type Split } from "@/registry/xgboost/model";
 import { SplitTree } from "@/registry/xgboost/tree";
 

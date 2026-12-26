@@ -1,14 +1,5 @@
 import { useState } from "react";
-import {
-	Canvas,
-	Drawing,
-	Key,
-	Label,
-	pencil,
-	Question,
-	Strand,
-	Token,
-} from "@/registry/tree/drawing";
+import { Key, Question, Strand, Token } from "@/registry/tree/drawing";
 import { Caption, Heading, Toggle } from "@/registry/tree/figure-parts";
 import { splitLayout } from "@/registry/tree/layout";
 import {
@@ -21,6 +12,8 @@ import {
 	split,
 	yes,
 } from "@/registry/tree/model";
+import { pencil } from "@/registry/visualization/colors";
+import { Canvas, Drawing, Label } from "@/registry/visualization/drawing";
 
 const three = (value: number) => value.toFixed(3);
 

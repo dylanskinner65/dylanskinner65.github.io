@@ -1,5 +1,6 @@
 import { ArrowDown } from "lucide-react";
-import { blue, Mark, rose } from "@/registry/tree/drawing";
+import { Mark } from "@/registry/tree/drawing";
+import { blue, rose } from "@/registry/visualization/colors";
 
 function point(x: number, y: number, n: number, r = 4) {
 	return (
