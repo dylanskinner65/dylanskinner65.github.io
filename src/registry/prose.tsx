@@ -165,80 +165,87 @@ function figureBlock<View extends string>(
 // Each height is slightly less than the final one, so font swaps on a cold
 // WebKit load keep the linked heading below the top of the viewport.
 const DescentBlock = figureBlock<DescentView>(DescentFigure, {
-	surface: { id: "figure-1", height: "h-[35rem] sm:h-[37.25rem]" },
+	surface: { id: "figure-1", height: "h-[37.25rem] sm:h-[40.75rem]" },
 	momentum: {
 		id: "figure-2",
-		height: "h-[36.5rem] sm:h-[38rem] lg:h-[36.75rem]",
+		height: "h-[40rem] sm:h-[42rem] lg:h-[40.25rem]",
 	},
 	compare: {
 		id: "figure-3",
-		height: "h-[55rem] sm:h-[56rem] lg:h-[52.75rem]",
+		height: "h-[57.25rem] sm:h-[58.5rem] lg:h-[57rem]",
 	},
 });
 
 const KdeBlock = figureBlock<KdeView>(Kde, {
-	index: { height: "h-28 md:h-32" },
-	histogram: { id: "figure-1", height: "h-[35rem] md:h-[37rem]" },
-	build: { id: "figure-2", height: "h-[35rem] md:h-[37rem]" },
-	bandwidth: { id: "figure-3", height: "h-[43rem] md:h-[41rem]" },
+	index: { height: "h-[6.5rem] md:h-[7.5rem]" },
+	histogram: {
+		id: "figure-1",
+		height: "h-[37.25rem] max-[374px]:h-[40rem] lg:h-[34.25rem]",
+	},
+	build: {
+		id: "figure-2",
+		height: "h-[34.25rem] md:h-[35.25rem] lg:h-[33.75rem]",
+	},
+	bandwidth: { id: "figure-3", height: "h-[43rem] md:h-[40rem]" },
 });
 
 const TreeBlock = figureBlock<TreeView>(Tree, {
-	index: { height: "h-28 md:h-32" },
-	"patient-1": { inline: true, height: "h-56" },
-	"patient-2": { inline: true, height: "h-48" },
-	"patient-3": { inline: true, height: "h-48" },
-	sort: { inline: true, height: "h-[26rem] md:h-[22.5rem]" },
-	male: { inline: true, height: "h-56" },
-	smokes: { inline: true, height: "h-56" },
-	exercises: { inline: true, height: "h-56" },
-	gini: { id: "figure-1", height: "h-[40.5rem] md:h-[36rem]" },
-	"first-split": { inline: true, height: "h-40" },
-	"second-male": { inline: true, height: "h-72" },
-	"second-smokes": { inline: true, height: "h-72" },
-	"second-exercises": { inline: true, height: "h-72" },
-	final: { inline: true, height: "h-[16.5rem]" },
-	trace: { id: "figure-2", height: "h-[38.5rem] md:h-[37.25rem]" },
-	overfit: { id: "figure-3", height: "h-[40rem] md:h-[38rem]" },
+	index: { height: "h-[6.5rem] md:h-[7.5rem]" },
+	"patient-1": { inline: true, height: "h-[14.5rem]" },
+	"patient-2": { inline: true, height: "h-[11.25rem]" },
+	"patient-3": { inline: true, height: "h-[11.25rem]" },
+	sort: { inline: true, height: "h-[25.75rem] sm:h-[24.5rem] lg:h-[22.25rem]" },
+	male: { inline: true, height: "h-[13.25rem]" },
+	smokes: { inline: true, height: "h-[13.25rem]" },
+	exercises: { inline: true, height: "h-[13.25rem]" },
+	gini: { id: "figure-1", height: "h-[48rem] sm:h-[49.25rem]" },
+	"first-split": { inline: true, height: "h-[9.75rem]" },
+	"second-male": { inline: true, height: "h-[17.25rem]" },
+	"second-smokes": { inline: true, height: "h-[17.25rem]" },
+	"second-exercises": { inline: true, height: "h-[17.25rem]" },
+	final: { inline: true, height: "h-[16.25rem]" },
+	trace: { id: "figure-2", height: "h-[37.75rem] sm:h-[36.75rem]" },
+	overfit: {
+		id: "figure-3",
+		height: "h-[42rem] sm:h-[44.25rem] lg:h-[41.75rem]",
+	},
 });
 
 const ForestBlock = figureBlock<ForestView>(Forest, {
-	index: { height: "h-24 md:h-32" },
+	index: { height: "h-[6.25rem] md:h-[7.25rem]" },
 	sample: {
 		id: "figure-1",
-		height: "h-[38rem] md:h-[35.75rem] lg:h-[34.5rem]",
+		height: "h-[37.5rem] sm:h-[36.25rem] lg:h-[35rem]",
 	},
-	grow: { id: "figure-2", height: "h-[40.5rem] md:h-[38.75rem]" },
-	vote: { id: "figure-3", height: "h-[35.5rem] md:h-[36rem]" },
-	oob: { id: "figure-4", height: "h-[36rem] md:h-[36.5rem] lg:h-[35rem]" },
-	digits: { id: "figure-5", height: "h-[38rem] md:h-[37.5rem] lg:h-[36rem]" },
+	grow: { id: "figure-2", height: "h-[40.75rem] sm:h-[39rem]" },
+	vote: { id: "figure-3", height: "h-[38.5rem]" },
+	oob: { id: "figure-4", height: "h-[36rem] lg:h-[35rem]" },
+	digits: { id: "figure-5", height: "h-[37.5rem] lg:h-[35.75rem]" },
 });
 
 const BoostingBlock = figureBlock<BoostingView>(Boosting, {
-	index: { height: "h-24 md:h-32" },
-	residuals: { id: "figure-1", height: "h-[40rem] md:h-[39.5rem]" },
-	ensemble: { id: "figure-2", height: "h-[41rem] md:h-[39.25rem]" },
-	rate: { id: "figure-3", height: "h-[43.5rem] md:h-[43.25rem]" },
-	weights: { id: "figure-4", height: "h-[38.5rem] md:h-[37rem]" },
-	faces: { id: "figure-5", height: "h-[40.5rem] md:h-[34.75rem]" },
+	index: { height: "h-[6.25rem] md:h-[7.25rem]" },
+	residuals: { id: "figure-1", height: "h-[39rem]" },
+	ensemble: { id: "figure-2", height: "h-[40.5rem] lg:h-[39.25rem]" },
+	rate: { id: "figure-3", height: "h-[43.25rem]" },
+	weights: { id: "figure-4", height: "h-[38rem] lg:h-[36.5rem]" },
+	faces: { id: "figure-5", height: "h-[39.75rem] sm:h-[33rem] lg:h-[34rem]" },
 });
 
 const XGBoostBlock = figureBlock<XGBoostView>(XGBoost, {
-	index: { height: "h-[6.375rem] md:h-[7.5rem]" },
+	index: { height: "h-[6.25rem] md:h-[7.25rem]" },
 	newton: {
 		id: "figure-1",
-		height: "h-[37rem] max-[350px]:h-[38rem] md:h-[39rem] lg:h-[37.5rem]",
+		height: "h-[37.75rem] max-[350px]:h-[39rem] sm:h-[39.25rem] lg:h-[38rem]",
 	},
-	taylor: {
-		id: "figure-2",
-		height: "h-[42rem] max-[350px]:h-[43.5rem] lg:h-[41.5rem]",
+	taylor: { id: "figure-2", height: "h-[41.75rem] max-[350px]:h-[43rem]" },
+	leaf: { id: "figure-3", height: "h-[44.75rem] sm:h-[46rem] lg:h-[44.75rem]" },
+	gain: {
+		id: "figure-4",
+		height:
+			"h-[97.25rem] max-[350px]:h-[100rem] sm:h-[94.75rem] lg:h-[92.5rem]",
 	},
-	leaf: {
-		id: "figure-3",
-		height: "h-[45rem] max-[375px]:h-[46rem] md:h-[46rem] lg:h-[44.5rem]",
-	},
-	gain: { id: "figure-4", height: "h-[97.5rem] lg:h-[94rem]" },
-	faces: { id: "figure-5", height: "h-[51rem] sm:h-[42rem]" },
+	faces: { id: "figure-5", height: "h-[49.5rem] sm:h-[40rem] lg:h-[41.5rem]" },
 });
 
 const LinearBlock = figureBlock<LinearView>(Linear, {

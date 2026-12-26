@@ -17,15 +17,27 @@ import {
 	teal,
 } from "@/registry/visualization/colors";
 import {
+	BarOptions,
 	Legend,
 	Options,
 	Readouts,
 	Slider,
+	StepArrow,
 	Stepper,
 } from "@/registry/visualization/controls";
-import { Canvas, Clip, Drawing, Label } from "@/registry/visualization/drawing";
+import {
+	Canvas,
+	Clip,
+	Drawing,
+	Label,
+	MathLabel,
+} from "@/registry/visualization/drawing";
 import { fmt, signed } from "@/registry/visualization/format";
-import { DragHandle, Inspector } from "@/registry/visualization/interaction";
+import {
+	DragHandle,
+	DragPoints,
+	Inspector,
+} from "@/registry/visualization/interaction";
 import { Plot } from "@/registry/visualization/plot";
 import { PlotLabel, PlotTooltip } from "@/registry/visualization/plot-label";
 import {
@@ -491,6 +503,166 @@ function DrawFreely() {
 	);
 }
 
+const spots = [1.5, 4, 4.8, 8];
+const places = { min: 0, max: 10, step: 0.01 };
+
+function MovePoints() {
+	const [points, setPoints] = useState(spots);
+	const mean = points.reduce((a, b) => a + b) / points.length;
+	const gap = Math.sqrt(
+		points.reduce((sum, p) => sum + (p - mean) ** 2, 0) / points.length,
+	);
+	return (
+		<FigureFrame
+			number={6}
+			title="Move several points"
+			resetLabel="Reset points"
+			reset={() => setPoints(spots)}
+			caption="DragPoints takes the nearest point, so two can sit closer than a fingertip. Arrow keys move one by $0.1$, or by $0.01$ with Shift. Captions and labels can hold maths between dollar signs."
+		>
+			<Plot
+				x={{ domain: [-0.4, 10.4], ticks: [0, 2, 4, 6, 8, 10] }}
+				y={{ domain: [0, 1], ticks: [] }}
+				margin={{ left: 12, bottom: 34 }}
+				height={[150, 180]}
+				label={`Points at ${points.map((p) => fmt(p, 2)).join(", ")}, with a mean of ${fmt(mean, 2)}.`}
+				overlay={(frame) => (
+					<>
+						<PlotLabel
+							frame={frame}
+							x={frame.x(mean)}
+							y={frame.top + 8}
+							color={blue}
+							halo
+						>
+							{`Mean $${fmt(mean, 2)}$`}
+						</PlotLabel>
+						<DragPoints
+							frame={frame}
+							y={0.12}
+							values={points}
+							name={(i) => `Point ${i + 1}`}
+							color={primary}
+							arrow={0.1}
+							onChange={(i, v) =>
+								setPoints(points.map((p, j) => (i === j ? v : p)))
+							}
+							{...places}
+						/>
+					</>
+				)}
+			>
+				{({ x, y, top, bottom }) => (
+					<>
+						<rect
+							x={x(mean - gap)}
+							y={y(0.6)}
+							width={x(2 * gap) - x(0)}
+							height={bottom - y(0.6)}
+							fill={blue}
+							fillOpacity={0.12}
+						/>
+						<path
+							d={`M${x(mean)} ${top + 18}V${bottom}`}
+							stroke={blue}
+							strokeWidth={2}
+							strokeDasharray="6 5"
+						/>
+					</>
+				)}
+			</Plot>
+			<Readouts
+				items={[
+					["Mean $\\bar x$", fmt(mean, 2), blue],
+					["Spread $\\sigma$", fmt(gap, 2), blue],
+				]}
+			/>
+		</FigureFrame>
+	);
+}
+
+const numbers = Array.from({ length: 12 }, (_, i) => i + 1);
+const groups = [
+	{ name: "Even", value: 1 / 2, has: (n: number) => n % 2 === 0 },
+	{
+		name: "Prime",
+		value: 5 / 12,
+		has: (n: number) => /^(2|3|5|7|11)$/.test(`${n}`),
+	},
+	{
+		name: "Square",
+		value: 1 / 4,
+		has: (n: number) => Number.isInteger(n ** 0.5),
+	},
+];
+
+function CompareChoices() {
+	const [active, select] = useState(0);
+	const { name, has } = groups[active];
+	return (
+		<FigureFrame
+			number={7}
+			title="Compare choices by a number"
+			resetLabel="Reset group"
+			reset={() => select(0)}
+			caption="BarOptions, and StepArrow to move through the same choices. MathLabel is a PlotLabel that a mark can carry with it inside a Drawing."
+		>
+			<div className="flex items-center justify-center gap-3">
+				<StepArrow
+					to="previous"
+					label="Previous group"
+					disabled={active === 0}
+					onClick={() => select(active - 1)}
+				/>
+				<Legend items={[[green, `${name} numbers`, "dot"]]} />
+				<StepArrow
+					to="next"
+					label="Next group"
+					disabled={active === groups.length - 1}
+					onClick={() => select(active + 1)}
+				/>
+			</div>
+			<Canvas max={520}>
+				{(width) => (
+					<Drawing
+						width={width}
+						height={112}
+						label={`${name} numbers from 1 to 12: ${numbers.filter(has).join(", ")}.`}
+					>
+						{numbers.map((n, i) => {
+							const x = ((i % 6) + 0.5) * (width / 6),
+								y = i < 6 ? 30 : 82;
+							return (
+								<g key={n}>
+									<circle
+										cx={x}
+										cy={y}
+										r={17}
+										fill={has(n) ? green : "none"}
+										stroke={has(n) ? green : rule}
+									/>
+									<MathLabel x={x} y={y} color={has(n) ? paper : pencil}>
+										{n}
+									</MathLabel>
+								</g>
+							);
+						})}
+					</Drawing>
+				)}
+			</Canvas>
+			<BarOptions
+				label="Share of the numbers"
+				hint="Out of twelve"
+				items={groups}
+				valueName="share"
+				domain={[0, 0.6]}
+				active={active}
+				select={select}
+			/>
+		</FigureFrame>
+	);
+}
+
 /** Matches the frame that prose gives a figure in a post. */
 function Demo({ number, children }: { number: number; children: ReactNode }) {
 	return (
@@ -522,13 +694,19 @@ export function VisualizationShowcase() {
 					under Figures. This page isn’t in the production build.
 				</p>
 			</header>
-			{[PressCurve, DragLine, InspectBars, StepSums, DrawFreely].map(
-				(Figure, i) => (
-					<Demo key={Figure.name} number={i + 1}>
-						<Figure />
-					</Demo>
-				),
-			)}
+			{[
+				PressCurve,
+				DragLine,
+				InspectBars,
+				StepSums,
+				DrawFreely,
+				MovePoints,
+				CompareChoices,
+			].map((Figure, i) => (
+				<Demo key={Figure.name} number={i + 1}>
+					<Figure />
+				</Demo>
+			))}
 		</div>
 	);
 }

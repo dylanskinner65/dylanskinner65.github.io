@@ -201,10 +201,7 @@ export function Paths() {
 				active={method}
 				select={choose}
 			/>
-			<Legend
-				items={inks.map((color, i) => [color, beta(i)])}
-				renderLabel={(label) => <Tex>{label}</Tex>}
-			/>
+			<Legend items={inks.map((color, i) => [color, `$${beta(i)}$`])} />
 			<Plot
 				x={{ domain: [0, 5], ticks: [0, 1, 2, 3, 4, 5] }}
 				y={{ domain: [-1.95, 2.6], ticks: [-1, 0, 1, 2] }}

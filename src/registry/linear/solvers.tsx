@@ -144,13 +144,12 @@ export function Solvers() {
 				)}
 			</Scatter>
 			<Readouts
-				renderLabel={copied ? (label) => <Tex>{label}</Tex> : undefined}
 				items={
 					copied
 						? [
-								["\\beta_1", fmt(weights[1]), green],
-								["\\beta_2", fmt(weights[2]), green],
-								["\\mathrm{RSS}", fmt(rssPair(weights)), ink],
+								["$\\beta_1$", fmt(weights[1]), green],
+								["$\\beta_2$", fmt(weights[2]), green],
+								["$\\mathrm{RSS}$", fmt(rssPair(weights)), ink],
 							]
 						: [
 								["Normal equations RSS", fmt(rss(ols)), green],
