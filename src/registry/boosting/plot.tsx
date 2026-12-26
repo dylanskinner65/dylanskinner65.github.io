@@ -1,17 +1,15 @@
 import { lastRound, observed } from "@/registry/boosting/model";
 import { useBoosting } from "@/registry/boosting/session";
 import {
-	Canvas,
-	Drawing,
 	ink,
-	Label,
+	paper,
 	pencil,
+	primary,
 	rose,
 	rule,
-} from "@/registry/tree/drawing";
+} from "@/registry/visualization/colors";
+import { Canvas, Drawing, Label } from "@/registry/visualization/drawing";
 
-export const primary = "var(--primary)";
-const paper = "var(--background)";
 type Series = { values: number[]; color: string; dashed?: boolean };
 export const fmt = (v: number, digits = 2) =>
 	v.toFixed(digits).replace("-", "−");

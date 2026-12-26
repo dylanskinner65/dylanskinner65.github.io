@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Legend, Options, Stepper } from "@/registry/boosting/controls";
+import { Stepper } from "@/registry/boosting/controls";
 import {
 	baseline,
 	lastRound,
@@ -7,10 +7,11 @@ import {
 	rates,
 	train,
 } from "@/registry/boosting/model";
-import { ErrorPlot, FitPlot, fmt, primary } from "@/registry/boosting/plot";
+import { ErrorPlot, FitPlot, fmt } from "@/registry/boosting/plot";
 import { useBoosting } from "@/registry/boosting/session";
 import { FigureFrame } from "@/registry/figure-frame";
-import { ink, pencil, rose } from "@/registry/tree/drawing";
+import { ink, pencil, primary, rose } from "@/registry/visualization/colors";
+import { Legend, Options } from "@/registry/visualization/controls";
 
 const runs = rates.map(train);
 const reference = runs[rates.indexOf(baseline)];

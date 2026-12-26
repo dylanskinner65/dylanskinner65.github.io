@@ -1,0 +1,526 @@
+import { type ReactNode, useState } from "react";
+import { useDocumentMeta } from "@/hooks/use-document-meta";
+import { FigureFrame } from "@/registry/figure-frame";
+import { Tex } from "@/registry/tex";
+import {
+	blue,
+	gold,
+	green,
+	ink,
+	orange,
+	paper,
+	pencil,
+	primary,
+	purple,
+	rose,
+	rule,
+	teal,
+} from "@/registry/visualization/colors";
+import {
+	Legend,
+	Options,
+	Readouts,
+	Slider,
+	Stepper,
+} from "@/registry/visualization/controls";
+import { Canvas, Clip, Drawing, Label } from "@/registry/visualization/drawing";
+import { fmt, signed } from "@/registry/visualization/format";
+import { DragHandle, Inspector } from "@/registry/visualization/interaction";
+import { Plot } from "@/registry/visualization/plot";
+import { PlotLabel, PlotTooltip } from "@/registry/visualization/plot-label";
+import {
+	clamp,
+	curvePath,
+	isNarrow,
+	linePath,
+	snap,
+} from "@/registry/visualization/scale";
+
+const functions = [
+	{
+		name: "Square",
+		f: (x: number) => x ** 2 / 2,
+		slope: (x: number) => x,
+		tex: "f(x)=\\tfrac12x^2",
+	},
+	{
+		name: "Cosine",
+		f: (x: number) => 2 - 2 * Math.cos(x),
+		slope: (x: number) => 2 * Math.sin(x),
+		tex: "f(x)=2-2\\cos x",
+	},
+];
+const point = { min: -2.5, max: 2.5, step: 0.05 };
+
+function PressCurve() {
+	const [choice, choose] = useState(0);
+	const [at, move] = useState(1.5);
+	const { f, slope, tex } = functions[choice];
+	const tangent = (x: number) => f(at) + slope(at) * (x - at);
+	return (
+		<FigureFrame
+			number={1}
+			title="Press, tap or drag a curve"
+			resetLabel="Reset tangent"
+			reset={() => {
+				choose(0);
+				move(1.5);
+			}}
+			caption={
+				<>
+					Plot, Options, Legend, Readouts and Slider. The slider and the plot
+					set the same value, so the figure works with a keyboard. The curve is{" "}
+					<Tex>{tex}</Tex>.
+				</>
+			}
+		>
+			<Options
+				label="Function"
+				names={functions.map((f) => f.name)}
+				active={choice}
+				select={choose}
+			/>
+			<Legend
+				items={[
+					[ink, "Function"],
+					[blue, "Tangent", "dash"],
+				]}
+			/>
+			<Plot
+				x={{ domain: [-3, 3], ticks: [-3, -2, -1, 0, 1, 2, 3], title: "Input" }}
+				y={{ domain: [-1, 5], ticks: [-1, 0, 1, 2, 3, 4, 5] }}
+				label={`At ${fmt(at, 2)} the function is ${fmt(f(at), 2)} and its slope is ${fmt(slope(at), 2)}.`}
+				pick={(p) => move(snap(p.x, point))}
+			>
+				{({ x, y, top, bottom }) => (
+					<>
+						<path
+							d={curvePath(-3, 3, x, (v) => y(f(v)), top, bottom)}
+							fill="none"
+							stroke={ink}
+							strokeWidth={2.6}
+						/>
+						<path
+							d={curvePath(-3, 3, x, (v) => y(tangent(v)), top, bottom)}
+							fill="none"
+							stroke={blue}
+							strokeWidth={2.6}
+							strokeDasharray="6 5"
+						/>
+						<circle
+							cx={x(at)}
+							cy={y(f(at))}
+							r={5.5}
+							fill={ink}
+							stroke={paper}
+							strokeWidth={1.5}
+						/>
+					</>
+				)}
+			</Plot>
+			<Readouts
+				items={[
+					["Input", fmt(at, 2), ink],
+					["Value", fmt(f(at), 2), ink],
+					["Slope", signed(slope(at), 2), blue],
+				]}
+			/>
+			<Slider
+				label={
+					<>
+						Input <Tex>x</Tex>
+					</>
+				}
+				name="Input x"
+				value={at}
+				onChange={move}
+				{...point}
+			/>
+		</FigureFrame>
+	);
+}
+
+const data = [
+	2.1, 1.4, 3.6, 3.1, 4.9, 4.2, 6.4, 5.3, 7.7, 6.9, 8.8, 8.1, 9.3,
+].map((y, i) => ({ x: 0.5 + i * 0.75, y }));
+const ends = { min: 0, max: 10, step: 0.1 };
+
+function DragLine() {
+	const [from, setFrom] = useState(3);
+	const [to, setTo] = useState(8);
+	const line = (x: number) => from + ((to - from) * x) / 10;
+	const error = data.reduce((sum, p) => sum + (p.y - line(p.x)) ** 2, 0);
+	return (
+		<FigureFrame
+			number={2}
+			title="Drag a handle"
+			resetLabel="Reset line"
+			reset={() => {
+				setFrom(3);
+				setTo(8);
+			}}
+			caption="Two DragHandles in a Plot overlay. Each one is a 44px target with a name, a value and arrow keys. Clip cuts the marks off at the edge of the data area."
+		>
+			<Legend
+				items={[
+					[ink, "Data", "dot"],
+					[primary, "Line"],
+					[purple, "Error"],
+				]}
+			/>
+			<Plot
+				x={{ domain: [0, 10], ticks: [0, 2, 4, 6, 8, 10] }}
+				y={{ domain: [0, 10], ticks: [0, 2, 4, 6, 8, 10] }}
+				margin={{ left: 34, right: 24, bottom: 28 }}
+				height={[248, 320]}
+				label={`A line from ${fmt(from, 1)} to ${fmt(to, 1)} through ${data.length} points, with a squared error of ${fmt(error, 2)}.`}
+				overlay={(frame) => (
+					<>
+						<DragHandle
+							frame={frame}
+							axis="y"
+							at={{ x: 0, y: from }}
+							name="Left end of the line"
+							color={primary}
+							onChange={setFrom}
+							{...ends}
+						/>
+						<DragHandle
+							frame={frame}
+							axis="y"
+							at={{ x: 10, y: to }}
+							name="Right end of the line"
+							color={primary}
+							onChange={setTo}
+							{...ends}
+						/>
+					</>
+				)}
+			>
+				{(frame) => (
+					<>
+						<Clip frame={frame}>
+							{data.map((p) => (
+								<path
+									key={p.x}
+									d={`M${frame.x(p.x)} ${frame.y(p.y)}V${frame.y(line(p.x))}`}
+									stroke={purple}
+									strokeWidth={2}
+								/>
+							))}
+							<path
+								d={linePath(
+									[0, 10].map((v) => ({ x: frame.x(v), y: frame.y(line(v)) })),
+								)}
+								stroke={primary}
+								strokeWidth={2.8}
+							/>
+						</Clip>
+						{data.map((p) => (
+							<circle
+								key={p.x}
+								cx={frame.x(p.x)}
+								cy={frame.y(p.y)}
+								r={4.2}
+								fill={ink}
+								stroke={paper}
+							/>
+						))}
+					</>
+				)}
+			</Plot>
+			<Readouts
+				items={[
+					["Line", `\\hat y=${fmt(from, 1)}+${fmt((to - from) / 10, 2)}x`, ink],
+					["Squared error", fmt(error, 2), purple],
+				]}
+			/>
+		</FigureFrame>
+	);
+}
+
+const bars = [38, 12, 7, 21, 30, 16, 9, 27, 34, 41];
+
+function InspectBars() {
+	const [index, select] = useState<number | null>(null);
+	const pick = (x: number) => select(clamp(Math.floor(x), 0, bars.length - 1));
+	return (
+		<FigureFrame
+			number={3}
+			title="Inspect a value"
+			resetLabel="Clear selection"
+			reset={() => select(null)}
+			caption="Inspector gives the bars one keyboard stop with a spoken value. PlotTooltip shows the same value on hover, tap or focus, and stays inside the plot at both ends."
+		>
+			<Plot
+				x={{
+					domain: [0, 10],
+					ticks: [0, 2, 4, 6, 8, 10],
+					title: "Hour",
+				}}
+				y={{
+					domain: [0, 45],
+					ticks: [0, 15, 30, 45],
+					format: (v) => `${v}\\%`,
+				}}
+				margin={{ left: 44 }}
+				label={`Ten bars between 7 and 41 percent. ${index === null ? "The last is the tallest." : `Hour ${index + 1} is ${bars[index]} percent.`}`}
+				pick={(p) => pick(p.x)}
+				hover={(p) => (p ? pick(p.x) : select(null))}
+				overlay={(frame) => (
+					<>
+						<Inspector
+							name="Inspect an hour"
+							count={bars.length}
+							index={index}
+							select={select}
+							valueText={(i) => `Hour ${i + 1}, ${bars[i]} percent`}
+						/>
+						{index !== null && (
+							<PlotTooltip
+								frame={frame}
+								x={frame.x(index + 0.5)}
+								y={frame.y(bars[index])}
+							>
+								Hour <Tex>{index + 1}</Tex> · <Tex>{`${bars[index]}\\%`}</Tex>{" "}
+								of the total
+							</PlotTooltip>
+						)}
+					</>
+				)}
+			>
+				{({ x, y, bottom }) =>
+					bars.map((v, i) => (
+						<rect
+							key={v}
+							x={x(i) + 2}
+							y={y(v)}
+							width={x(1) - x(0) - 4}
+							height={bottom - y(v)}
+							fill={teal}
+							fillOpacity={i === index ? 1 : 0.55}
+						/>
+					))
+				}
+			</Plot>
+		</FigureFrame>
+	);
+}
+
+const sums = Array.from({ length: 11 }, (_, n) => 1 - 0.5 ** n);
+
+function StepSums() {
+	const [n, step] = useState(3);
+	return (
+		<FigureFrame
+			number={4}
+			title="Move through steps"
+			resetLabel="Reset steps"
+			reset={() => step(3)}
+			caption="Stepper, with a slider for a long run and without one for a short run. PlotLabel sets the maths beside its mark."
+		>
+			<Plot
+				x={{ domain: [0, 10], ticks: [0, 2, 4, 6, 8, 10], title: "Terms" }}
+				y={{ domain: [0, 1.1], ticks: [0, 0.5, 1] }}
+				label={`After ${n} terms the sum is ${fmt(sums[n])}.`}
+				overlay={(frame) => (
+					<PlotLabel
+						frame={frame}
+						x={frame.right - 8}
+						y={frame.y(1) + 24}
+						anchor="end"
+						color={green}
+					>
+						{"\\textstyle\\sum_{k=1}^{n}2^{-k}\\to1"}
+					</PlotLabel>
+				)}
+			>
+				{({ x, y }) => {
+					const at = sums.map((v, i) => ({ x: x(i), y: y(v) }));
+					return (
+						<>
+							<path d={linePath(at)} fill="none" stroke={rule} />
+							<path
+								d={linePath(at.slice(0, n + 1))}
+								fill="none"
+								stroke={green}
+								strokeWidth={2.6}
+							/>
+							{at.slice(0, n + 1).map((p, i) => (
+								<circle
+									key={p.x}
+									cx={p.x}
+									cy={p.y}
+									r={i === n ? 5.5 : 3.5}
+									fill={green}
+									stroke={paper}
+									strokeWidth={1.5}
+								/>
+							))}
+						</>
+					);
+				}}
+			</Plot>
+			<Stepper
+				value={n}
+				max={10}
+				onChange={step}
+				text={`${n} terms`}
+				previous="Remove a term"
+				next="Add a term"
+				slider="Number of terms"
+			/>
+			<Stepper
+				value={Math.min(n, 4)}
+				min={1}
+				max={4}
+				onChange={step}
+				text={`Step ${clamp(n, 1, 4)} of 4`}
+				previous="Previous step"
+				next="Next step"
+			/>
+		</FigureFrame>
+	);
+}
+
+const inks = [
+	["blue", blue],
+	["orange", orange],
+	["green", green],
+	["rose", rose],
+	["purple", purple],
+	["teal", teal],
+	["gold", gold],
+];
+
+function DrawFreely() {
+	const [side, setSide] = useState(3);
+	return (
+		<FigureFrame
+			number={5}
+			title="Draw without axes"
+			resetLabel="Reset triangle"
+			reset={() => setSide(3)}
+			caption="Canvas and Drawing give a measured SVG for diagrams. Label sets words and PlotLabel sets maths, each with a start, middle or end anchor."
+		>
+			<Legend items={inks.map(([name, color]) => [color, name, "dot"])} />
+			<Canvas max={620}>
+				{(width) => {
+					const frame = { width, height: isNarrow(width) ? 220 : 260 };
+					const base = frame.height - 36,
+						left = width * 0.2,
+						right = width * 0.8,
+						top = base - ((base - 30) * side) / 4;
+					return (
+						<>
+							<Drawing
+								{...frame}
+								label={`A right triangle with sides a and b and hypotenuse c. Side b is ${fmt(side, 1)}.`}
+							>
+								<path
+									d={`M${left} ${base}H${right}V${top}Z`}
+									fill={blue}
+									fillOpacity={0.1}
+									stroke={blue}
+									strokeWidth={2.2}
+									strokeLinejoin="round"
+								/>
+								<path
+									d={`M${right - 14} ${base}v-14h14`}
+									fill="none"
+									stroke={pencil}
+								/>
+								<Label x={left} y={frame.height - 8} anchor="start">
+									Start
+								</Label>
+								<Label x={width / 2} y={frame.height - 8} color={pencil}>
+									Middle
+								</Label>
+								<Label x={right} y={frame.height - 8} anchor="end">
+									End
+								</Label>
+							</Drawing>
+							<PlotLabel frame={frame} x={width / 2} y={base - 14}>
+								a
+							</PlotLabel>
+							<PlotLabel
+								frame={frame}
+								x={right + 12}
+								y={(base + top) / 2}
+								anchor="start"
+							>
+								b
+							</PlotLabel>
+							<PlotLabel
+								frame={frame}
+								x={width / 2 - 14}
+								y={(base + top) / 2 - 10}
+								anchor="end"
+								size={16}
+								color={blue}
+							>
+								{"c=\\sqrt{a^2+b^2}"}
+							</PlotLabel>
+						</>
+					);
+				}}
+			</Canvas>
+			<Slider
+				label={
+					<>
+						Side <Tex>b</Tex>
+					</>
+				}
+				name="Side b"
+				value={side}
+				min={1}
+				max={4}
+				step={0.1}
+				format={(v) => fmt(v, 1)}
+				onChange={setSide}
+			/>
+		</FigureFrame>
+	);
+}
+
+/** Matches the frame that prose gives a figure in a post. */
+function Demo({ number, children }: { number: number; children: ReactNode }) {
+	return (
+		<figure
+			id={`figure-${number}`}
+			aria-labelledby={`figure-${number}-heading`}
+			tabIndex={-1}
+			className="@container scroll-mt-4 border-y pb-4 text-sm tabular-nums focus-visible:outline-2 focus-visible:outline-ring"
+		>
+			{children}
+		</figure>
+	);
+}
+
+/** Every shared figure component. The router only adds this page in development. */
+export function VisualizationShowcase() {
+	useDocumentMeta({
+		title: "Figure components",
+		description: "The shared figure components, for development.",
+	});
+	return (
+		<div className="space-y-12">
+			<header className="space-y-3">
+				<h1 className="font-serif text-4xl italic tracking-tight">
+					Figure components
+				</h1>
+				<p className="max-w-[64ch] text-muted-foreground">
+					Everything in src/registry/visualization. The rules are in DESIGN.md
+					under Figures. This page isn’t in the production build.
+				</p>
+			</header>
+			{[PressCurve, DragLine, InspectBars, StepSums, DrawFreely].map(
+				(Figure, i) => (
+					<Demo key={Figure.name} number={i + 1}>
+						<Figure />
+					</Demo>
+				),
+			)}
+		</div>
+	);
+}

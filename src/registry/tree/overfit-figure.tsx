@@ -1,15 +1,5 @@
 import { useMemo, useState } from "react";
-import {
-	blue,
-	Canvas,
-	Drawing,
-	ink,
-	Key,
-	Label,
-	Mark,
-	pencil,
-	rose,
-} from "@/registry/tree/drawing";
+import { Key, Mark } from "@/registry/tree/drawing";
 import { Caption, Heading, Toggle } from "@/registry/tree/figure-parts";
 import {
 	accuracy,
@@ -21,6 +11,8 @@ import {
 	testing,
 	training,
 } from "@/registry/tree/model";
+import { blue, ink, pencil, rose } from "@/registry/visualization/colors";
+import { Canvas, Drawing, Label } from "@/registry/visualization/drawing";
 
 const percent = (value: number) => `${Math.round(100 * value)}%`;
 

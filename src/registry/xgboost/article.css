@@ -40,9 +40,6 @@
 		font-size: 1em;
 	}
 }
-.xgboost-article > figure .xgb-label .katex {
-	font-size: 1em;
-}
 .xgboost-article code .katex,
 .xgboost-article code .katex .texttt {
 	font: inherit;

@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/button";
 import { FigureFrame } from "@/registry/figure-frame";
 import { seeds } from "@/registry/forest/model";
 import { useSession } from "@/registry/forest/session";
-import { blue, Mark, rose } from "@/registry/tree/drawing";
+import { Mark } from "@/registry/tree/drawing";
+import { blue, rose } from "@/registry/visualization/colors";
 
 export function Frame(
 	props: Omit<ComponentProps<typeof FigureFrame>, "resetLabel">,

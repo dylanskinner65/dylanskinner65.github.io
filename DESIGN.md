@@ -224,7 +224,7 @@ Gently rounded: 8px (`--radius`) is the base. Inputs and buttons use 6px, cards 
 
 ## Components
 
-System components live in two places: `src/components/ui/` (shadcn primitives with the house variants below) and `src/registry/` (house components: `Prose`, `RowList`, `PageHeader`, `Compare`, `CodeTabs`, `CopyButton`, `MarkdownText`). Pages use these and choose a variant; they don't restyle them. The rules in `lint/design/` enforce this, along with the colour, type and flat-page rules. `npm run lint` and the PR check fail on raw colours, Tailwind palette colours, one-off type, shadows and blur, and on visual classes, or classes passed in from a variable, on `Card`, `CardTitle`, `Badge` or `Button`. `tests/design-lint.test.mjs` checks each rule against the fixtures in `lint/design/fixtures/`. The rules read class strings as written, so they don't follow a renamed import (`Card as Panel`) or classes assembled elsewhere and passed through a variable to a plain element. A real exception names its rule and gives a reason: `// biome-ignore lint/plugin/no-raw-colour: <reason>`.
+System components live in two places: `src/components/ui/` (shadcn primitives with the house variants below) and `src/registry/` (house components: `Prose`, `RowList`, `PageHeader`, `Compare`, `CodeTabs`, `CopyButton`, `MarkdownText`, and the figure components under Figures below). Pages use these and choose a variant; they don't restyle them. The rules in `lint/design/` enforce this, along with the colour, type and flat-page rules. `npm run lint` and the PR check fail on raw colours, Tailwind palette colours, one-off type, shadows and blur, and on visual classes, or classes passed in from a variable, on `Card`, `CardTitle`, `Badge` or `Button`. `tests/design-lint.test.mjs` checks each rule against the fixtures in `lint/design/fixtures/`. The rules read class strings as written, so they don't follow a renamed import (`Card as Panel`) or classes assembled elsewhere and passed through a variable to a plain element. A real exception names its rule and gives a reason: `// biome-ignore lint/plugin/no-raw-colour: <reason>`.
 
 ### Buttons
 - **Shape:** 6px radius, 36px tall (32px small, 40px large).
@@ -271,8 +271,75 @@ Markdown posts with KaTeX maths:
 - The indicator function is `\indicator`, a double-struck 1: `$\indicator_{B_i}(x)$`. Never write it as `\mathbb{I}`, `\mathbf{1}` or a plain `I`; those stay ordinary letters and numbers for everything else. It takes subscripts, superscripts and accents, and matches the size and colour of the maths around it, including an outer `\textcolor`.
 - House notation lives in `src/registry/rehype-math.ts`. A new Markdown renderer uses `rehypeMath`, not `rehype-katex`, so the macros work everywhere.
 - Code blocks use mono at 0.85em on Wash.
-- Figures and comparisons use the `flush` card.
+- Comparisons use the `flush` card. Interactive figures sit on the page between two rules; see Figures.
 - The thesis callout uses a periwinkle left rule.
+
+### Figures (signature)
+Every chart and interactive figure is built from `src/registry/visualization/`. Run `npm run dev` and open `/dev/visualization` to see each piece working. That page isn't in the production build.
+
+| Need | Use | From |
+|---|---|---|
+| Title, reset, numbered caption, link to the next figure | `FigureFrame` | `figure-frame.tsx` |
+| The row of thumbnails that opens a post | `FigureLinks` | `figure-links.tsx` |
+| A chart with axes | `Plot` | `visualization/plot.tsx` |
+| A diagram without axes | `Canvas` and `Drawing` | `visualization/drawing.tsx` |
+| Words in a drawing | `Label` | `visualization/drawing.tsx` |
+| Marks that must stop at the axes | `Clip` | `visualization/drawing.tsx` |
+| Maths or numbers in a drawing | `PlotLabel` | `visualization/plot-label.tsx` |
+| A note on the selected mark | `PlotTooltip` | `visualization/plot-label.tsx` |
+| Naming the series | `Legend` | `visualization/controls.tsx` |
+| One of a few modes | `Options` | `visualization/controls.tsx` |
+| A continuous parameter | `Slider` | `visualization/controls.tsx` |
+| Numbered steps | `Stepper` | `visualization/controls.tsx` |
+| The current numbers | `Readouts` | `visualization/controls.tsx` |
+| A point the reader moves | `DragHandle` | `visualization/interaction.tsx` |
+| Keyboard access to data points | `Inspector` | `visualization/interaction.tsx` |
+| Scales, snapping and paths | `plotFrame`, `linearScale`, `snap`, `linePath`, `curvePath` | `visualization/scale.ts` |
+| Inks | `ink`, `pencil`, `rule`, `paper`, `primary` and seven series inks | `visualization/colors.ts` |
+
+A figure keeps its own state and model, and passes numbers in. Nothing in `visualization/` knows about a post. If two figures need the same new piece, add it there with an example on the showcase page.
+
+```tsx
+<FigureFrame number={1} title="How steep is it?" resetLabel="Reset point" reset={() => set(1)} caption={…}>
+	<Legend items={[[ink, "Loss"], [blue, "Tangent", "dash"]]} />
+	<Plot
+		x={{ domain: [-3, 3], ticks: [-2, 0, 2], title: "Weight" }}
+		y={{ domain: [0, 5], ticks: [0, 2, 4] }}
+		label={`At ${fmt(at, 2)} the loss is ${fmt(loss(at), 2)}.`}
+		pick={(point) => set(snap(point.x, range))}
+		overlay={(frame) => <PlotLabel frame={frame} x={frame.x(2)} y={frame.y(4)}>{"w^2"}</PlotLabel>}
+	>
+		{({ x, y }) => <circle cx={x(at)} cy={y(loss(at))} r={5.5} fill={ink} />}
+	</Plot>
+	<Slider label="Weight" value={at} onChange={set} {...range} />
+</FigureFrame>
+```
+
+**Layout**
+- A figure needs a `@container` ancestor. `NumberedFigure` in `prose.tsx` provides it in a post.
+- From top to bottom: title and reset, options, legend, plot, readouts, controls, caption. A figure is at most 760px wide.
+- Drawings are measured, not scaled, so 12px text is 12px on a phone. Below 460px a plot uses its first `height` and 12px ticks; above it, the second and 14px.
+- Pass a `margin` when tick labels are wider than two digits, or when there is no axis title. Every label must stay inside the drawing.
+
+**Colour**
+- `ink` is the data or the true curve, `primary` is the value the reader is changing, and `pencil` is a reference such as the previous step.
+- The other series use the inks: blue, orange, green, rose, purple, teal, gold (`--illustration-1` … `-7`). They reach 4.5:1 on the page in both themes, so a readout can wear the ink of its mark. These are drawing inks, not the topic colours in `--chart-*`.
+- A colour keeps its meaning through a whole post. Series also differ by shape or dash, and the legend names every one.
+
+**Interaction**
+- Anything a pointer can do, a keyboard can do. Pair `pick` with a `Slider` for the same value. `DragHandle` and `Inspector` already contain a range input, so give them a name.
+- Controls are at least 44px tall and show a focus ring.
+- A finger that scrolls past a plot must not change it. `pick` waits for a tap or a sideways drag.
+- A tooltip never holds the only copy of a fact. Put it in `label` or `valueText` too.
+- Motion follows an action and is skipped when `calm()` is true. Nothing plays by itself.
+
+**Words**
+- `label` says what the figure shows now, with the current numbers. The caption says what to notice.
+- Numbers and maths are KaTeX. Words are Inter.
+
+**The Labels Are HTML Rule.** Never put maths in a `foreignObject`. WebKit scales it separately from its SVG under zoom, and the labels drift off the axes even though `getBoundingClientRect` says they haven't. `PlotLabel` places HTML by percentage in the box the SVG fills, ignores the pointer, and sets its own size whatever the post does to `.katex`. If you use it with `Canvas` and `Drawing`, keep the drawing the only thing in that box that takes up space.
+
+Before merging a figure, run `npm run test:figures`. It checks label positions and sizes, pointer, touch and keyboard input in Chrome and WebKit, on desktop, on phones and zoomed.
 
 ### Latent Map (signature)
 - Topic-coloured dots on the page surface.

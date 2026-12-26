@@ -1,32 +1,21 @@
 import { useState } from "react";
-import { Legend, Options } from "@/registry/boosting/controls";
 import { FigureFrame } from "@/registry/figure-frame";
 import { Tex } from "@/registry/tex";
-import { blue, ink, rose } from "@/registry/tree/drawing";
 import { noChestPain, patients } from "@/registry/tree/model";
-import { fmt, Slider, signed } from "@/registry/xgboost/math";
+import { blue, ink, rose } from "@/registry/visualization/colors";
+import {
+	Legend,
+	Options,
+	Readouts,
+	Slider,
+} from "@/registry/visualization/controls";
+import { fmt, signed } from "@/registry/visualization/format";
+import { snap } from "@/registry/visualization/scale";
 import { leaf, loss, steps } from "@/registry/xgboost/model";
 import { Plot } from "@/registry/xgboost/plot";
 
-function Stats({ items }: { items: [string, string, string][] }) {
-	return (
-		<div className="my-3 grid grid-cols-3 text-center">
-			{items.map(([label, value, color]) => (
-				<div key={label}>
-					<div className="text-xs text-muted-foreground @lg:text-sm">
-						{label}
-					</div>
-					<div className="text-lg @lg:text-xl" style={{ color }}>
-						<Tex>{value}</Tex>
-					</div>
-				</div>
-			))}
-		</div>
-	);
-}
-function snap(x: number, min: number, max: number) {
-	return Math.max(min, Math.min(max, Math.round(x * 20) / 20));
-}
+const start = { min: -1, max: 1.45, step: 0.05 };
+const update = { min: -1.5, max: 1.5, step: 0.05 };
 
 export function Newton() {
 	const [s, set] = useState(-0.55);
@@ -69,24 +58,16 @@ export function Newton() {
 					[gradient, loss(gradient), rose, true],
 					[newton, quadratic(newton), blue, true],
 				]}
-				move={(v) => set(snap(v, -1, 1.45))}
+				move={(v) => set(snap(v, start))}
 			/>
-			<Stats
+			<Readouts
 				items={[
 					["Start", fmt(s, 2), ink],
 					["Gradient", fmt(gradient, 2), rose],
 					["Newton", fmt(newton, 2), blue],
 				]}
 			/>
-			<Slider
-				name="Starting score"
-				label="Starting score"
-				min={-1}
-				max={1.45}
-				step={0.05}
-				value={s}
-				onChange={set}
-			/>
+			<Slider label="Starting score" {...start} value={s} onChange={set} />
 		</FigureFrame>
 	);
 }
@@ -153,24 +134,16 @@ export function Taylor() {
 					[v, approx(v), blue],
 				]}
 				gap={[v, truth(v), approx(v), rose]}
-				move={(x) => set(snap(x, -1.5, 1.5))}
+				move={(v) => set(snap(v, update))}
 			/>
-			<Stats
+			<Readouts
 				items={[
 					["True loss", fmt(truth(v)), ink],
 					["Quadratic", fmt(approx(v)), blue],
 					["Abs. error", fmt(error), rose],
 				]}
 			/>
-			<Slider
-				name="Proposed update"
-				label="Proposed update"
-				min={-1.5}
-				max={1.5}
-				step={0.05}
-				value={v}
-				onChange={set}
-			/>
+			<Slider label="Proposed update" {...update} value={v} onChange={set} />
 		</FigureFrame>
 	);
 }

@@ -1,17 +1,11 @@
-import {
-	blue,
-	Canvas,
-	Drawing,
-	Label,
-	Mark,
-	pencil,
-	rose,
-	rule,
-} from "@/registry/tree/drawing";
+import { Mark } from "@/registry/tree/drawing";
 import { names, type Patient, patients } from "@/registry/tree/model";
-import { PlotLabel, signed } from "@/registry/xgboost/math";
+import { blue, pencil, rose, rule } from "@/registry/visualization/colors";
+import { Canvas, Drawing, Label } from "@/registry/visualization/drawing";
+import { signed } from "@/registry/visualization/format";
+import { PlotLabel } from "@/registry/visualization/plot-label";
+import { curvePath } from "@/registry/visualization/scale";
 import type { Split } from "@/registry/xgboost/model";
-import { curvePath } from "@/registry/xgboost/plot";
 
 export function SplitTree({ split }: { split: Split }) {
 	return (
@@ -160,7 +154,7 @@ function Tree({
 			{markers.map(({ p, x, y }) => (
 				<PlotLabel
 					key={`${p.id}-${y}`}
-					{...sizes}
+					frame={sizes}
 					x={x}
 					y={y}
 					size={Math.min(16, r * 1.28)}
@@ -170,7 +164,7 @@ function Tree({
 			{arms.map(({ leaf, cx, answer }) => (
 				<PlotLabel
 					key={answer}
-					{...sizes}
+					frame={sizes}
 					x={cx}
 					y={height - 14}
 					size={small ? 14 : 16}

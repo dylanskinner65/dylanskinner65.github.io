@@ -1,5 +1,5 @@
 import { FigureLinks } from "@/registry/figure-links";
-import { blue, rose } from "@/registry/tree/drawing";
+import { blue, rose } from "@/registry/visualization/colors";
 
 const labels = [
 	["Residuals", "Gaps"],
