@@ -2,6 +2,7 @@ import { Fragment, type ReactNode, useState } from "react";
 import { FigureFrame } from "@/registry/figure-frame";
 import {
 	coefficients,
+	type Penalty,
 	penalties,
 	shrink,
 	split,
@@ -40,10 +41,82 @@ const short = (v: number) =>
 const list = (indices: number[]): ReactNode =>
 	indices.map((i, k) => (
 		<Fragment key={i}>
-			{k > 0 && (k === indices.length - 1 ? " and " : ", ")}
-			<Tex>{beta(i)}</Tex>
+			{k > 0 && (k === indices.length - 1 ? " and " : " ")}
+			<span className="whitespace-nowrap">
+				<Tex>{beta(i)}</Tex>
+				{k < indices.length - 2 && ","}
+			</span>
 		</Fragment>
 	));
+
+export function PathCaption({
+	penalty,
+	lambda,
+}: {
+	penalty: Penalty;
+	lambda: number;
+}) {
+	if (lambda === 0)
+		return (
+			<>
+				<Lead>No penalty.</Lead> All <Tex>{3}</Tex> methods start at the same
+				least-squares coefficients.
+			</>
+		);
+	const at = (method: Penalty, l: number) =>
+		coefficients.map((b) => shrink(b, method, l));
+	if (penalty === "Ridge")
+		return (
+			<>
+				<Lead>Ridge shrinks every coefficient.</Lead> All <Tex>{5}</Tex> remain
+				nonzero in this example. Switch to Lasso{" "}
+				{at("Lasso", lambda).includes(0)
+					? "at the same penalty"
+					: "and raise the penalty"}{" "}
+				to see which ones disappear.
+			</>
+		);
+	const values = at(penalty, lambda);
+	const last = at(penalty, range.max);
+	const where = (test: (v: number, i: number) => boolean) =>
+		values.flatMap((v, i) => (test(v, i) ? [i] : []));
+	const zeros = where((v) => v === 0);
+	const active = where((v) => v !== 0);
+	// Some paths only reach zero past the end of the slider.
+	const more = active.some((i) => last[i] === 0);
+	return (
+		<>
+			<Lead>
+				{penalty} at{" "}
+				<span className="whitespace-nowrap">
+					<Tex>{`\\lambda=${fmt(lambda, 2)}`}</Tex>.
+				</span>
+			</Lead>{" "}
+			{zeros.length === 0 ? (
+				"All features remain active. Increase the penalty to remove the smallest ones."
+			) : active.length === 0 ? (
+				<>
+					All <Tex>{5}</Tex> coefficients are zero.
+				</>
+			) : (
+				<>
+					{list(zeros)} {zeros.length === 1 ? "is" : "are"} exactly zero.{" "}
+					{more ? (
+						"Increase the penalty to see which path reaches the axis next."
+					) : (
+						<>
+							{list(active)} {active.length === 1 ? "stays" : "stay"} nonzero up
+							to{" "}
+							<span className="whitespace-nowrap">
+								<Tex>{`\\lambda=${range.max}`}</Tex>.
+							</span>
+						</>
+					)}
+				</>
+			)}
+		</>
+	);
+}
 
 export function Paths() {
 	const [method, choose] = useState(1);
@@ -53,7 +126,6 @@ export function Paths() {
 	const zeros = values.flatMap((v, i) => (v === 0 ? [i] : []));
 	const active = values.length - zeros.length;
 	const { l1, l2 } = split(penalty, lambda);
-	const lassoDrops = coefficients.some((b) => shrink(b, "Lasso", lambda) === 0);
 	return (
 		<FigureFrame
 			number={5}
@@ -64,40 +136,7 @@ export function Paths() {
 				choose(1);
 				set(1.6);
 			}}
-			caption={
-				lambda === 0 ? (
-					<>
-						<Lead>No penalty.</Lead> All <Tex>{3}</Tex> methods start at the
-						same least-squares coefficients.
-					</>
-				) : penalty === "Ridge" ? (
-					<>
-						<Lead>Ridge shrinks every coefficient.</Lead> All <Tex>{5}</Tex>{" "}
-						remain nonzero in this example. Switch to Lasso{" "}
-						{lassoDrops ? "at the same penalty" : "and raise the penalty"} to
-						see which ones disappear.
-					</>
-				) : (
-					<>
-						<Lead>
-							{penalty} at <Tex>{`\\lambda=${fmt(lambda, 2)}`}</Tex>.
-						</Lead>{" "}
-						{active === 5 ? (
-							"All features remain active. Increase the penalty to remove the smallest ones."
-						) : active === 0 ? (
-							<>
-								All <Tex>{5}</Tex> coefficients are zero.
-							</>
-						) : (
-							<>
-								{list(zeros)} {zeros.length === 1 ? "is" : "are"} exactly zero.
-								{lambda < range.max &&
-									" Increase the penalty to see which path reaches the axis next."}
-							</>
-						)}
-					</>
-				)
-			}
+			caption={<PathCaption penalty={penalty} lambda={lambda} />}
 			details={
 				<Workings>
 					<p>

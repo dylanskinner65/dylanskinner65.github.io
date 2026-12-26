@@ -28,14 +28,46 @@ const name = (word: string, tex: string) => (
 	</span>
 );
 
+/** Only the fitted line is the minimum. Others can still round to its RSS. */
+export function FitCaption({ line }: { line: Line }) {
+	if (line.intercept === ols.intercept && line.slope === ols.slope)
+		return (
+			<>
+				<Lead>That’s the minimum.</Lead> The residuals are still there. No other
+				straight line makes their squared lengths add up to less.
+			</>
+		);
+	const loss = rss(line);
+	if (fmt(loss, 2) === fmt(least, 2))
+		return (
+			<>
+				<Lead>Almost the minimum.</Lead> Your RSS also rounds to{" "}
+				<Tex>{fmt(least, 2)}</Tex>, but its exact value is slightly higher.
+				Press “Fit least squares” to close the gap.
+			</>
+		);
+	const above = fmt(loss - least, 2);
+	const next = hint(line);
+	return (
+		<>
+			<Lead>How close are you?</Lead> Your RSS is{" "}
+			{above === "0.00" ? (
+				<>
+					less than <Tex>{0.01}</Tex>
+				</>
+			) : (
+				<Tex>{above}</Tex>
+			)}{" "}
+			above the minimum. Try moving the {next.end} handle {next.way}.
+		</>
+	);
+}
+
 export function Fit() {
 	const [line, set] = useState(start);
 	const { intercept, slope } = line;
 	const end = predict(line, 10);
 	const loss = rss(line);
-	const above = loss - least;
-	const done = above < 0.005;
-	const next = hint(line);
 	return (
 		<FigureFrame
 			number={1}
@@ -43,20 +75,7 @@ export function Fit() {
 			title="Can you find the best fit?"
 			resetLabel="Reset line"
 			reset={() => set(start)}
-			caption={
-				done ? (
-					<>
-						<Lead>That’s the minimum.</Lead> The residuals are still there. No
-						other straight line makes their squared lengths add up to less.
-					</>
-				) : (
-					<>
-						<Lead>How close are you?</Lead> Your RSS is{" "}
-						<Tex>{fmt(above, 2)}</Tex> above the minimum. Try moving the{" "}
-						{next.end} handle {next.way}.
-					</>
-				)
-			}
+			caption={<FitCaption line={line} />}
 			details={
 				<Workings>
 					<p>
@@ -86,7 +105,7 @@ export function Fit() {
 				top={42}
 				ticks={[0, 10, 20, 30, 40]}
 				height={[256, 320]}
-				label={`A line with intercept ${fmt(intercept, 2)} and slope ${fmt(slope, 2)} through ${sample.length} points. Its residual sum of squares is ${fmt(loss, 2)}. The smallest possible is ${fmt(least, 2)}.`}
+				label={`A line with intercept ${fmt(intercept, 2)} and slope ${fmt(slope, 2)} through ${sample.length} points. Its residual sum of squares is about ${fmt(loss, 2)}. The smallest possible is about ${fmt(least, 2)}.`}
 				overlay={(frame) => (
 					<>
 						{/* Moving one end holds the other still, so both numbers change. */}

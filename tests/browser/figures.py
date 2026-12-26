@@ -531,6 +531,12 @@ def linear(browser, name, base, mode, shots):
     page.get_by_role("slider", name="Intercept", exact=True).fill("-5")
     check(value(page, left) == -5, "the intercept slider didn't move the left end")
     fits("at the lowest intercept")
+    # One slider step from the fit, which shows the same RSS without being it.
+    for slope, words in (("3.05", "Almost the minimum"), ("3.06", "How close are you")):
+        page.get_by_role("slider", name="Intercept", exact=True).fill("0.47")
+        page.get_by_role("slider", name="Slope", exact=True).fill(slope)
+        check(words in caption(1), f"caption at slope {slope}: {caption(1)}")
+        fits(f"at slope {slope}")
     button(1, "Fit least squares").click()
     text = figure(1).inner_text()
     check("309.34" in text and "That’s the minimum" in text, "the fit isn't the minimum")
@@ -599,6 +605,14 @@ def linear(browser, name, base, mode, shots):
     for method, count in (("Ridge", 0), ("Elastic Net", 2), ("Lasso", 3)):
         button(5, method).click()
         check(zeros() == count, f"{method} has {zeros()} zeros")
+    # The next Elastic Net path reaches zero at 6.2, past the end of the slider.
+    button(5, "Elastic Net").click()
+    for penalty, more in (("4.15", True), ("4.2", False), ("5", False)):
+        page.get_by_role("slider", name="Penalty lambda").fill(penalty)
+        check(("Increase the penalty" in caption(5)) == more, f"hint at {penalty}: {caption(5)}")
+        fits(f"at penalty {penalty}")
+    page.get_by_role("slider", name="Penalty lambda").fill("3")
+    button(5, "Lasso").click()
 
     # Everything open and changed.
     for summary in page.locator("figure[id] summary").all():

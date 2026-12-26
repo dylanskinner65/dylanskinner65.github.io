@@ -1,11 +1,22 @@
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import test from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { runnerImport } from "vite";
 
-const { module: m } = await runnerImport("./src/registry/linear/model.ts", {
-	resolve: { alias: { "@": resolve("src") } },
-});
+const load = async (file) => {
+	const options = { resolve: { alias: { "@": resolve("src") } } };
+	return (await runnerImport(`./src/registry/linear/${file}`, options)).module;
+};
+const m = await load("model.ts");
+const { FitCaption } = await load("fit.tsx");
+const { PathCaption } = await load("paths.tsx");
+/** The text a caption shows, without the copy KaTeX keeps for speech. */
+const read = (caption, props) =>
+	renderToStaticMarkup(createElement(caption, props))
+		.replace(/<math[\s\S]*?<\/math>/g, "")
+		.replace(/<[^>]+>/g, "");
 const close = (actual, expected, within = 1e-10) =>
 	assert.ok(Math.abs(actual - expected) <= within, `${actual} vs ${expected}`);
 
@@ -206,4 +217,75 @@ test("each coefficient minimizes the article's objective", () => {
 				assert.equal(at === 0, gone, `${penalty} ${lambda} ${b}`);
 			}
 		}
+});
+
+test("only the fitted line is called the minimum", () => {
+	const caption = (intercept, slope) =>
+		read(FitCaption, { line: { intercept, slope } });
+	const { intercept, slope } = m.ols;
+	assert.match(caption(intercept, slope), /^That’s the minimum\./);
+	// Both show as 309.34, but these are not the fitted line.
+	for (const line of [
+		[0.47, 3.05],
+		[intercept + 1e-6, slope],
+		[intercept, slope - 1e-6],
+	]) {
+		const text = caption(...line);
+		assert.match(text, /^Almost the minimum\. Your RSS also rounds to/);
+		assert.match(text, /309\.34.*exact value is slightly higher/);
+	}
+	// Shown as 309.35, so nothing claims that the two agree.
+	assert.match(caption(0.48, 3.05), /How close.*0\.01.*above the minimum/);
+	assert.doesNotMatch(caption(0.48, 3.05), /less than/);
+	// RSS is 50d² above the minimum when only the intercept is d away.
+	const near = caption(intercept + Math.sqrt(0.00495 / 50), slope);
+	assert.match(near, /How close.*less than.*0\.01.*above the minimum/);
+	assert.match(caption(4, 2.25), /287\.06/);
+});
+
+test("numbers in the new captions are typeset", () => {
+	const tex = (caption, props) =>
+		[
+			...renderToStaticMarkup(createElement(caption, props)).matchAll(
+				/<annotation[^>]*>([^<]*)/g,
+			),
+		].map(([, source]) => source);
+	assert.deepEqual(
+		tex(FitCaption, { line: { intercept: 0.47, slope: 3.05 } }),
+		["309.34"],
+	);
+	assert.deepEqual(tex(PathCaption, { penalty: "Elastic Net", lambda: 4.2 }), [
+		"\\lambda=4.20",
+		...[3, 4, 5, 1, 2].map((i) => `\\beta_${i}`),
+		"\\lambda=5",
+	]);
+});
+
+test("a fit caption never disagrees with the readouts", () => {
+	const least = m.rss(m.ols);
+	for (let a = -500; a <= 600; a += a > 30 && a < 60 ? 1 : 10)
+		for (let b = 130; b <= 350; b += b > 295 && b < 315 ? 1 : 10) {
+			const line = { intercept: a / 100, slope: b / 100 };
+			const text = read(FitCaption, { line });
+			const same = m.rss(line).toFixed(2) === least.toFixed(2);
+			assert.equal(text.startsWith("Almost"), same, `${a} ${b}`);
+			assert.doesNotMatch(text, /That’s the minimum|\b0\.00\b/);
+		}
+});
+
+test("the penalty hint appears only while another path can reach zero", () => {
+	const hint = /Increase the penalty/;
+	for (const penalty of ["Lasso", "Elastic Net"])
+		for (let k = 1; k <= 100; k++) {
+			const text = read(PathCaption, { penalty, lambda: k / 20 });
+			const zeros = (lambda) =>
+				m.coefficients.filter((b) => m.shrink(b, penalty, lambda) === 0).length;
+			const more = zeros(5) > zeros(k / 20);
+			assert.equal(hint.test(text), more, `${penalty} ${k / 20}: ${text}`);
+		}
+	const elastic = (lambda) =>
+		read(PathCaption, { penalty: "Elastic Net", lambda });
+	assert.match(elastic(4.15), hint);
+	for (const lambda of [4.2, 5])
+		assert.match(elastic(lambda), /are exactly zero\..* stay nonzero up to/);
 });
