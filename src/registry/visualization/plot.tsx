@@ -47,9 +47,12 @@ export function TickLabels({
 	frame,
 	x: across = [],
 	y: up = [],
+	gap = 0,
 	formatX = String,
 	formatY = String,
 }: Ticks & {
+	/** Extra room under the horizontal axis, for marks drawn along it. */
+	gap?: number;
 	formatX?: (v: number) => string;
 	formatY?: (v: number) => string;
 }) {
@@ -61,7 +64,7 @@ export function TickLabels({
 					key={v}
 					frame={frame}
 					x={frame.x(v)}
-					y={frame.bottom + 13}
+					y={frame.bottom + 13 + gap}
 					size={size}
 				>
 					{formatX(v)}
@@ -106,7 +109,8 @@ export function Plot({
 	overlay,
 	children,
 }: {
-	x: Axis & { title?: string };
+	/** `gap` moves the numbers down to make room for marks along the axis. */
+	x: Axis & { title?: string; gap?: number };
 	y: Axis;
 	label: string;
 	/**
@@ -157,6 +161,7 @@ export function Plot({
 							frame={frame}
 							x={x.ticks}
 							y={y.ticks}
+							gap={x.gap}
 							formatX={x.format}
 							formatY={y.format}
 						/>

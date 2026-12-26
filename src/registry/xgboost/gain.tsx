@@ -235,7 +235,6 @@ export function Gain() {
 	return (
 		<FigureFrame
 			number={4}
-			figureNumber={<Tex>{4}</Tex>}
 			title="Which split wins now?"
 			resetLabel="Reset split comparison"
 			reset={() => {

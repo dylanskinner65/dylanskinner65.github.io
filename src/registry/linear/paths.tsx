@@ -129,7 +129,6 @@ export function Paths() {
 	return (
 		<FigureFrame
 			number={5}
-			figureNumber={<Tex>{5}</Tex>}
 			title="Which features stay?"
 			resetLabel="Reset coefficient paths"
 			reset={() => {

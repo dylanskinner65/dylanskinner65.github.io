@@ -186,7 +186,6 @@ export function Geometry() {
 	return (
 		<FigureFrame
 			number={4}
-			figureNumber={<Tex>{4}</Tex>}
 			title="Why does Lasso reach zero?"
 			resetLabel="Reset radius"
 			reset={() => {

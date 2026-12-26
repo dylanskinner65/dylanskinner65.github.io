@@ -1,6 +1,9 @@
 import { ArrowRight, RotateCcw } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Tex } from "@/registry/tex";
+import { MathText } from "@/registry/visualization/math-text";
+
 export function jumpToFigure(number: number) {
 	requestAnimationFrame(() => {
 		const figure = document.getElementById(`figure-${number}`);
@@ -16,7 +19,7 @@ export function FigureFrame({
 	reset,
 	children,
 	caption,
-	figureNumber = number,
+	figureNumber = <Tex>{number}</Tex>,
 	details,
 	next,
 }: {
@@ -25,6 +28,7 @@ export function FigureFrame({
 	title: string;
 	reset: () => void;
 	children: ReactNode;
+	/** Say what the figure shows right now. A string can hold $maths$. */
 	caption: ReactNode;
 	figureNumber?: ReactNode;
 	details?: ReactNode;
@@ -70,7 +74,11 @@ export function FigureFrame({
 					<strong className="font-semibold text-foreground">
 						Figure {figureNumber}.
 					</strong>{" "}
-					{caption}
+					{typeof caption === "string" ? (
+						<MathText>{caption}</MathText>
+					) : (
+						caption
+					)}
 				</div>
 				{details}
 				{next && (

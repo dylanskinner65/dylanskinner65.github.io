@@ -47,7 +47,6 @@ export function Residuals() {
 	return (
 		<FigureFrame
 			number={2}
-			figureNumber={<Tex>{2}</Tex>}
 			title="Why square the errors?"
 			resetLabel="Reset residuals"
 			reset={() => {

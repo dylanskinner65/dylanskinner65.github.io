@@ -38,7 +38,6 @@ export function Solvers() {
 	return (
 		<FigureFrame
 			number={3}
-			figureNumber={<Tex>{3}</Tex>}
 			title="Do the two fits agree?"
 			resetLabel="Reset solvers"
 			reset={() => {

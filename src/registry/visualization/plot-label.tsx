@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Tex } from "@/registry/tex";
 import { pencil } from "@/registry/visualization/colors";
+import { MathText } from "@/registry/visualization/math-text";
 import type { Size } from "@/registry/visualization/scale";
 
 const shift = { start: "0%", middle: "-50%", end: "-100%" };
@@ -9,6 +10,8 @@ const shift = { start: "0%", middle: "-50%", end: "-100%" };
  * KaTeX at a point in a drawing. It is HTML placed by percentage over the SVG,
  * inside the same positioned box, because WebKit scales a foreignObject
  * separately from its SVG when the page is zoomed.
+ *
+ * With words in it, put the maths between dollar signs: "Gini $0.444$".
  */
 export function PlotLabel({
 	frame,
@@ -17,6 +20,8 @@ export function PlotLabel({
 	size = 14,
 	color = pencil,
 	anchor = "middle",
+	weight = 500,
+	opacity,
 	children,
 }: {
 	frame: Size;
@@ -25,6 +30,9 @@ export function PlotLabel({
 	size?: number;
 	color?: string;
 	anchor?: keyof typeof shift;
+	/** Of the words. Maths is bold with \mathbf. */
+	weight?: number;
+	opacity?: number;
 	children: string | number;
 }) {
 	return (
@@ -36,10 +44,16 @@ export function PlotLabel({
 				top: `${(100 * y) / frame.height}%`,
 				transform: `translate(${shift[anchor]}, -50%)`,
 				fontSize: size,
+				fontWeight: weight,
 				color,
+				opacity,
 			}}
 		>
-			<Tex>{children}</Tex>
+			{typeof children === "string" && children.includes("$") ? (
+				<MathText>{children}</MathText>
+			) : (
+				<Tex>{children}</Tex>
+			)}
 		</span>
 	);
 }

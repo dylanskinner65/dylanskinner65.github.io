@@ -23,7 +23,6 @@ export function Newton() {
 	return (
 		<FigureFrame
 			number={1}
-			figureNumber={<Tex>{1}</Tex>}
 			title="Why does curvature matter?"
 			resetLabel="Reset starting score"
 			reset={() => set(-0.55)}
@@ -82,7 +81,6 @@ export function Taylor() {
 	return (
 		<FigureFrame
 			number={2}
-			figureNumber={<Tex>{2}</Tex>}
 			title="How local is local?"
 			resetLabel="Reset Taylor series"
 			reset={() => {
@@ -156,7 +154,6 @@ export function LeafWeight() {
 	return (
 		<FigureFrame
 			number={3}
-			figureNumber={<Tex>{3}</Tex>}
 			title="What does one leaf predict?"
 			resetLabel="Reset leaf weights"
 			reset={() => {

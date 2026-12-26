@@ -71,7 +71,6 @@ export function Fit() {
 	return (
 		<FigureFrame
 			number={1}
-			figureNumber={<Tex>{1}</Tex>}
 			title="Can you find the best fit?"
 			resetLabel="Reset line"
 			reset={() => set(start)}
