@@ -35,6 +35,7 @@ import {
 	linePath,
 	snap,
 } from "@/registry/visualization/scale";
+import { Equation, Workings } from "@/registry/visualization/workings";
 
 const functions = [
 	{
@@ -159,7 +160,13 @@ function DragLine() {
 				setFrom(3);
 				setTo(8);
 			}}
-			caption="Two DragHandles in a Plot overlay. Each one is a 44px target with a name, a value and arrow keys. Clip cuts the marks off at the edge of the data area."
+			caption="Two DragHandles in a Plot overlay. Each one is a 44px target with a name, a value and arrow keys. Clip cuts the marks off at the edge of the data area. Workings folds the arithmetic away under the caption."
+			details={
+				<Workings>
+					<p>Square each gap between a point and the line, then add them.</p>
+					<Equation>{`\\sum_{i=1}^{${data.length}}(y_i-\\hat y_i)^2\\approx${fmt(error, 2)}`}</Equation>
+				</Workings>
+			}
 		>
 			<Legend
 				items={[
@@ -230,6 +237,7 @@ function DragLine() {
 				)}
 			</Plot>
 			<Readouts
+				fitted
 				items={[
 					["Line", `\\hat y=${fmt(from, 1)}+${fmt((to - from) / 10, 2)}x`, ink],
 					["Squared error", fmt(error, 2), purple],

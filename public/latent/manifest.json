@@ -8,13 +8,13 @@
     "dims": 128,
     "unkId": 1
   },
-  "sections": 270,
+  "sections": 271,
   "frames": 70,
   "tsne": {
     "perplexity": 15,
     "iters": 1000,
     "seed": 7,
-    "finalKL": 0.2201418217191314
+    "finalKL": 0.213705382224958
   },
   "sources": {
     "src/content/blog/agents-are-just-a-while-loop.md": "8ff22c863a5339d97a3a033b314adfbb6fea254191a87af1cfa86044b6d1ddb6",
@@ -28,7 +28,7 @@
     "src/content/blog/gradient-descent.md": "e53830b9a6064cb478d967b962e90342838e1b21b04cf74337d416b087dcd255",
     "src/content/blog/intro-to-knots.md": "3db3661c3d21b0fd22929d69450662a758c3f39890ffa44b457fade229046ce1",
     "src/content/blog/kernel-density-estimation.md": "0386f0f5513a178df484d353ba21294b3e0df01ba76180ddd0a4eaf0ef10647b",
-    "src/content/blog/linear-regression.md": "fdf01ef07ea14dc593471ea6bc1267295da31f8d0b8405c25b430b8529941867",
+    "src/content/blog/linear-regression.md": "cf477f5a2b67a5f447ed37fcc5b2439e192115efc79794cb72fe4d5cf7448f56",
     "src/content/blog/mdp-bo.md": "f1d261e079cd50a885abf5cf248dba1528480dd778a1ed3c90d18950ff8e41e9",
     "src/content/blog/mle.md": "bb514d1435f8a532880d34c57c1b82d6964541c697ab8322a135505828868461",
     "src/content/blog/one-factor-anova-r.md": "5a4af1ad3d4eb01c28144e57120230e611a88efd8c4ea420626985061b687b26",

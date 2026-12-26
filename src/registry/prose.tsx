@@ -36,6 +36,7 @@ import type { View } from "@/registry/descent/model";
 import type { ForestView } from "@/registry/forest/forest";
 import { ForestSession } from "@/registry/forest/session";
 import type { KdeView } from "@/registry/kde/kde";
+import type { LinearView } from "@/registry/linear/linear";
 import { rehypeMath } from "@/registry/rehype-math";
 import type { TreeView } from "@/registry/tree/tree";
 import type { XGBoostView } from "@/registry/xgboost/xgboost";
@@ -45,6 +46,7 @@ const DescentFigure = lazy(() => import("@/registry/descent/descent-figure"));
 const Boosting = lazy(() => import("@/registry/boosting/boosting"));
 const Forest = lazy(() => import("@/registry/forest/forest"));
 const Kde = lazy(() => import("@/registry/kde/kde"));
+const Linear = lazy(() => import("@/registry/linear/linear"));
 const Tree = lazy(() => import("@/registry/tree/tree"));
 
 // Isolate each lazy figure so a missing bundle or a render failure leaves
@@ -216,6 +218,38 @@ function KdeBlock({ view }: { view?: KdeView }) {
 	const content = (
 		<LazyFigure view={view} id={id} height={height}>
 			<Kde view={view} />
+		</LazyFigure>
+	);
+	return id ? <NumberedFigure id={id}>{content}</NumberedFigure> : content;
+}
+
+const linearLayout = {
+	index: { id: undefined, height: "h-[6.375rem] md:h-[7.375rem]" },
+	fit: {
+		id: "figure-1",
+		height: "h-[45.5rem] max-[374px]:h-[46.75rem] md:h-[47rem] lg:h-[45.75rem]",
+	},
+	residuals: {
+		id: "figure-2",
+		height: "h-[45rem] max-[340px]:h-[46.25rem] md:h-[48rem]",
+	},
+	solvers: {
+		id: "figure-3",
+		height: "h-[41.5rem] max-[374px]:h-[43rem] md:h-[44.5rem]",
+	},
+	geometry: {
+		id: "figure-4",
+		height: "h-[51rem] max-[374px]:h-[48.5rem] sm:h-[41.5rem] lg:h-[47rem]",
+	},
+	paths: { id: "figure-5", height: "h-[45rem] md:h-[48rem]" },
+} satisfies Record<LinearView, { id?: string; height: string }>;
+
+function LinearBlock({ view }: { view?: LinearView }) {
+	if (!view || !Object.hasOwn(linearLayout, view)) return null;
+	const { id, height } = linearLayout[view];
+	const content = (
+		<LazyFigure view={view} id={id} height={height}>
+			<Linear view={view} />
 		</LazyFigure>
 	);
 	return id ? <NumberedFigure id={id}>{content}</NumberedFigure> : content;
@@ -432,6 +466,7 @@ interface CodeTabsDirectiveProps {
 	children?: React.ReactNode;
 	paramkey?: string;
 	wrap?: string;
+	docstring?: string;
 }
 
 interface CompareDirectiveProps {
@@ -448,6 +483,7 @@ const markdownComponents: Components & {
 	boosting: React.FC<{ view?: BoostingView }>;
 	forest: React.FC<{ view?: ForestView }>;
 	kde: React.FC<{ view?: KdeView }>;
+	linear: React.FC<{ view?: LinearView }>;
 	tree: React.FC<{ view?: TreeView }>;
 	descent: React.FC<{ view?: View }>;
 	disclosure: React.FC<DisclosureProps>;
@@ -458,6 +494,7 @@ const markdownComponents: Components & {
 	boosting: BoostingBlock,
 	forest: ForestBlock,
 	kde: KdeBlock,
+	linear: LinearBlock,
 	tree: TreeBlock,
 	disclosure: Disclosure,
 	descent: ({ view }) =>
@@ -475,7 +512,7 @@ const markdownComponents: Components & {
 				</FigureBoundary>
 			</Suspense>
 		) : null,
-	"code-tabs": ({ children, paramkey, wrap, notebook }) => {
+	"code-tabs": ({ children, paramkey, wrap, notebook, docstring }) => {
 		const blocks = (Array.isArray(children) ? children : [children])
 			.filter(isFencedPreElement)
 			.map((pre) => {
@@ -497,6 +534,7 @@ const markdownComponents: Components & {
 				paramKey={paramkey || "lang"}
 				wrap={wrap === "true"}
 				notebook={notebook === "true"}
+				foldDocstring={docstring === "fold"}
 			/>
 		);
 	},

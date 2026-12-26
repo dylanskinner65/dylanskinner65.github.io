@@ -109,8 +109,13 @@ export function Plot({
 	x: Axis & { title?: string };
 	y: Axis;
 	label: string;
-	/** Below and above the 460px breakpoint. */
-	height?: readonly [narrow: number, wide: number];
+	/**
+	 * Below and above the 460px breakpoint, or from the measured width when both
+	 * axes need the same scale.
+	 */
+	height?:
+		| readonly [narrow: number, wide: number]
+		| ((width: number) => number);
 	margin?: Partial<Margin>;
 	max?: number;
 	/** Press, tap or drag. Pair it with a control that sets the same value. */
@@ -125,7 +130,10 @@ export function Plot({
 			{(width) => {
 				const frame = plotFrame({
 					width,
-					height: height[isNarrow(width) ? 0 : 1],
+					height:
+						typeof height === "function"
+							? height(width)
+							: height[isNarrow(width) ? 0 : 1],
 					margin,
 					x: x.domain,
 					y: y.domain,

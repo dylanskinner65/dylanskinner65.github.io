@@ -8,6 +8,9 @@ quoteAuthor: "Jordan Ellenberg"
 category: "Statistics & Data Science"
 ---
 
+:::linear{view="index"}
+:::
+
 ### Introduction
 
 Linear regression, a fundamental concept in statistics and machine learning, serves as a powerful tool for modeling and understanding the relationships between variables. At its core, linear regression explores the linear association between an independent variable (or multiple variables) and a dependent variable. This technique provides a systematic way to quantify and predict the impact of changes in one variable on another, making it a cornerstone in the toolkit of data analysts and scientists. Whether predicting stock prices, analyzing economic trends, or understanding the factors influencing house prices, linear regression is a fundamental tool in statistical modeling. In this blog post, we'll delve into the principles of linear regression, model accuracy, and regularization.
@@ -108,15 +111,14 @@ y = 2 + 3*X + epsilon  # Generate y coordinates
 
 This code produces the following graph
 
-<figure>
-    <img src="/media/blog/linear-regression/scatter.png" alt="Scatter plot of generated data." />
-</figure>
+:::linear{view="fit"}
+:::
 
 It is pretty easy to see the linear relationship between this data, but there is no clear linear line that best fits this.
 
 Now, let's implement the OLS method. To do this, we will use the following code, which requires $\mathbb{X}$ to be of full column rank:
 
-:::code-tabs
+:::code-tabs{docstring="fold"}
 ```python
 def OLS(X, y):
     """
@@ -144,15 +146,14 @@ def OLS(X, y):
 
 Running this code on our generated data, calculating the RSS, and plotting our results, we can visualize how well our OLS line fits the data.
 
-<figure>
-    <img src="/media/blog/linear-regression/scatter-ols.png" alt="Scatter plot with OLS line." />
-</figure>
+:::linear{view="residuals"}
+:::
 
 Pretty good!
 
 Now, using the same data, let's code up an SVD solver, and see how well it does. We can code up the SVD solver using the following code. Since a computer will rarely give us singular values of exactly $0$, we drop the ones that are tiny compared to the largest one.
 
-:::code-tabs
+:::code-tabs{docstring="fold"}
 ```python
 def SVD_OLS(X, y):
     """
@@ -190,9 +191,8 @@ def SVD_OLS(X, y):
 
 Running this code on our generated data, calculating the RSS, and plotting our results (along with the results from the OLS method), we can visualize how well our SVD line fits the data.
 
-<figure>
-    <img src="/media/blog/linear-regression/scatter-ols-svd.png" alt="Scatter plot with OLS and SVD lines." />
-</figure>
+:::linear{view="solvers"}
+:::
 
 As you can see, the lines are the same with the same RSS score (up to floating-point error). Thus, either option is viable for our randomly generated data!
 
@@ -236,6 +236,9 @@ As mentioned above, lasso regression can zero-out coefficients (how many depends
 
 A potential downside of lasso regression is that unlike ridge regression, it does not have a closed-form solution in general. This is because the loss function is not differentiable at every point. The loss function is convex, however, which means we can use standard convex optimization techniques to solve it.
 
+:::linear{view="geometry"}
+:::
+
 #### Elastic Net Regularization
 
 A final regularization technique to mention is *elastic net* regularization. Elastic net regularization is simply a combination of ridge and lasso regularization. This is beneficial because it combines the benefits of ridge regression (which often out performs lasso regression when the features are highly correlated), but still encourages the sparsity that comes from lasso regression. Elastic net regularization is given by:
@@ -245,6 +248,9 @@ $$
 $$
 
 where $\lambda_1, \lambda_2\geq 0$. We can minimize this loss function using similar techniques for minimizing lasso regression.
+
+:::linear{view="paths"}
+:::
 
 ### Conclusion
 

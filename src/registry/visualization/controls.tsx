@@ -146,9 +146,20 @@ export function Stepper({
 	);
 }
 
-type Key = [color: string, label: string, mark?: "dot" | "square" | "dash"];
+type Key = [
+	color: string,
+	label: string,
+	mark?: "dot" | "ring" | "square" | "dash",
+];
 /** Names every series. Series also differ in shape or dash, not only colour. */
-export function Legend({ items }: { items: Key[] }) {
+export function Legend({
+	items,
+	renderLabel,
+}: {
+	items: Key[];
+	/** Needed when a label contains maths. */
+	renderLabel?: (label: string) => ReactNode;
+}) {
 	return (
 		<div className="flex flex-wrap justify-center items-center gap-x-2 gap-y-1 @xs:gap-x-5 text-xs @lg:text-sm text-muted-foreground my-1 min-h-9">
 			{items.map(([color, label, mark]) => (
@@ -158,6 +169,15 @@ export function Legend({ items }: { items: Key[] }) {
 							<rect x={4} y={2} width={10} height={10} rx={1} fill={color} />
 						) : mark === "dot" ? (
 							<circle cx={8} cy={7} r={4.5} fill={color} />
+						) : mark === "ring" ? (
+							<circle
+								cx={8}
+								cy={7}
+								r={4}
+								fill="none"
+								stroke={color}
+								strokeWidth={2.2}
+							/>
 						) : (
 							<path
 								d="M0 7H17"
@@ -167,7 +187,7 @@ export function Legend({ items }: { items: Key[] }) {
 							/>
 						)}
 					</svg>
-					{label}
+					{renderLabel?.(label) ?? label}
 				</span>
 			))}
 		</div>
@@ -177,15 +197,23 @@ export function Legend({ items }: { items: Key[] }) {
 /** The numbers behind the current view, each in the ink of its mark. */
 export function Readouts({
 	items,
+	renderLabel,
+	fitted,
 }: {
 	items: [label: string, value: string, color: string][];
+	/** Needed when a label contains maths. */
+	renderLabel?: (label: string) => ReactNode;
+	/** Size each column to its value, for an equation beside a short number. */
+	fitted?: boolean;
 }) {
 	return (
-		<div className="my-3 grid auto-cols-fr grid-flow-col text-center">
+		<div
+			className={`my-3 grid grid-flow-col text-center ${fitted ? "auto-cols-max justify-around" : "auto-cols-fr"}`}
+		>
 			{items.map(([label, value, color]) => (
 				<div key={label}>
 					<div className="text-xs text-muted-foreground @lg:text-sm">
-						{label}
+						{renderLabel?.(label) ?? label}
 					</div>
 					<div className="text-lg @lg:text-xl" style={{ color }}>
 						<Tex>{value}</Tex>

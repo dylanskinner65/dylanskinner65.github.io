@@ -9,6 +9,7 @@ import {
 	SyntaxHighlighter,
 } from "@/lib/syntax-highlighting";
 import { CopyButton } from "@/registry/copy-button";
+import { docstringLines, FoldedDocstring } from "@/registry/docstring";
 import { renderNotebook } from "@/registry/notebook";
 
 interface CodeBlock {
@@ -25,6 +26,8 @@ interface CodeTabsProps {
 	paramKey?: string;
 	wrap?: boolean;
 	notebook?: boolean;
+	/** Start with the docstring folded. Copying still includes it. */
+	foldDocstring?: boolean;
 }
 
 const DEFAULT_LANG = "python";
@@ -35,6 +38,7 @@ export function CodeTabs({
 	paramKey = DEFAULT_QUERY_PARAM,
 	wrap = false,
 	notebook = false,
+	foldDocstring = false,
 }: CodeTabsProps) {
 	const [searchParams, setSearchParams] = useSearchParams();
 	const { resolvedTheme } = useTheme();
@@ -61,6 +65,16 @@ export function CodeTabs({
 	);
 
 	if (!activeBlock) return null;
+
+	const renderer = (code: string) => {
+		if (notebook) return renderNotebook;
+		const lines = foldDocstring && docstringLines(code);
+		return lines
+			? (rows: Parameters<typeof renderNotebook>[0]) => (
+					<FoldedDocstring {...rows} {...lines} />
+				)
+			: undefined;
+	};
 
 	return (
 		<Card size="flush" className="not-prose my-12">
@@ -93,7 +107,7 @@ export function CodeTabs({
 					<TabsContent key={block.lang} value={block.lang}>
 						<SyntaxHighlighter
 							language={block.lang}
-							renderer={notebook ? renderNotebook : undefined}
+							renderer={renderer(block.code.trim())}
 							wrapLongLines={wrap}
 							lineProps={
 								wrap

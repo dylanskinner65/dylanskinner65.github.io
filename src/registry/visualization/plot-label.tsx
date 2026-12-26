@@ -53,11 +53,14 @@ export function PlotTooltip({
 	frame,
 	x,
 	y,
+	bottom = y,
 	children,
 }: {
 	frame: Size;
 	x: number;
 	y: number;
+	/** The lower edge of a tall mark, when `y` is its upper edge. */
+	bottom?: number;
 	children: ReactNode;
 }) {
 	const along = (100 * x) / frame.width;
@@ -69,7 +72,7 @@ export function PlotTooltip({
 			className="plot-label pointer-events-none absolute z-10 w-max max-w-full select-none rounded-md border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground"
 			style={{
 				left: `${along}%`,
-				top: `${(100 * y) / frame.height}%`,
+				top: `${(100 * (above ? y : bottom)) / frame.height}%`,
 				transform: `translate(${-along}%, ${above ? "calc(-100% - 0.75rem)" : "0.75rem"})`,
 			}}
 		>
