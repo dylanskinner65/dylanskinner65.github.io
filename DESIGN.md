@@ -329,7 +329,7 @@ A figure keeps its own state and model, and passes numbers in. Nothing in `visua
 **Interaction**
 - Anything a pointer can do, a keyboard can do. Pair `pick` with a `Slider` for the same value. `DragHandle` and `Inspector` already contain a range input, so give them a name.
 - Controls are at least 44px tall and show a focus ring.
-- A finger that scrolls past a plot must not change it. `pick` waits for a tap or a sideways drag.
+- A finger that scrolls past a plot must not change it. `pick` waits for a tap or a sideways drag. Two fingers zoom the page and never pick.
 - A tooltip never holds the only copy of a fact. Put it in `label` or `valueText` too.
 - Motion follows an action and is skipped when `calm()` is true. Nothing plays by itself.
 

@@ -174,7 +174,7 @@ function Surface({
 }) {
 	return (
 		<div
-			className={`relative has-[>input:focus-visible]:outline-2 has-[>input:focus-visible]:outline-ring ${pick ? "cursor-ew-resize touch-pan-y select-none" : ""}`}
+			className={`relative has-[>input:focus-visible]:outline-2 has-[>input:focus-visible]:outline-ring ${pick ? "cursor-ew-resize touch-pan-y touch-pinch-zoom select-none" : ""}`}
 			{...usePlotPointer(frame, pick, hover)}
 		>
 			{children}

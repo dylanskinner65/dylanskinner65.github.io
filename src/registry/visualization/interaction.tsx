@@ -17,16 +17,23 @@ export function dataPoint(
 	};
 }
 
+type Press = {
+	id: number;
+	x: number;
+	stage: "waiting" | "dragging" | "pinched";
+};
+
 /**
  * Handlers for a plot the reader can press, tap or drag. A finger has to move
  * sideways or lift before it picks, so scrolling past a plot never changes it.
+ * A second finger before that is a pinch, which never picks.
  */
 export function usePlotPointer(
 	frame: Frame,
 	pick?: (point: XY) => void,
 	hover?: (point: XY | null) => void,
 ) {
-	const start = useRef<number | null>(null);
+	const press = useRef<Press | null>(null);
 	if (!pick && !hover) return {};
 	const at = (e: PointerEvent<HTMLElement>) =>
 		dataPoint(e, e.currentTarget, frame);
@@ -34,29 +41,43 @@ export function usePlotPointer(
 	// must not take the selection from someone using the Inspector's keys.
 	const inspector = (e: PointerEvent<HTMLElement>) =>
 		e.currentTarget.querySelector<HTMLElement>(":scope > input:focus");
+	const choose = (e: PointerEvent<HTMLElement>) => {
+		// Its blur clears the selection, so do that before picking a new one.
+		inspector(e)?.blur();
+		pick?.(at(e));
+	};
 	return {
 		onPointerDown(e: PointerEvent<HTMLElement>) {
 			if (!pick || !e.isPrimary || e.button !== 0) return;
-			// Its blur clears the selection, so do that before picking a new one.
-			inspector(e)?.blur();
 			e.currentTarget.setPointerCapture(e.pointerId);
-			start.current = e.clientX;
-			if (e.pointerType === "mouse") pick(at(e));
+			const mine: Press = { id: e.pointerId, x: e.clientX, stage: "waiting" };
+			press.current = mine;
+			// On the window, as the other finger may land outside the plot. It only
+			// touches this press, so it does no harm if it fires after the end.
+			window.addEventListener(
+				"pointerdown",
+				() => {
+					if (mine.stage === "waiting") mine.stage = "pinched";
+				},
+				{ capture: true, once: true },
+			);
+			if (e.pointerType === "mouse") choose(e);
 		},
 		onPointerMove(e: PointerEvent<HTMLElement>) {
 			if (e.pointerType === "mouse" && !inspector(e)) hover?.(at(e));
-			if (
-				start.current !== null &&
-				e.currentTarget.hasPointerCapture(e.pointerId) &&
-				Math.abs(start.current - e.clientX) > 4
-			)
-				pick?.(at(e));
+			const mine = press.current;
+			if (mine?.id !== e.pointerId) return;
+			if (mine.stage === "waiting" && Math.abs(mine.x - e.clientX) > 4)
+				mine.stage = "dragging";
+			if (mine.stage === "dragging") choose(e);
 		},
 		onPointerUp(e: PointerEvent<HTMLElement>) {
-			if (e.currentTarget.hasPointerCapture(e.pointerId)) pick?.(at(e));
+			const mine = press.current;
+			if (mine?.id === e.pointerId && mine.stage !== "pinched") choose(e);
 		},
-		onLostPointerCapture() {
-			start.current = null;
+		// Also follows a cancel, when the browser takes over to scroll or zoom.
+		onLostPointerCapture(e: PointerEvent<HTMLElement>) {
+			if (press.current?.id === e.pointerId) press.current = null;
 		},
 		onPointerLeave(e: PointerEvent<HTMLElement>) {
 			if (e.pointerType === "mouse" && !inspector(e)) hover?.(null);
@@ -91,8 +112,9 @@ export function DragHandle({
 	color: string;
 	onChange: (v: number) => void;
 }) {
-	// How far from the dot's centre it was picked up, so it doesn't jump.
-	const grip = useRef<number | null>(null);
+	// The pointer that holds the dot, and how far from the centre it picked it
+	// up, so the dot doesn't jump.
+	const grip = useRef<{ id: number; offset: number } | null>(null);
 	const pointer = (e: PointerEvent<HTMLElement>) => {
 		// Percentages below resolve against this same box.
 		const box = e.currentTarget.offsetParent;
@@ -110,14 +132,14 @@ export function DragHandle({
 				e.stopPropagation();
 				if (!e.isPrimary || e.button !== 0) return;
 				e.currentTarget.setPointerCapture(e.pointerId);
-				grip.current = pointer(e) - at[axis];
+				grip.current = { id: e.pointerId, offset: pointer(e) - at[axis] };
 			}}
 			onPointerMove={(e) => {
-				if (grip.current !== null)
-					onChange(snap(pointer(e) - grip.current, { min, max, step }));
+				if (grip.current?.id === e.pointerId)
+					onChange(snap(pointer(e) - grip.current.offset, { min, max, step }));
 			}}
-			onLostPointerCapture={() => {
-				grip.current = null;
+			onLostPointerCapture={(e) => {
+				if (grip.current?.id === e.pointerId) grip.current = null;
 			}}
 		>
 			<input

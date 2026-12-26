@@ -307,21 +307,108 @@ def showcase(browser, name, base, mode, shots):
         x, y0 = at(box, box["vw"] * 0.8, box["vh"] * 0.7)
         swipe(page, x, y0, -112)
         check(value(page, "Input x") == before, "scrolling changed the plot")
+        two_fingers(page, check)
+    if touch:
+        action = page.locator("#figure-1 svg[role=img]").evaluate(
+            "el => getComputedStyle(el.parentElement).touchAction"
+        )
+        check(action == "pan-y pinch-zoom", f"plot touch-action is {action}")
     page.context.close()
     return check
 
 
 def swipe(page, x, y, dy):
     """One finger moving vertically in Chrome."""
-    cdp = page.context.new_cdp_session(page)
+    hand = Hand(page)
+    hand.down(0, x, y)
+    hand.move({0: (0, dy)})
+    hand.up(0)
 
-    def send(kind, points):
-        cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": points})
 
-    send("touchStart", [{"x": x, "y": y}])
-    for i in range(1, 9):
-        send("touchMove", [{"x": x, "y": y + dy * i / 8}])
-    send("touchEnd", [])
+class Hand:
+    """Real fingers in Chrome, each with its own number."""
+
+    def __init__(self, page):
+        self.page = page
+        self.cdp = page.context.new_cdp_session(page)
+        self.at = {}
+
+    def send(self, kind, fingers):
+        points = [{"id": f, "x": self.at[f][0], "y": self.at[f][1]} for f in fingers]
+        self.cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": points})
+        # Chrome holds moves back until the next frame.
+        self.page.wait_for_timeout(20)
+
+    def down(self, finger, x, y):
+        self.at[finger] = (x, y)
+        self.send("touchStart", self.at)
+
+    def move(self, by, steps=8):
+        start = dict(self.at)
+        for i in range(1, steps + 1):
+            for f, (dx, dy) in by.items():
+                self.at[f] = (start[f][0] + dx * i / steps, start[f][1] + dy * i / steps)
+            self.send("touchMove", self.at)
+
+    def up(self, finger):
+        # Chrome lifts the finger in the list, or every finger if it is empty.
+        self.send("touchEnd", [finger] if len(self.at) > 1 else [])
+        del self.at[finger]
+
+
+def two_fingers(page, check):
+    """A second finger never picks, never ends a drag, and can zoom the page."""
+    hand = Hand(page)
+    name = "Left end of the line"
+    box = drawing(page, 2)
+    x, y = at(box, 34, box["vh"] - 28 - (box["vh"] - 40) * value(page, name) / 10)
+    hand.down(0, x - 8, y)
+    hand.move({0: (0, 24)})
+    held = value(page, name)
+    hand.down(1, x + 8, y + 24)
+    hand.move({1: (0, -30)})
+    check(value(page, name) == held, "a second finger moved the handle")
+    hand.up(1)
+    hand.move({0: (0, -48)})
+    check(value(page, name) > held, "a second finger ended the handle's drag")
+    hand.up(0)
+
+    box = drawing(page, 1)
+    inside = lambda fx, fy: at(box, box["vw"] * fx, box["vh"] * fy)
+    hand.down(0, *inside(0.3, 0.4))
+    hand.move({0: (30, 0)})
+    held = value(page, "Input x")
+    hand.down(1, *inside(0.8, 0.6))
+    check(value(page, "Input x") == held, "a second finger picked a point")
+    hand.up(1)
+    check(value(page, "Input x") == held, "lifting a second finger picked a point")
+    hand.move({0: (30, 0)})
+    check(value(page, "Input x") > held, "a second finger ended the drag")
+    hand.up(0)
+
+    # The other finger may land in the plot, on the page above it.
+    held = value(page, "Input x")
+    for where, second in (("in", inside(0.75, 0.6)), ("above", inside(0.75, -0.25))):
+        for first_up in (0, 1):
+            hand.down(0, *inside(0.45, 0.5))
+            hand.down(1, *second)
+            hand.move({0: (-60, 0), 1: (60, 0)})
+            scale = page.evaluate("visualViewport.scale")
+            check(scale > 1.1, f"pinch with a finger {where} the plot zoomed to {scale:.2f}")
+            hand.up(first_up)
+            hand.up(1 - first_up)
+            check(value(page, "Input x") == held, f"pinch with a finger {where} the plot picked")
+            hand.cdp.send("Emulation.setPageScaleFactor", {"pageScaleFactor": 1})
+            page.wait_for_timeout(100)
+
+    # Two still fingers aren't a tap, and the next tap works.
+    hand.down(0, *inside(0.2, 0.5))
+    hand.down(1, *inside(0.8, 0.5))
+    hand.up(0)
+    hand.up(1)
+    check(value(page, "Input x") == held, "a two-finger tap picked a point")
+    page.touchscreen.tap(*inside(0.2, 0.5))
+    check(value(page, "Input x") < held, "a tap after two fingers didn't pick")
 
 
 def xgboost(browser, name, base, mode, shots):
