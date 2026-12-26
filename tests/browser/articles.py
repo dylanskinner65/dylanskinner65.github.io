@@ -163,7 +163,6 @@ class Post:
         if not self.zoomed:
             sketches(self.page, self.check)
         used(self.page, self.check, self.touch, self.count)
-        self.page.context.close()
         return self.check
 
 

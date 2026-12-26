@@ -68,6 +68,20 @@ function used(markdown, directives) {
 		]);
 }
 
+/** The checks in some Python, as { name: [the pages it opens] }. */
+function opens(python) {
+	const checks = {};
+	for (const code of python.split(/^(?=def |class )/m)) {
+		const [, name] =
+			/^def (\w+)\(browser, name, base, mode, shots\):/.exec(code) ?? [];
+		if (name)
+			checks[name] = [
+				...code.matchAll(/mode, shots, "([\w-]+)"\)|\{base\}\/([\w/-]+)"/g),
+			].map(([, slug, path]) => path ?? `blog/${slug}`);
+	}
+	return checks;
+}
+
 /** What is wrong between the figures, the articles and the checks. */
 function gaps({ directives, articles, posts, checks }) {
 	const wrong = [];
@@ -96,8 +110,12 @@ function gaps({ directives, articles, posts, checks }) {
 			wrong.push(
 				`${path} has ${numbered} numbered figures, but posts.json says ${post.figures}`,
 			);
-		if (!checks.includes(post.check))
+		if (!Object.hasOwn(checks, post.check))
 			wrong.push(`${path} is checked by ${post.check}(), which doesn't exist`);
+		else if (checks[post.check].join() !== path)
+			wrong.push(
+				`${path} is checked by ${post.check}(), which opens ${checks[post.check]}`,
+			);
 	}
 	for (const path of Object.keys(posts))
 		if (!(path in articles))
@@ -128,12 +146,12 @@ const articles = Object.fromEntries(
 	),
 );
 const posts = JSON.parse(read("tests/browser/posts.json"));
-const checks = ["articles.py", "figures.py"].flatMap((file) =>
-	[
-		...read(`tests/browser/${file}`).matchAll(
-			/^def (\w+)\(browser, name, base, mode, shots\):/gm,
-		),
-	].map(([, name]) => name),
+// Each check in the Python files, and the articles it opens. The browser run
+// compares the page it lands on too, but this fails sooner.
+const checks = opens(
+	["articles.py", "figures.py"]
+		.map((file) => read(`tests/browser/${file}`))
+		.join("\n"),
 );
 
 test("every interactive figure has browser checks", () => {
@@ -182,7 +200,7 @@ test("a figure without checks is reported", () => {
 			"blog/a": { check: "a", figures: 1 },
 			"blog/b": { check: "b", figures: 1 },
 		},
-		checks: ["a", "b"],
+		checks: { a: ["blog/a"], b: ["blog/b"], showcase: ["dev/visualization"] },
 	};
 	assert.deepEqual(gaps(good), []);
 
@@ -192,7 +210,7 @@ test("a figure without checks is reported", () => {
 		/blog\/b has interactive figures but no browser checks/,
 	);
 	assert.match(
-		without({ checks: ["a"] }),
+		without({ checks: { a: ["blog/a"] } }),
 		/checked by b\(\), which doesn't exist/,
 	);
 	assert.match(
@@ -229,6 +247,41 @@ test("a figure without checks is reported", () => {
 		}),
 		/blog\/words, which has no figures/,
 	);
+});
+
+test("a check that opens another page is reported", () => {
+	const copied = opens(`
+def kde(browser, name, base, mode, shots):
+    post = Post(browser, name, base, mode, shots, "kernel-density-estimation")
+
+class Post:
+    def __init__(self, browser, name, base, mode, shots, slug):
+        self.page = open_page(browser, f"{base}/blog/{slug}", mode)
+
+def copy(browser, name, base, mode, shots):
+    post = Post(browser, name, base, mode, shots, "kernel-density-estimation")
+
+def showcase(browser, name, base, mode, shots):
+    page = open_page(browser, f"{base}/dev/visualization", mode, check)
+`);
+	assert.deepEqual(copied, {
+		kde: ["blog/kernel-density-estimation"],
+		copy: ["blog/kernel-density-estimation"],
+		showcase: ["dev/visualization"],
+	});
+	const check = (name) =>
+		gaps({
+			directives: { fig: { one: "figure-1" } },
+			articles: { "blog/new": ':::fig{view="one"}\n:::\n' },
+			posts: { "blog/new": { check: name, figures: 1 } },
+			checks: copied,
+		});
+	assert.deepEqual(check("copy"), [
+		"blog/new is checked by copy(), which opens blog/kernel-density-estimation",
+	]);
+	assert.deepEqual(check("showcase"), [
+		"blog/new is checked by showcase(), which opens dev/visualization",
+	]);
 });
 
 test("both suites pin the same browser tools", () => {

@@ -72,6 +72,16 @@ jobs:
           playwright install --with-deps
           ${{ matrix.browser == 'chrome' && '--no-shell chromium' || 'webkit' }}
 
+      # Quick, and first: a broken harness could pass anything.
+      - name: Check that the checks can fail
+        timeout-minutes: 5
+        env:
+          CHROME_CHANNEL: chromium
+          BROWSER: ${{ matrix.browser }}
+        run: >
+          uv run --no-project --with-requirements tests/browser/figures.py
+          python tests/browser/test_harness.py
+
       - name: Run the checks
         id: checks
         # Shorter than the job's limit, so a stuck run still uploads what it has.

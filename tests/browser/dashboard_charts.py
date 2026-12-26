@@ -48,6 +48,16 @@ MODES = {
     "zoom-150": (1280, False, "dark", 1.5, "reduce"),
     "zoom-200": (1280, False, "light", 2, "reduce"),
 }
+# Stops the date and leaves the timers alone. Playwright's own fixed clock hides
+# any error thrown in a timer or an animation frame, which is where the map draws.
+FIXED_DATE = """(() => {
+  const now = Date.parse('%s');
+  window.Date = new Proxy(Date, {
+    construct: (Real, args, target) => Reflect.construct(Real, args.length ? args : [now], target),
+    apply: (Real) => new Real(now).toString(),
+    get: (Real, key) => key === 'now' ? () => now : Reflect.get(Real, key),
+  });
+})()""" % fx.NOW
 PROBABILITY = "WSH and VAN win probability by play"
 DAILY = "Daily win probabilities"
 
@@ -83,6 +93,7 @@ class View:
             device_scale_factor=2,
         )
         self.context.route("**/*", self.answer)
+        self.context.add_init_script(FIXED_DATE)
 
     def browser_zoom(self):
         """Zoom as the browser's own control does, by shrinking the viewport.
@@ -109,8 +120,7 @@ class View:
         page.set_viewport_size(self.size)
         self.scripts = []
         page.on("request", lambda r: self.scripts.append(r.url))
-        page.on("pageerror", lambda e: self.check.note(f"{url} threw {e}"))
-        page.clock.set_fixed_time(fx.NOW)
+        page.on("pageerror", lambda e: self.check.threw(f"{url} threw {e}"))
         page.goto(self.base + url)
         if self.zoom != 1:
             page.evaluate("(z) => { document.getElementById('root').style.zoom = z }", self.zoom)
@@ -121,6 +131,10 @@ class View:
             over = page.evaluate("document.documentElement.scrollWidth - innerWidth")
             self.check(over <= 0, f"{url} is {over}px wider than the screen")
         return page
+
+    def close(self):
+        self.check.finish()
+        self.page.close()
 
     def settle(self):
         self.page.evaluate("() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))")
@@ -332,7 +346,7 @@ def probability(view):
             check(near < 1, f"the {kind} cursor is {near:.1f}px from its goal")
             check("goal" in chart.el.get_attribute("aria-valuetext").lower(), "the goal isn't in the value text")
             view.shoot(section, f"probability-{kind}-goal")
-            page.close()
+            view.close()
             continue
         keyboard(view, chart, count)
         if view.touch:
@@ -345,7 +359,7 @@ def probability(view):
             page.mouse.click(box["x"] + box["width"] / 2, box["y"] - 8)
             page.wait_for_timeout(400)
             check("goal" in chart.el.get_attribute("aria-valuetext").lower(), "a click beside a goal missed it")
-        page.close()
+        view.close()
 
     index, goal, faceoff = same_clock()
     page = view.open(fx.path("final", f"?t=e{goal}"), slider)
@@ -356,7 +370,7 @@ def probability(view):
     chart.shows(index + 2, "the keys reach the next play on the same second", f"e{faceoff}")
     chart.press("ArrowLeft")
     chart.shows(index + 1, "the keys return to the goal", f"e{goal}")
-    page.close()
+    view.close()
 
 
 def forecasts(view):
@@ -388,7 +402,7 @@ def forecasts(view):
     view.labels(chart.el.locator("svg"), "all forecasts")
     chart.press("ArrowLeft")
     view.shoot(region, "forecast-all")
-    page.close()
+    view.close()
 
 
 def shots(view):
@@ -409,7 +423,7 @@ def shots(view):
     page.wait_for_timeout(400)
     check("t=e" in page.url, f"pressing {name} selected nothing")
     view.shoot(region, "shot-map")
-    page.close()
+    view.close()
 
 
 def performance(view):
@@ -438,7 +452,7 @@ def performance(view):
     check(off == 0, f"{off} accuracy marks are off their value")
     view.shoot(figure, "calibration")
     view.shoot(page.locator("section", has=page.get_by_role("heading", name="Forecast comparison")).last, "comparison")
-    page.close()
+    view.close()
 
 
 def maps(view):
@@ -496,7 +510,7 @@ def maps(view):
             if opened := page.url != start or page.get_by_label("Close this section").count() > 0:
                 break
         check(opened, f"no dot on {url} opened")
-        page.close()
+        view.close()
 
 
 GROUPS = (probability, forecasts, shots, performance, maps)
@@ -512,6 +526,7 @@ def run(job):
             group(view)
         except Exception as error:  # Report it with the other failures.
             stopped(view.check, error)
+            view.check.finish()
         browser.close()
     return view.check.name, view.check.passed, view.check.failed
 

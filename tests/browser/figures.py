@@ -29,6 +29,7 @@ import traceback
 import urllib.request
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from PIL import Image, ImageChops
 from playwright.sync_api import Error, Page, TimeoutError, sync_playwright
@@ -131,27 +132,45 @@ class Checks:
     def __init__(self, name: str, shots: str | None = None):
         self.name, self.shots, self.page = name, shots, None
         self.failed, self.passed, self.pictures = [], 0, 0
+        # The path the browser ended up on, and whether an error needs a picture.
+        self.opened, self.unseen = None, False
         Checks.current = self
 
     def __call__(self, ok: object, what: str):
+        self.look()
         if ok:
             self.passed += 1
         else:
-            self.note(what)
+            self.failed.append(f"{self.name}: {what}")
             self.picture()
 
-    def note(self, what: str):
-        """A failure without a picture. Playwright can't take one in an event."""
+    def threw(self, what: str):
+        """An error on the page. Playwright can't take a picture during an event,
+        so the next check takes it, or finish() if there is none."""
         self.failed.append(f"{self.name}: {what}")
+        self.unseen = True
+
+    def look(self):
+        if self.unseen:
+            self.unseen = False
+            self.picture()
+
+    def finish(self):
+        """Call this before closing a page, to hear and see its last errors."""
+        try:
+            settle(self.page)
+        except (AttributeError, Error):
+            return  # It never opened, or is gone.
+        self.look()
 
     def picture(self):
         """The screen as a check failed. The first few say enough."""
         if not (self.shots and self.page) or self.pictures == 3:
             return
-        self.pictures += 1
-        file = f"FAILED-{self.name.replace(' ', '-').replace('/', '-')}-{self.pictures}.png"
+        file = f"FAILED-{self.name.replace(' ', '-').replace('/', '-')}-{self.pictures + 1}.png"
         try:
             self.page.screenshot(path=str(Path(self.shots) / file), timeout=5000)
+            self.pictures += 1
         except Error:
             pass  # The page is closed or stuck, and the failure is already noted.
 
@@ -277,9 +296,10 @@ def open_page(browser, url, mode, checks, ready="#figure-4 svg[role=img]"):
     context.add_init_script(RECORD)
     page = checks.page = context.new_page()
     page.set_default_timeout(20000)
-    page.on("pageerror", lambda e: checks.note(f"page error: {e}"))
+    page.on("pageerror", lambda e: checks.threw(f"page error: {e}"))
     page.goto(url)
     # The dev server is slow while several browsers load the same post.
+    checks.opened = urlsplit(page.url).path
     page.wait_for_selector(ready, timeout=60000)
     if zoom != 1:
         page.evaluate(
@@ -478,7 +498,6 @@ def showcase(browser, name, base, mode, shots):
             "el => getComputedStyle(el.parentElement).touchAction"
         )
         check(action == "pan-y pinch-zoom", f"plot touch-action is {action}")
-    page.context.close()
     return check
 
 
@@ -807,7 +826,6 @@ def linear(browser, name, base, mode, shots):
     if not zoomed:
         sketches(page, check)
     used(page, check, touch, POSTS["blog/linear-regression"]["figures"])
-    page.context.close()
     return check
 
 
@@ -842,7 +860,7 @@ def stopped(check, error):
 
 
 def run(job):
-    name, mode, page, base, shots = job
+    name, mode, page, base, shots, path = job
     with sync_playwright() as p:
         browser = launch(p, name)
         check = Checks(f"{name} {mode} {page.__name__}", shots)
@@ -852,8 +870,10 @@ def run(job):
             # A missing control stops this page, but not the others.
             check = Checks.current
             stopped(check, error)
-        finally:
-            browser.close()
+        # A copied check can pass on the post it came from.
+        check(check.opened == path, f"{page.__name__}() opened {check.opened}, not {path}")
+        check.finish()
+        browser.close()
     return check.name, check.passed, check.failed
 
 
@@ -902,18 +922,21 @@ def main():
     args = parser.parse_args()
     if args.shots:
         Path(args.shots).mkdir(parents=True, exist_ok=True)
-    server = None if args.url else serve()
-    base = args.url or f"http://localhost:{PORT}"
-    browsers = [args.browser] if args.browser else ["chrome", "webkit"]
     # Here, as articles.py uses the helpers above.
     import articles
 
-    checks = {"linear": linear, **vars(articles)}
-    pages = [showcase, *(checks[post["check"]] for post in POSTS.values())]
-    pages = [p for p in pages if args.page in (None, p.__name__)]
+    # Only a post's own functions, so posts.json can't name showcase or a helper.
+    checks = {"linear": linear} | {n: f for n, f in vars(articles).items() if getattr(f, "__module__", "") == "articles"}
+    if unknown := [post["check"] for post in POSTS.values() if post["check"] not in checks]:
+        parser.error(f"posts.json names checks that no post has: {unknown}")
+    pages = {"/dev/visualization": showcase} | {f"/{path}": checks[post["check"]] for path, post in POSTS.items()}
+    pages = {path: page for path, page in pages.items() if args.page in (None, page.__name__)}
     if not pages:
         parser.error(f"no page is called {args.page}")
-    jobs = [(b, m, page, base, args.shots) for page in pages for m in MODES for b in browsers]
+    browsers = [args.browser] if args.browser else ["chrome", "webkit"]
+    server = None if args.url else serve()
+    base = args.url or f"http://localhost:{PORT}"
+    jobs = [(b, m, page, base, args.shots, path) for path, page in pages.items() for m in MODES for b in browsers]
     try:
         with ProcessPoolExecutor(workers(4)) as pool:
             bad = report(pool.map(run, jobs))
