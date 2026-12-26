@@ -5,8 +5,8 @@
 """Checks the shared figure components in real browsers, including when zoomed.
 
 Run with `npm run test:figures`. It starts a dev server, then checks
-/dev/visualization and the XGBoost post in Chrome and WebKit at desktop, phone
-and zoomed sizes. WebKit is the browser that once moved KaTeX labels away from
+/dev/visualization and the XGBoost and Linear Regression posts in Chrome and
+WebKit at desktop, phone and zoomed sizes. WebKit is the browser that once moved KaTeX labels away from
 their axes under zoom, so a run without it proves little.
 
   --browser chrome     run one browser
@@ -89,9 +89,12 @@ class Checks:
             self.failed.append(f"{self.name}: {what}")
 
 
-def drawing(page: Page, figure: int):
-    """The figure's plot as a rendered box, scrolled into view."""
-    svg = page.locator(f"#figure-{figure} svg[role=img]").first
+def drawing(page: Page, figure: int, part: str = ""):
+    """The figure's plot as a rendered box, scrolled into view.
+
+    `part` selects one plot in a figure with several.
+    """
+    svg = page.locator(f"#figure-{figure} {part} svg[role=img]").first
     # Browsers disagree on scrollIntoView units under CSS zoom, so measure.
     svg.evaluate("el => scrollBy(0, el.getBoundingClientRect().top - innerHeight / 4)")
     page.wait_for_timeout(60)
@@ -101,19 +104,22 @@ def drawing(page: Page, figure: int):
     )
 
 
-def painted(page: Page, figure: int, selector: str = ".plot-label:not([data-plot-tooltip])"):
+def painted(page: Page, figure: int, part: str = ""):
     """Labels whose pixels aren't where their box is.
 
     Under zoom, WebKit can report the right box for a label and paint it
     somewhere else, so measuring alone misses the bug this file exists for.
     """
-    box = drawing(page, figure)
+    selector = f"#figure-{figure} {part} .plot-label:not([data-plot-tooltip])"
+    box = drawing(page, figure, part)
     style = page.add_style_tag(
         content=f"#figure-{figure} svg[role=img] {{ visibility: hidden }}"
-        f"#figure-{figure} :is({selector}) * {{ visibility: visible; color: #f0f !important }}"
+        f"{selector} * {{ visibility: visible; color: #f0f !important }}"
+        # A tooltip has its own background and may cover a label.
+        f"#figure-{figure} [data-plot-tooltip] {{ visibility: hidden }}"
     )
     page.wait_for_timeout(60)
-    labels = page.locator(f"#figure-{figure} :is({selector})").evaluate_all(
+    labels = page.locator(selector).evaluate_all(
         "els => els.map((el) => { const r = el.getBoundingClientRect();"
         "return [el.textContent.slice(0, 12), r.left, r.top, r.right, r.bottom] })"
     )
@@ -432,16 +438,235 @@ def xgboost(browser, name, base, mode, shots):
     return check
 
 
+# Whether a tooltip leaves the plot it belongs to, in rendered pixels.
+OVER = """(el) => {
+  const a = el.getBoundingClientRect(), b = el.parentElement.getBoundingClientRect();
+  return Math.max(b.left - a.left, a.right - b.right, b.top - a.top, a.bottom - b.bottom);
+}"""
+
+
+def linear(browser, name, base, mode, shots):
+    check = Checks(f"{name} {mode} linear")
+    page = open_page(browser, f"{base}/blog/linear-regression", mode, check)
+    page.wait_for_selector("#figure-5 svg[role=img]")
+    touch = MODES[mode][1]
+    zoomed = MODES[mode][3] is not None or MODES[mode][4] != 1
+    figure = lambda n: page.locator(f"#figure-{n}")
+    press = page.touchscreen.tap if touch else page.mouse.click
+    button = lambda n, text: figure(n).get_by_role("button", name=text, exact=True)
+    caption = lambda n: figure(n).locator("[aria-atomic]").inner_text()
+    regions = page.locator("[data-region]:visible").evaluate_all(
+        "els => els.map((el) => `[data-region=${el.dataset.region}]`)"
+    )
+    check(len(regions) == (1 if mode in ("phone", "small-phone", "zoom-200") else 2), f"regions {regions}")
+
+    def labels(when):
+        plots = [(1, "", 13), (2, "", 12), (3, "", 12), (5, "", 16)]
+        for n, part, least in plots + [(4, r, 2) for r in regions]:
+            count, bad = page.evaluate(LABELS, f"#figure-{n} {part}")
+            check(count == least, f"figure {n} {part} has {count} labels {when}")
+            check(not bad, f"figure {n} {part} labels {when} {bad}")
+            bad = painted(page, n, part)
+            check(not bad, f"figure {n} {part} {when} {bad}")
+
+    def fits(when):
+        if not zoomed:
+            wide = page.evaluate("document.documentElement.scrollWidth - innerWidth")
+            check(wide <= 0, f"page is {wide}px too wide {when}")
+        cut = page.evaluate(
+            "[...document.querySelectorAll('figure[id] .overflow-x-auto')]"
+            ".filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent.slice(0, 40))"
+        )
+        check(not cut, f"equations scroll {when} {cut}")
+
+    labels("at first")
+    fits("at first")
+    for n in range(1, 6):
+        small = page.evaluate(CONTROLS, f"#figure-{n}")
+        check(not small, f"figure {n} small targets {small}")
+    shoot(page, shots, name, "linear", mode)
+
+    # Figure 1: both handles, by pointer and keyboard, then the solver.
+    left, right = "Left end of the line", "Right end of the line"
+    box = drawing(page, 1)
+    x = lambda v: 31 + (box["vw"] - 55) * (v + 0.4) / 10.8
+    y = lambda v: box["vh"] - 28 - (box["vh"] - 48) * (v + 6) / 48
+    check(value(page, left) == 4 and value(page, right) == 26.5, "handles start elsewhere")
+    check("596.40" in figure(1).inner_text(), "RSS at the start")
+    clear = figure(1).locator("label > span").first.evaluate(
+        """(dot) => {
+          const { left } = dot.getBoundingClientRect();
+          return [...document.querySelectorAll('#figure-1 .plot-label')].filter((el) => /^(0|10)$/.test(
+            el.querySelector('.katex-html').textContent) && el.style.transform.includes('-100%'))
+            .every((el) => el.getBoundingClientRect().right <= left);
+        }"""
+    )
+    check(clear, "the left handle covers a tick label")
+    # The mouse moves in whole screen pixels, which are 3 units of a shrunk page.
+    slack = 0.3 if MODES[mode][4] >= 1 else 0.6
+    if not touch:
+        page.mouse.move(*at(box, x(10) + 6, y(26.5)))
+        page.mouse.down()
+        page.mouse.move(*at(box, x(10) + 6, y(33)), steps=5)
+        page.mouse.up()
+        got = value(page, right)
+        check(abs(got - 33) <= slack, f"dragged the right end to 33, got {got}")
+        check(value(page, left) == 4, "the left end moved too")
+        page.mouse.move(*at(box, x(0), y(4)))
+        page.mouse.down()
+        page.mouse.move(*at(box, x(0), y(-5.8)), steps=5)
+        page.mouse.up()
+        slope = value(page, "Slope")
+        check(slope == 3.5, f"the slope stops at its limit, got {slope}")
+        check(value(page, right) == got, "the right end moved too")
+    elif name == "chrome":
+        swipe(page, *at(box, x(10), y(26.5)), -20)
+        check(value(page, right) > 27, "a finger didn't drag the right end")
+    before = value(page, right)
+    page.get_by_role("slider", name=right, exact=True).press("ArrowDown")
+    check(value(page, right) < before, "arrow key on the right end")
+    before = value(page, left)
+    page.get_by_role("slider", name=left, exact=True).press("ArrowUp")
+    check(value(page, left) > before, "arrow key on the left end")
+    page.get_by_role("slider", name="Intercept", exact=True).fill("-5")
+    check(value(page, left) == -5, "the intercept slider didn't move the left end")
+    fits("at the lowest intercept")
+    # One slider step from the fit, which shows the same RSS without being it.
+    for slope, words in (("3.05", "Almost the minimum"), ("3.06", "How close are you")):
+        page.get_by_role("slider", name="Intercept", exact=True).fill("0.47")
+        page.get_by_role("slider", name="Slope", exact=True).fill(slope)
+        check(words in caption(1), f"caption at slope {slope}: {caption(1)}")
+        fits(f"at slope {slope}")
+    button(1, "Fit least squares").click()
+    text = figure(1).inner_text()
+    check("309.34" in text and "That’s the minimum" in text, "the fit isn't the minimum")
+    spoken = page.get_by_role("slider", name=left, exact=True).get_attribute("aria-valuetext")
+    check(spoken == "0.48", f"left end says {spoken}")
+
+    # Figure 2: choose a point, then compare the three drawings.
+    box = drawing(page, 2)
+    press(*at(box, x(6.53), box["vh"] / 3))
+    check(value(page, "Observation") == 33, f"pressed 33, got {value(page, 'Observation')}")
+    squares = lambda: figure(2).locator("svg[role=img] g rect").evaluate_all(
+        "els => els.map((el) => { const r = el.getBoundingClientRect(); return r.width - r.height })"
+    )
+    for text, count in (("Residuals", 0), ("One square", 1), ("All squares", 50)):
+        button(2, text).click()
+        sides = squares()
+        check(len(sides) == count, f"{text} drew {len(sides)}")
+        check(all(abs(d) < 0.6 for d in sides), f"{text} aren't square")
+    for n in (1, 25, 49, 50):
+        page.get_by_role("slider", name="Observation", exact=True).fill(str(n))
+        over = figure(2).locator("[data-plot-tooltip]").evaluate(OVER)
+        check(over <= 1, f"tooltip is {over:.1f}px outside at observation {n}")
+        check(f"Observation {n} " in page.locator("#figure-2 svg[role=img]").get_attribute("aria-label"), f"spoken observation {n}")
+    if touch and name == "chrome":
+        box = drawing(page, 2)
+        swipe(page, *at(box, box["vw"] * 0.4, box["vh"] * 0.7), -112)
+        check(value(page, "Observation") == 50, "scrolling changed the observation")
+
+    # Figure 3: every split of the weight gives the same line.
+    button(3, "Duplicate the predictor").click()
+    for share in ("0", "1", "0.3"):
+        page.get_by_role("slider", name="Share on the first copy").fill(share)
+        check("309.340" in figure(3).inner_text(), f"RSS changed at share {share}")
+    button(3, "Split equally").click()
+    check(value(page, "Share on the first copy") == 0.5, "didn't split equally")
+    check(figure(3).inner_text().count("1.524") >= 2, "the halves differ")
+    check("That’s the SVD solution" in caption(3), "caption for the SVD solution")
+
+    # Figure 4: press an axis to set the radius, and compare the two minima.
+    check("Lasso sets" in caption(4), "Lasso isn't at the corner at first")
+    for region in regions:
+        box = drawing(page, 4, region)
+        unit = (box["vw"] - 8) / 8.4
+        press(*at(box, 4 + unit * (3.8 + 2), 4 + unit * 4.1))
+        got = value(page, "Radius t")
+        check(abs(got - 2) <= 0.051, f"pressed a radius of 2 in {region}, got {got}")
+        button(4, "Reset radius").click()
+    for radius, words in (("2", "Both coefficients"), ("2.6", "Ridge reaches"), ("3.5", "Both regions")):
+        page.get_by_role("slider", name="Radius t").fill(radius)
+        check(words in caption(4), f"caption at radius {radius}")
+    if len(regions) == 1:
+        page.get_by_role("slider", name="Radius t").fill("1.05")
+        button(4, "Ridge").click()
+        page.wait_for_selector("[data-region=Ridge] svg[role=img]")
+        check(not page.locator("[data-region=Lasso]").is_visible(), "both regions on a phone")
+        check("Switch to Lasso" in caption(4), "caption for Ridge on a phone")
+        regions = ["[data-region=Ridge]"]
+
+    # Figure 5: press a penalty, and switch methods at that penalty.
+    box = drawing(page, 5)
+    press(*at(box, 31 + (box["vw"] - 57) * 3 / 5, box["vh"] / 4))
+    got = value(page, "Penalty lambda")
+    check(abs(got - 3) <= 0.051, f"pressed a penalty of 3, got {got}")
+    page.get_by_role("slider", name="Penalty lambda").fill("3")
+    zeros = lambda: page.locator("#figure-5 svg[role=img]").get_attribute("aria-label").count("zero")
+    for method, count in (("Ridge", 0), ("Elastic Net", 2), ("Lasso", 3)):
+        button(5, method).click()
+        check(zeros() == count, f"{method} has {zeros()} zeros")
+    # The next Elastic Net path reaches zero at 6.2, past the end of the slider.
+    button(5, "Elastic Net").click()
+    for penalty, more in (("4.15", True), ("4.2", False), ("5", False)):
+        page.get_by_role("slider", name="Penalty lambda").fill(penalty)
+        check(("Increase the penalty" in caption(5)) == more, f"hint at {penalty}: {caption(5)}")
+        fits(f"at penalty {penalty}")
+    page.get_by_role("slider", name="Penalty lambda").fill("3")
+    button(5, "Lasso").click()
+
+    # Everything open and changed.
+    for summary in page.locator("figure[id] summary").all():
+        summary.click()
+    labels("after changes")
+    fits("with the workings open")
+    if shots:
+        for n in range(1, 6):
+            figure(n).screenshot(path=str(Path(shots) / f"linear-fig{n}-changed-{mode}-{name}.png"))
+
+    # The docstrings start folded, and copying takes them along anyway.
+    page.evaluate(
+        "Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => { window.copied = t } } })"
+    )
+    for function in ("OLS", "SVD_OLS"):
+        code = page.locator("pre", has_text=f"def {function}(")
+        toggle = code.get_by_role("button")
+        inside = code.get_by_text("Perform Ordinary Least Squares")
+        check(toggle.evaluate("el => el.offsetHeight") >= 44, f"{function} docstring target")
+        check(not inside.is_visible(), f"{function} docstring starts open")
+        page.locator("[data-slot=card]", has=code).get_by_role("button", name="Copy").click()
+        copied = page.evaluate("window.copied")
+        check(
+            copied.startswith(f"def {function}(X, y):\n    \"\"\"\n    Perform") and "docstring" not in copied,
+            f"{function} copied without its docstring",
+        )
+        toggle.focus()
+        page.keyboard.press("Enter")
+        check(inside.is_visible(), f"{function} docstring didn't open")
+        check(toggle.get_attribute("aria-expanded") == "true", f"{function} aria-expanded")
+
+    # The sketches at the top lead to their figures.
+    if not zoomed:
+        for link in page.locator("nav[aria-label='Interactive figures'] a").all():
+            link.scroll_into_view_if_needed()
+            link.click()
+            page.wait_for_timeout(100)
+            target = page.locator(link.get_attribute("href"))
+            top = target.evaluate("el => el.getBoundingClientRect().top")
+            check(-1 <= top <= 60, f"{link.get_attribute('href')} is {top:.0f}px down after a jump")
+    page.context.close()
+    return check
+
+
 def run(job):
-    name, mode, base, shots = job
+    name, mode, check, base, shots = job
     with sync_playwright() as p:
         if name == "chrome":
             browser = p.chromium.launch(channel="chrome")
         else:
             browser = p.webkit.launch(executable_path=os.environ.get("WEBKIT_EXECUTABLE"))
-        done = [f(browser, name, base, mode, shots) for f in (showcase, xgboost)]
+        done = check(browser, name, base, mode, shots)
         browser.close()
-    return [(c.name, c.passed, c.failed) for c in done]
+    return done.name, done.passed, done.failed
 
 
 def serve():
@@ -472,10 +697,11 @@ def main():
     server = None if args.url else serve()
     base = args.url or f"http://localhost:{PORT}"
     browsers = [args.browser] if args.browser else ["chrome", "webkit"]
-    jobs = [(b, m, base, args.shots) for m in MODES for b in browsers]
+    pages = (linear, showcase, xgboost)
+    jobs = [(b, m, page, base, args.shots) for page in pages for m in MODES for b in browsers]
     try:
         with ProcessPoolExecutor(4) as pool:
-            results = [r for rows in pool.map(run, jobs) for r in rows]
+            results = list(pool.map(run, jobs))
     finally:
         if server:
             server.terminate()

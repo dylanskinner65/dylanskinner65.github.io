@@ -9,7 +9,7 @@ import { build, runnerImport } from "vite";
 const imports = { resolve: { alias: { "@": resolve("src") } } };
 const load = async (name) =>
 	(await runnerImport(`./src/registry/visualization/${name}`, imports)).module;
-const [scale, format, labels, controls, interaction, drawing, plot] =
+const [scale, format, labels, controls, interaction, drawing, plot, workings] =
 	await Promise.all(
 		[
 			"scale.ts",
@@ -19,6 +19,7 @@ const [scale, format, labels, controls, interaction, drawing, plot] =
 			"interaction.tsx",
 			"drawing.tsx",
 			"plot.tsx",
+			"workings.tsx",
 		].map(load),
 	);
 const html = (component, props, ...children) =>
@@ -119,6 +120,11 @@ test("a tooltip lines its own edge up with the plot's edge at both ends", () => 
 	assert.match(tip(400, 100), /left:100%.*translate\(-100%, calc\(-100%/);
 	// Near the top there is no room above the point.
 	assert.match(tip(200, 20), /translate\(-50%, 0\.75rem\)/);
+	// A tall mark's note goes above its top or below its bottom, never on it.
+	const tall = (y, bottom) =>
+		html(labels.PlotTooltip, { frame, x: 200, y, bottom }, "Note");
+	assert.match(tall(100, 140), /top:50%.*calc\(-100%/);
+	assert.match(tall(20, 90), /top:45%.*translate\(-50%, 0\.75rem\)/);
 });
 
 test("ticks and grid lines share the frame's coordinates", () => {
@@ -147,6 +153,37 @@ test("two clipped plots on one page don't share a clip path", () => {
 	const ids = [...markup.matchAll(/<clipPath id="([^"]+)"/g)].map((m) => m[1]);
 	assert.equal(new Set(ids).size, 2);
 	for (const id of ids) assert.ok(markup.includes(`url(#${id})`));
+});
+
+test("legends and readouts take maths, and a ring isn't filled", () => {
+	const renderLabel = (label) => h("em", {}, label);
+	const legend = html(controls.Legend, {
+		items: [
+			["red", "a", "ring"],
+			["blue", "b", "dot"],
+		],
+		renderLabel,
+	});
+	assert.match(legend, /fill="none" stroke="red"[^>]*><\/circle><\/svg><em>a/);
+	assert.match(legend, /fill="blue"/);
+	const items = [["a", "1", "red"]];
+	assert.match(html(controls.Readouts, { items, renderLabel }), /<em>a<\/em>/);
+	assert.match(html(controls.Readouts, { items }), /auto-cols-fr/);
+	assert.match(
+		html(controls.Readouts, { items, fitted: true }),
+		/auto-cols-max/,
+	);
+});
+
+test("workings start folded behind a 44px summary", () => {
+	const markup = html(
+		workings.Workings,
+		{},
+		h(workings.Equation, {}, "\\sum_i x_i"),
+	);
+	assert.match(markup, /^<details class="[^"]*"><summary class="[^"]*min-h-11/);
+	assert.match(markup, /Work through the numbers/);
+	assert.match(markup, /\\displaystyle \\sum_i x_i/);
 });
 
 test("every control has a name, a value and a 44px target", () => {

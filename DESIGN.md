@@ -271,6 +271,7 @@ Markdown posts with KaTeX maths:
 - The indicator function is `\indicator`, a double-struck 1: `$\indicator_{B_i}(x)$`. Never write it as `\mathbb{I}`, `\mathbf{1}` or a plain `I`; those stay ordinary letters and numbers for everything else. It takes subscripts, superscripts and accents, and matches the size and colour of the maths around it, including an outer `\textcolor`.
 - House notation lives in `src/registry/rehype-math.ts`. A new Markdown renderer uses `rehypeMath`, not `rehype-katex`, so the macros work everywhere.
 - Code blocks use mono at 0.85em on Wash.
+- A long docstring can start folded with `:::code-tabs{docstring="fold"}`. The copy button still copies it.
 - Comparisons use the `flush` card. Interactive figures sit on the page between two rules; see Figures.
 - The thesis callout uses a periwinkle left rule.
 
@@ -287,12 +288,13 @@ Every chart and interactive figure is built from `src/registry/visualization/`. 
 | Marks that must stop at the axes | `Clip` | `visualization/drawing.tsx` |
 | Maths or numbers in a drawing | `PlotLabel` | `visualization/plot-label.tsx` |
 | A note on the selected mark | `PlotTooltip` | `visualization/plot-label.tsx` |
-| Naming the series | `Legend` | `visualization/controls.tsx` |
+| Naming the series, by dot, ring, square, line or dash | `Legend` | `visualization/controls.tsx` |
 | One of a few modes | `Options` | `visualization/controls.tsx` |
 | A continuous parameter | `Slider` | `visualization/controls.tsx` |
 | Numbered steps | `Stepper` | `visualization/controls.tsx` |
 | The current numbers | `Readouts` | `visualization/controls.tsx` |
 | A point the reader moves | `DragHandle` | `visualization/interaction.tsx` |
+| The arithmetic behind a figure, folded away | `Workings` and `Equation`, passed as `details` | `visualization/workings.tsx` |
 | Keyboard access to data points | `Inspector` | `visualization/interaction.tsx` |
 | Scales, snapping and paths | `plotFrame`, `linearScale`, `snap`, `linePath`, `curvePath` | `visualization/scale.ts` |
 | Inks | `ink`, `pencil`, `rule`, `paper`, `primary` and seven series inks | `visualization/colors.ts` |
@@ -320,6 +322,9 @@ A figure keeps its own state and model, and passes numbers in. Nothing in `visua
 - From top to bottom: title and reset, options, legend, plot, readouts, controls, caption. A figure is at most 760px wide.
 - Drawings are measured, not scaled, so 12px text is 12px on a phone. Below 460px a plot uses its first `height` and 12px ticks; above it, the second and 14px.
 - Pass a `margin` when tick labels are wider than two digits, or when there is no axis title. Every label must stay inside the drawing.
+- When a handle sits at the first or last value, widen the `domain` a little past it so the handle doesn't cover a tick label.
+- When both axes need the same scale, as for a circle, pass `height` as a function of the width.
+- `Readouts` columns are equal. Pass `fitted` when one holds an equation and the others hold short numbers.
 
 **Colour**
 - `ink` is the data or the true curve, `primary` is the value the reader is changing, and `pencil` is a reference such as the previous step.

@@ -210,3 +210,75 @@ test("XGBoost keeps the original derivation and notebook with five interactive f
 	assert.match(html, /xgboost\.ipynb/);
 	assert.doesNotMatch(html, /:::xgboost|katex-error/);
 });
+
+test("Linear Regression keeps its derivation, code and notebook with five interactive figures", () => {
+	const article = readFileSync("src/content/blog/linear-regression.md", "utf8");
+	assert.equal(article.match(/^```python$/gm)?.length, 3);
+	assert.equal(
+		article.match(/^:::code-tabs\{docstring="fold"\}$/gm)?.length,
+		2,
+	);
+	const content = article
+		.replace(/^---[\s\S]*?\n---\n/, "")
+		.replace(/:::code-tabs[^\n]*\n[\s\S]*?\n:::/g, "");
+	const html = renderToStaticMarkup(
+		createElement(MemoryRouter, {}, createElement(Prose, { content })),
+	);
+	assert.deepEqual(
+		[...html.matchAll(/<figure id="(figure-\d+)"/g)].map((m) => m[1]),
+		["figure-1", "figure-2", "figure-3", "figure-4", "figure-5"],
+	);
+	assert.equal(html.match(/Loading interactive figure/g)?.length, 6);
+	assert.equal(html.match(/class="katex-display"/g)?.length, 13);
+	assert.doesNotMatch(html, /:::linear|katex-error/);
+	assert.match(html, /linear-regression\.ipynb/);
+	// Each figure follows the sentence that introduces it.
+	const before = (view) =>
+		content.split(`:::linear{view="${view}"}`)[0].trim().split("\n").pop();
+	assert.match(before("fit"), /^This code produces the following graph$/);
+	assert.match(before("residuals"), /how well our OLS line fits the data\.$/);
+	assert.match(before("solvers"), /how well our SVD line fits the data\.$/);
+	assert.match(before("geometry"), /^A potential downside of lasso regression/);
+	assert.match(before("paths"), /minimizing lasso regression\.$/);
+});
+
+test("a folded docstring stays in the page and in the copied code", async () => {
+	const { module } = await runnerImport("./src/registry/docstring.tsx", {
+		resolve: { alias: { "@": resolve("src") } },
+	});
+	const article = readFileSync("src/content/blog/linear-regression.md", "utf8");
+	const blocks = [...article.matchAll(/```python\n(def [\s\S]*?)\n```/g)];
+	assert.equal(blocks.length, 2);
+	for (const [, code] of blocks) {
+		const { first, last } = module.docstringLines(code);
+		const lines = code.split("\n");
+		assert.equal(first, 1);
+		assert.equal(lines[last].trim(), '"""');
+		assert.match(lines[last + 1], /# Add a column of ones/);
+		const html = renderToStaticMarkup(
+			createElement(module.FoldedDocstring, {
+				rows: lines.map((value) => ({
+					type: "element",
+					tagName: "span",
+					properties: { className: [] },
+					children: [{ type: "text", value }],
+				})),
+				stylesheet: {},
+				useInlineStyles: true,
+				first,
+				last,
+			}),
+		);
+		assert.match(html, /aria-expanded="false" aria-controls="([^"]+)"/);
+		assert.match(html, /<span id="[^"]+" hidden="">.*Perform Ordinary Least/);
+		assert.match(html, /return/);
+	}
+	assert.deepEqual(
+		module.docstringLines('def f():\n    """One line."""\n    pass'),
+		{
+			first: 1,
+			last: 1,
+		},
+	);
+	assert.equal(module.docstringLines("x = 1"), null);
+});
