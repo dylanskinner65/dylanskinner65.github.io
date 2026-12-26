@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Tex } from "@/registry/tex";
 import { pencil, primary } from "@/registry/visualization/colors";
 import { fmt } from "@/registry/visualization/format";
-import { MathText } from "@/registry/visualization/math-text";
+import { MathText, spoken } from "@/registry/visualization/math-text";
 import type { Range } from "@/registry/visualization/scale";
 
 // Every name, label and value text below can hold maths between dollar signs.
@@ -22,7 +22,7 @@ export function Options({
 }: {
 	label: string;
 	names: readonly string[];
-	/** The spoken name. Needed when a name holds maths. */
+	/** The spoken name, when a name holds more maths than a number. */
 	accessibleName?: (name: string, index: number) => string;
 	renderName?: (name: string) => ReactNode;
 	/** -1 when none of the choices is the current value. */
@@ -42,7 +42,7 @@ export function Options({
 				<button
 					type="button"
 					key={name}
-					aria-label={accessibleName?.(name, i)}
+					aria-label={accessibleName?.(name, i) ?? spoken(name)}
 					aria-pressed={active === i}
 					onClick={() => select(i)}
 					className="min-h-11 flex-1 cursor-pointer rounded-md px-0.5 text-xs font-medium text-muted-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-ring aria-pressed:bg-card aria-pressed:text-foreground @xs:text-sm"
@@ -190,6 +190,7 @@ export function Stepper({
 			<Button
 				type="button"
 				className="ml-auto h-11 text-xs @xs:text-sm"
+				aria-label={spoken(value === max ? restart : next)}
 				onClick={() => onChange(value === max ? restartAt : value + 1)}
 			>
 				<span>

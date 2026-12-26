@@ -68,7 +68,6 @@ function Parameter({
 						flush
 						label="Starting x"
 						names={starts.map((x) => `$${x.toFixed(1)}$`)}
-						accessibleName={(_, i) => starts[i].toFixed(1)}
 						active={starts.indexOf(value)}
 						select={(i) => change(starts[i])}
 					/>
@@ -217,6 +216,7 @@ export default function DescentFigure({ view }: { view: View }) {
 								type="button"
 								className="flex min-h-11 cursor-pointer flex-col items-start justify-center gap-1 rounded-md px-1 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-[pressed=false]:text-muted-foreground aria-[pressed=false]:line-through @2xl:flex-row @2xl:items-center @2xl:gap-3 @2xl:px-2"
 								key={METHODS[i]}
+								aria-label={`${METHODS[i]}, ${format(path[step].value)}`}
 								aria-pressed={!hidden.includes(i)}
 								onClick={() => toggle(i)}
 							>

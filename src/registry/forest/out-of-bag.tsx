@@ -52,19 +52,14 @@ export function OutOfBag({ trees }: { trees: TreeNode[] }) {
 					<button
 						type="button"
 						key={p.id}
+						aria-label={`Patient ${p.id}. ${votes.map((v, i) => `Tree ${i + 1}, ${v === null ? "in sample" : outcome(v)}.`).join(" ")}`}
 						aria-pressed={p.id === patient}
 						className="col-span-full grid min-h-11 w-full grid-cols-subgrid justify-items-center items-center border-b hover:bg-muted aria-pressed:bg-accent aria-pressed:rounded-md aria-pressed:border-transparent aria-pressed:text-primary focus-visible:outline-2 focus-visible:outline-ring cursor-pointer text-sm @lg:min-h-12"
 						onClick={() => update({ patient: p.id })}
 					>
-						<span>
-							<span className="sr-only">Patient </span>
-							<Tex>{p.id}</Tex>
-						</span>
+						<Tex>{p.id}</Tex>
 						{votes.map((v, i) => (
 							<span key={treeNumbers[i]} className="flex items-center">
-								<span className="sr-only">
-									Tree {i + 1}, {v === null ? "in sample" : outcome(v)}.{" "}
-								</span>
 								{v === null ? (
 									<Swatch color={pencil} />
 								) : (

@@ -309,6 +309,15 @@ test("maths in a name is set for the eye and spelled out for the ear", () => {
 		wrap: true,
 	});
 	assert.match(options, /aria-label="-6\.3" aria-pressed="false"/);
+	// Browsers leave MathML out of a name, so a number is spelled out by default.
+	const bins = html(controls.Options, {
+		label: "Bins",
+		names: ["$6$ bins", "Other"],
+		active: 0,
+		select: noop,
+	});
+	assert.match(bins, /aria-label="6 bins"/);
+	assert.doesNotMatch(bins, /aria-label="Other"/);
 	assert.doesNotMatch(options, /aria-pressed="true"/);
 	assert.match(options, /grid-cols-2/);
 	assert.match(options, /class="katex"/);
@@ -355,6 +364,10 @@ test("a stepper can restart elsewhere and hold another action", () => {
 	const markup = html(controls.Stepper, props, h("b", {}, "New sample"));
 	assert.match(markup, /<b>New sample<\/b>/);
 	assert.match(markup, /Start over/);
+	assert.match(
+		html(controls.Stepper, { ...props, value: 2 }),
+		/aria-label="Add tree 4"/,
+	);
 	assert.match(
 		html(controls.Stepper, { ...props, value: 2 }),
 		/Add tree <span/,

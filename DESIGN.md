@@ -350,7 +350,7 @@ To put a figure in a post, add its view to that post's `figureBlock` in `prose.t
 **Words**
 - `label` says what the figure shows now, with the current numbers. The caption says what to notice.
 - Numbers and maths are KaTeX. Words are Inter. Captions, legends, option names, readout labels and plot labels are plain strings with maths between dollar signs: `"Step $12$ of $180$"`.
-- A name with maths in it needs a spoken one: `accessibleName` on `Options`, `name` on `Slider`.
+- Browsers leave maths out of a control's spoken name. The shared controls spell a number out themselves. Anything more needs `accessibleName` on `Options`, `name` on `Slider`, or an `aria-label`.
 - Words or numbers on top of a busy drawing take `halo`.
 
 **The Labels Are HTML Rule.** Never put maths in a `foreignObject`. WebKit scales it separately from its SVG under zoom, and the labels drift off the axes even though `getBoundingClientRect` says they haven't. `PlotLabel` places HTML by percentage in the box the SVG fills, ignores the pointer, and sets its own size whatever the post does to `.katex`. If you use it with `Canvas` and `Drawing`, keep the drawing the only thing in that box that takes up space. `MathLabel` does the same from inside a `Drawing`, and covers every shape in it.

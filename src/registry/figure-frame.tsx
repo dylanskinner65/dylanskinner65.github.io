@@ -2,7 +2,7 @@ import { ArrowRight, RotateCcw } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Tex } from "@/registry/tex";
-import { MathText } from "@/registry/visualization/math-text";
+import { MathText, spoken } from "@/registry/visualization/math-text";
 
 export function jumpToFigure(number: number) {
 	requestAnimationFrame(() => {
@@ -87,6 +87,7 @@ export function FigureFrame({
 				{next && (
 					<button
 						type="button"
+						aria-label={spoken(next.label)}
 						onClick={() => {
 							next.click?.();
 							jumpToFigure(next.target ?? number + 1);
