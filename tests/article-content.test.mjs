@@ -243,6 +243,28 @@ test("Linear Regression keeps its derivation, code and notebook with five intera
 	assert.match(before("paths"), /minimizing lasso regression\.$/);
 });
 
+test("Prime Spiral keeps its writing around one interactive figure", () => {
+	const content = readFileSync("src/content/blog/prime-spiral.md", "utf8");
+	const [before, after, ...rest] = content.split(
+		/:::spiral\{view="primes"\}\n:::\n/,
+	);
+	assert.deepEqual(rest, []);
+	assert.match(before, /I got something that looked like this:\n\n$/);
+	assert.match(after, /^\nPretty neat! Try zooming in to the middle/);
+	const html = renderToStaticMarkup(
+		createElement(
+			MemoryRouter,
+			{},
+			createElement(Prose, {
+				content: content.replace(/^---[\s\S]*?\n---\n/, ""),
+			}),
+		),
+	);
+	assert.match(html, /<figure id="figure-1"/);
+	assert.equal(html.match(/Loading interactive figure/g)?.length, 1);
+	assert.doesNotMatch(html, /<iframe|:::spiral|katex-error/);
+});
+
 test("a folded docstring stays in the page and in the copied code", async () => {
 	const { module } = await runnerImport("./src/registry/docstring.tsx", {
 		resolve: { alias: { "@": resolve("src") } },

@@ -310,7 +310,7 @@ Every chart and interactive figure is built from `src/registry/visualization/`. 
 
 Dashboards such as Live NHL use the same pieces, but show numbers in Inter and must not load KaTeX, which they have no use for. They can import `axis`, `colors`, `drawing`, `interaction`, `interval`, `legend`, `scale`, `scrubber` and `sized-canvas`. `plot`, `plot-label`, `controls`, `math-text` and `workings` load KaTeX. A test fails if an NHL page does.
 
-A figure keeps its own state and model, and passes numbers in. Nothing in `visualization/` knows about a post. If two figures need the same new piece, add it there with an example on the showcase page. A post keeps only its model and the drawing that no other post needs, such as the terrain in Gradient Descent or the patients in Decision Trees.
+A figure keeps its own state and model, and passes numbers in. Nothing in `visualization/` knows about a post. If two figures need the same new piece, add it there with an example on the showcase page. A post keeps only its model and the drawing that no other post needs, such as the terrain in Gradient Descent, the points in Prime Spiral or the patients in Decision Trees.
 
 To put a figure in a post, add its view to that post's `figureBlock` in `prose.tsx`, with the height to reserve while it loads. Measure the height at 320, 390, 768 and 1280px and reserve slightly less.
 
@@ -348,7 +348,7 @@ To put a figure in a post, add its view to that post's `figureBlock` in `prose.t
 **Interaction**
 - Anything a pointer can do, a keyboard can do. Pair `pick` with a `Slider` for the same value. `DragHandle` and `Inspector` already contain a range input, so give them a name.
 - Controls are at least 44px tall and show a focus ring.
-- A finger that scrolls past a plot must not change it. `pick`, `DragPoints` and `Scrubber` share `usePress`, which waits for a tap or a sideways drag. A vertical swipe never picks, even when the browser has nothing to scroll. Two fingers zoom the page and never pick.
+- A finger that scrolls past a plot must not change it. `pick`, `DragPoints` and `Scrubber` share `usePress`, which waits for a tap or a sideways drag. A vertical swipe never picks, even when the browser has nothing to scroll. Two fingers zoom the page and never pick. A second finger leaves a drag alone, except on a `Scrubber`, whose choice can change the address: there it drops the preview (`fragile`).
 - A tooltip never holds the only copy of a fact. Put it in `label` or `valueText` too.
 - Motion follows an action and is skipped when `calm()` is true. Nothing plays by itself.
 - A caption is read out when it changes. Pass `announce={false}` to `FigureFrame` while a figure plays.

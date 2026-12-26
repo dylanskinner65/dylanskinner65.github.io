@@ -31,7 +31,7 @@ Paths are under `public/media/blog/<post>/` or `public/media/projects/<project>/
 
 These posts have no static graphs: agents-are-just-a-while-loop, aic-bic, choosing-an-agent-framework, linear-regression, mdp-bo, mle, pandas-the-basics, prompting-an-agent, tools-as-ux-for-the-model and xgboost.
 
-prime-spiral embeds `prime-spiral-graph.html`, a page exported from Plotly. It is interactive, but it sits outside the design system: its own fonts, colours and controls, and no dark theme. Redrawing it with `Canvas` is a good follow-up, since the post is about zooming in and out.
+prime-spiral has none either. Its figure draws the same 25,000 points as the author's Plotly export, `prime-spiral-graph.html`, which stays at its old address and is linked under the figure. No post embeds a graph from outside the design system any more.
 
 ## Projects
 

@@ -276,6 +276,20 @@ def touch(view, chart, start):
     page.wait_for_timeout(400)
     chart.shows(held, "a drag keeps its last play")
     before = chart.url
+    # A second finger can land after a drag has started, and both can lift
+    # before the browser makes it a pinch. That isn't a choice either.
+    for first_up in (0, 1):
+        x, y = chart.at(0.7)
+        hand.down(0, x, y)
+        hand.move({0: (-50, 3)})
+        check(chart.now not in (held, start), f"no preview before the second finger, on {chart.now}")
+        hand.down(1, x - 130, y + 20)
+        check(chart.now == held, f"a second finger left the preview on {chart.now}, not {held}")
+        hand.up(first_up)
+        hand.up(1 - first_up)
+        page.wait_for_timeout(400)
+        check(page.evaluate("visualViewport.scale") == 1, "two still fingers zoomed the page")
+        check(chart.now == held and chart.url == before, f"a drag and a second finger selected {chart.now}")
     hand.down(0, *chart.at(0.35))
     hand.down(1, *chart.at(0.65))
     hand.move({0: (-50, 0), 1: (50, 0)})

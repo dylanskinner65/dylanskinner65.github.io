@@ -29,13 +29,16 @@ type Press<T> = XY & {
  * finger has to move sideways before it drags, so scrolling past never does.
  * Nor is a swipe a tap: at the end of the page, with nothing left to scroll,
  * the browser may not cancel it. A second finger before the drag is a pinch,
- * which neither drags nor taps.
+ * which neither drags nor taps. After that it leaves the drag alone, unless
+ * the drag is `fragile`.
  */
 export function usePress<T>({
 	down,
 	drag,
 	up,
 	cancel,
+	fragile,
+	anyDirection,
 }: {
 	/** What was pressed, or null to leave it to the element underneath. */
 	down: (e: PointerEvent<HTMLElement>) => T | null;
@@ -44,6 +47,10 @@ export function usePress<T>({
 	up?: (e: PointerEvent<HTMLElement>, held: T) => void;
 	/** The end of anything else: a swipe, a pinch or a scroll. */
 	cancel?: () => void;
+	/** A second finger cancels a drag too, for a choice that outlives it. */
+	fragile?: boolean;
+	/** A mouse can start a drag up or down as well. */
+	anyDirection?: boolean;
 }) {
 	const press = useRef<Press<T> | null>(null);
 	const onPointerDown: Handler = (e) => {
@@ -65,6 +72,10 @@ export function usePress<T>({
 			"pointerdown",
 			() => {
 				if (mine.stage === "waiting") mine.stage = "pinched";
+				else if (fragile && press.current === mine) {
+					mine.stage = "pinched";
+					cancel?.();
+				}
 			},
 			{ capture: true, once: true },
 		);
@@ -72,10 +83,11 @@ export function usePress<T>({
 	const onPointerMove: Handler = (e) => {
 		const mine = press.current;
 		if (mine?.id !== e.pointerId) return;
-		const across = Math.abs(e.clientX - mine.x);
-		const sideways =
-			e.pointerType === "mouse" || across > Math.abs(e.clientY - mine.y);
-		if (mine.stage === "waiting" && across > 4 && sideways)
+		const across = Math.abs(e.clientX - mine.x),
+			along = Math.abs(e.clientY - mine.y);
+		const mouse = e.pointerType === "mouse";
+		const far = mouse && anyDirection ? Math.max(across, along) : across;
+		if (mine.stage === "waiting" && far > 4 && (mouse || across > along))
 			mine.stage = "dragging";
 		if (mine.stage === "dragging") drag(e, mine.held);
 	};

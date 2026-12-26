@@ -4,7 +4,11 @@ Each post gets the same checks of its labels, sizes and links, then its own
 checks of what the reader can do.
 """
 
+import io
+import math
 from pathlib import Path
+
+from PIL import Image
 
 from figures import (
     CONTROLS,
@@ -434,4 +438,138 @@ def boosting(browser, name, base, mode, shots):
     return post.end()
 
 
-PAGES = (descent, kde, trees, forests, boosting)
+def spiral(browser, name, base, mode, shots):
+    post = Post(browser, name, base, mode, shots, "prime-spiral", 1)
+    page, check = post.page, post.check
+    post.start({})
+    zoom = lambda: post.value(1, "Zoom")
+    words = lambda: post.label(1)
+    check(words().startswith("25,000 of the first 25,000"), f"it opens on {words()}")
+
+    def spot(prime, box, dx=0, dy=0):
+        """Where a prime is at full zoom, after moving the view by some pixels."""
+        unit = 60 / min(box["vw"], box["vh"])
+        x, y = prime * math.cos(prime), prime * math.sin(prime)
+        return at(box, box["vw"] / 2 + x / unit + dx, box["vh"] / 2 - y / unit + dy)
+
+    def ink(x, y):
+        """The contrast around a point, in a square a little wider than a dot."""
+        box = drawing(page, 1)
+        half = max(3, 6 * box["w"] / box["vw"])
+        clip = {"x": x - half, "y": y - half, "width": 2 * half, "height": 2 * half}
+        shot = Image.open(io.BytesIO(page.screenshot(clip=clip))).convert("RGB")
+        return max(high - low for low, high in shot.getextrema())
+
+    def finds(prime, what, dx=0, dy=0):
+        """The dot is painted there, and pressing it says which prime it is."""
+        page.mouse.move(5, 5)
+        box = drawing(page, 1)
+        where = spot(prime, box, dx, dy)
+        check(ink(*where) > 60, f"{what}: no dot for {prime}")
+        (page.touchscreen.tap if post.touch else page.mouse.click)(*where)
+        settle(page)
+        check(f"Prime {prime} is selected" in words(), f"{what}: pressed {prime}, got {words()}")
+        return box
+
+    # It zooms smoothly to the center, or at once without motion.
+    post.button(1, "Center").click()
+    page.wait_for_function("(() => { const z = +document.querySelector('#figure-1 input:not(.sr-only)').value; return z > 0 && z < 4 })()")
+    page.wait_for_function("document.querySelector('#figure-1 input:not(.sr-only)').value === '4'")
+    settle(page)
+    box = finds(23, "zoomed in")
+    check(ink(*at(box, box["vw"] / 2, box["vh"] * 0.04)) < 30, "ink where there is no prime")
+    tip = page.locator("[data-plot-tooltip]").inner_text()
+    check("23" in tip and "12.26" in tip and "19.46" in tip, f"the note says {tip}")
+    finds(13, "zoomed in")
+    page.emulate_media(reduced_motion="reduce")
+    post.button(1, "All primes").click()
+    check(zoom() == 0, f"without motion, zooming out stopped at {zoom()}")
+    post.button(1, "20 spirals").click()
+    check(zoom() == 2 and "20" in post.caption(1), f"20 spirals went to {zoom()}")
+    if shots:
+        post.figure(1).screenshot(path=str(Path(shots) / f"prime-spiral-fig1-spirals-{mode}-{name}.png"))
+    post.button(1, "Center").click()
+
+    # Drag any way with a mouse, or start sideways with a finger.
+    box = drawing(page, 1)
+    middle = at(box, box["vw"] / 2, box["vh"] / 2)
+    if not post.touch:
+        for dx, dy in ((0, 40), (50, -40)):
+            page.mouse.move(*middle)
+            page.mouse.down()
+            page.mouse.move(*at(box, box["vw"] / 2 + dx, box["vh"] / 2 + dy), steps=5)
+            page.mouse.up()
+        finds(23, "after a drag", 50, 0)
+        page.mouse.move(*spot(13, drawing(page, 1), 50, 0))
+        settle(page)
+        check("Prime 13 is selected" in words(), f"hover says {words()}")
+        page.mouse.move(5, 5)
+        settle(page)
+        check("selected" not in words(), "the note stayed after the mouse left")
+    elif name == "chrome":
+        hand = Hand(page)
+        hand.down(0, *middle)
+        hand.move({0: (30, 4)})
+        hand.move({0: (10, -34)})
+        hand.up(0)
+        finds(23, "after a finger's drag", 40, -30)
+        post.scroll_past(1, words, "the spiral")
+        finds(13, "after scrolling past", 40, -30)
+        before = words()
+        box = drawing(page, 1)
+        hand.down(0, *at(box, box["vw"] * 0.4, box["vh"] * 0.5))
+        hand.down(1, *at(box, box["vw"] * 0.6, box["vh"] * 0.5))
+        hand.move({0: (-50, 0), 1: (50, 0)})
+        check(page.evaluate("visualViewport.scale") > 1.1, "two fingers didn't zoom the page")
+        hand.up(0)
+        hand.up(1)
+        check(words() == before and zoom() == 4, f"a pinch changed the spiral to {words()}")
+        hand.cdp.send("Emulation.setPageScaleFactor", {"pageScaleFactor": 1})
+        page.wait_for_timeout(100)
+    check(page.locator("#figure-1 fieldset").last.evaluate("el => getComputedStyle(el).touchAction") == "pan-y pinch-zoom", "the spiral blocks scrolling")
+
+    # The keys step through the primes, and the view follows.
+    post.button(1, "Reset prime spiral").click()
+    check(zoom() == 0 and words().startswith("25,000 of"), f"reset went to {words()}")
+    post.button(1, "Center").click()
+    keys = post.slider(1, "Inspect a prime")
+    for key, prime in (("Home", "2"), ("ArrowRight", "3"), ("End", "287,117")):
+        keys.press(key)
+        settle(page)
+        spoken = keys.get_attribute("aria-valuetext")
+        check(spoken.startswith(f"Prime {prime}, at x "), f"{key} says {spoken}")
+        check(f"Prime {prime} is selected" in words(), f"{key} shows {words()}")
+    ring = page.locator("#figure-1 fieldset").last.evaluate("el => getComputedStyle(el).outlineStyle")
+    check(ring == "solid", f"the spiral's focus ring is {ring}")
+    post.button(1, "Center").click()
+    keys.press("Home")
+    keys.press("Shift+ArrowRight")
+    keys.press("Shift+ArrowUp")
+    settle(page)
+    check("Prime 2 is selected" in words(), "moving the view changed the prime")
+    eighth = min(box["vw"], box["vh"]) / 8
+    finds(23, "after Shift and the arrows", -eighth, eighth)
+
+    # The slider zooms, and the ink follows the theme.
+    slider = post.slider(1, "Zoom")
+    slider.fill("3")
+    check(slider.get_attribute("aria-valuetext") == "1,000 times", "the zoom isn't spoken")
+    color = "() => { const el = document.querySelector('#figure-1 canvas'), all = el.getContext('2d').getImageData(0, 0, el.width, el.height).data; for (let i = 3; i < all.length; i += 4) if (all[i] > 200) return [...all.slice(i - 3, i)].join(); }"
+    theme = page.evaluate("document.documentElement.dataset.theme")
+    first = page.evaluate(color)
+    page.evaluate("(theme) => { document.documentElement.dataset.theme = theme }", "light" if theme == "dark" else "dark")
+    settle(page)
+    check(first and page.evaluate(color) not in (first, None), "the dots kept the other theme's ink")
+    page.evaluate("(theme) => { document.documentElement.dataset.theme = theme }", theme)
+
+    # The original is a link away.
+    link = post.figure(1).get_by_role("link", name="Open the original Plotly graph")
+    check(link.evaluate("el => el.offsetHeight") >= 44, "the link to the original is small")
+    reply = page.request.get(base + link.get_attribute("href"))
+    check(reply.ok and "Prime Spiral (First 25000 Primes)" in reply.text(), "the original graph is missing")
+    post.button(1, "Center").click()
+    finds(13, "at the end")
+    return post.end()
+
+
+PAGES = (descent, kde, trees, forests, boosting, spiral)

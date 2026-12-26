@@ -399,7 +399,7 @@ test("a stepper can restart elsewhere and hold another action", () => {
 
 test("only a tap or a sideways drag counts as a press", () => {
 	// Each step is [type, x, y]. The browser cancels by taking the capture back.
-	const play = (steps, pointerType = "touch") => {
+	const play = (steps, pointerType = "touch", options = {}) => {
 		const calls = [];
 		let press;
 		function Probe() {
@@ -408,6 +408,7 @@ test("only a tap or a sideways drag counts as a press", () => {
 				drag: () => calls.push("drag"),
 				up: () => calls.push("up"),
 				cancel: () => calls.push("cancel"),
+				...options,
 			});
 			return null;
 		}
@@ -439,6 +440,16 @@ test("only a tap or a sideways drag counts as a press", () => {
 	assert.equal(play([["Down"], ["Up"], ["Lost"]]), "up");
 	// Nothing scrolls under a mouse button, so any direction will do.
 	assert.equal(play([["Down"], ["Move", 6, 80], ["Up"]], "mouse"), "drag up");
+	const down = [["Down"], ["Move", 0, 80], ["Up", 0, 80]];
+	assert.equal(play(down, "mouse"), "up");
+	assert.equal(play(down, "mouse", { anyDirection: true }), "drag up");
+	assert.equal(play(down, "touch", { anyDirection: true }), "cancel");
+	// A second finger leaves a drag alone, unless the choice would outlive it.
+	const joined = [["Down"], ["Move", 9], ["Second"], ["Move", 30], ["Up"]];
+	assert.equal(play(joined), "drag drag up");
+	assert.equal(play(joined, "touch", { fragile: true }), "drag cancel cancel");
+	const late = [["Down"], ["Move", 9], ["Up"], ["Second"]];
+	assert.equal(play(late, "touch", { fragile: true }), "drag up");
 });
 
 test("each of several points is a named slider in its place", () => {

@@ -38,6 +38,7 @@ import { ForestSession } from "@/registry/forest/session";
 import type { KdeView } from "@/registry/kde/kde";
 import type { LinearView } from "@/registry/linear/linear";
 import { rehypeMath } from "@/registry/rehype-math";
+import type { SpiralView } from "@/registry/spiral/spiral";
 import type { TreeView } from "@/registry/tree/tree";
 import type { XGBoostView } from "@/registry/xgboost/xgboost";
 
@@ -47,6 +48,7 @@ const Boosting = lazy(() => import("@/registry/boosting/boosting"));
 const Forest = lazy(() => import("@/registry/forest/forest"));
 const Kde = lazy(() => import("@/registry/kde/kde"));
 const Linear = lazy(() => import("@/registry/linear/linear"));
+const Spiral = lazy(() => import("@/registry/spiral/spiral"));
 const Tree = lazy(() => import("@/registry/tree/tree"));
 
 // Isolate each lazy figure so a missing bundle or a render failure leaves
@@ -269,6 +271,13 @@ const LinearBlock = figureBlock<LinearView>(Linear, {
 	paths: { id: "figure-5", height: "h-[45rem] md:h-[48rem]" },
 });
 
+const SpiralBlock = figureBlock<SpiralView>(Spiral, {
+	primes: {
+		id: "figure-1",
+		height: "h-[44.75rem] sm:h-[51.75rem] md:h-[54.75rem] lg:h-[57.25rem]",
+	},
+});
+
 interface DisclosureProps {
 	summary?: string;
 	children?: React.ReactNode;
@@ -454,6 +463,7 @@ const markdownComponents: Components & {
 	forest: React.FC<{ view?: ForestView }>;
 	kde: React.FC<{ view?: KdeView }>;
 	linear: React.FC<{ view?: LinearView }>;
+	spiral: React.FC<{ view?: SpiralView }>;
 	tree: React.FC<{ view?: TreeView }>;
 	descent: React.FC<{ view?: DescentView }>;
 	disclosure: React.FC<DisclosureProps>;
@@ -465,6 +475,7 @@ const markdownComponents: Components & {
 	forest: ForestBlock,
 	kde: KdeBlock,
 	linear: LinearBlock,
+	spiral: SpiralBlock,
 	tree: TreeBlock,
 	disclosure: Disclosure,
 	descent: DescentBlock,

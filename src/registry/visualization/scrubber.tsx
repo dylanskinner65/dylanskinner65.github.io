@@ -17,7 +17,7 @@ import { clamp, type Size, type XY } from "@/registry/visualization/scale";
  * Arrow keys, Home and End step through every observation, even those that
  * share a position. A mouse previews on hover. A finger has to move sideways
  * or lift before it picks, so scrolling past never changes the selection, and
- * a second finger is a pinch, which never picks.
+ * a second finger is a pinch, which never picks and drops a drag's preview.
  */
 export function Scrubber({
 	name,
@@ -83,6 +83,7 @@ export function Scrubber({
 		});
 	};
 	const press = usePress({
+		fragile: true,
 		down(e) {
 			asked.current = null;
 			if (e.pointerType === "mouse") {
