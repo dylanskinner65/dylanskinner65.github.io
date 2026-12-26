@@ -90,7 +90,9 @@ export function FigureFrame({
 						}}
 						className="cursor-pointer inline-flex min-h-11 items-center gap-2 font-medium text-primary hover:underline"
 					>
-						{next.label}
+						<span>
+							<MathText>{next.label}</MathText>
+						</span>
 						<ArrowRight aria-hidden="true" className="size-4" />
 					</button>
 				)}

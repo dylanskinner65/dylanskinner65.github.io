@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { FigureFrame } from "@/registry/figure-frame";
 import { Tex } from "@/registry/tex";
+import { outcomes } from "@/registry/tree/drawing";
 import { noChestPain, patients } from "@/registry/tree/model";
 import { blue, ink, rose } from "@/registry/visualization/colors";
 import {
@@ -187,12 +188,7 @@ export function LeafWeight() {
 				active={choice}
 				select={choose}
 			/>
-			<Legend
-				items={[
-					[rose, "Heart attack", "dot"],
-					[blue, "No heart attack", "square"],
-				]}
-			/>
+			<Legend items={outcomes} />
 			<div className="flex justify-center items-center gap-1.5 mt-1 mb-4 text-xs text-muted-foreground @xs:gap-2 @xs:text-sm">
 				{["All patients", "Chest pain", "No chest pain"][choice]}
 				{rows.map((p) => (

@@ -11,20 +11,6 @@
 .xgboost-article > figure details .katex {
 	white-space: nowrap;
 }
-.xgb-words .katex .katex-html :is(.base, .text, .mord),
-.xgb-words .katex .katex-html,
-.xgboost-article > figure details .xgb-words .katex {
-	display: inline;
-	white-space: normal;
-	line-height: inherit;
-}
-.xgb-words .katex-html .strut {
-	display: none;
-}
-.xgboost-article :is(summary, label, strong) .xgb-words .katex,
-.xgboost-article :is(summary, label, strong) .xgb-words .mord {
-	font: inherit;
-}
 @media (width < 40rem) {
 	.xgboost-article > .katex-display > .katex {
 		font-size: clamp(0.85rem, 4.3vw, 1.1rem);

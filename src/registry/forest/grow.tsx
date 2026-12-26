@@ -1,3 +1,4 @@
+import { FigureFrame } from "@/registry/figure-frame";
 import {
 	center,
 	nodes,
@@ -5,8 +6,8 @@ import {
 	type TreeNode,
 	treeNumbers,
 } from "@/registry/forest/model";
-import { Frame } from "@/registry/forest/parts";
 import { useSession } from "@/registry/forest/session";
+import { Tex } from "@/registry/tex";
 import { Branch, Token } from "@/registry/tree/drawing";
 import { curve } from "@/registry/tree/layout";
 import {
@@ -17,7 +18,10 @@ import {
 	yes,
 } from "@/registry/tree/model";
 import { ink, pencil } from "@/registry/visualization/colors";
+import { Options } from "@/registry/visualization/controls";
 import { Canvas, Drawing, Label } from "@/registry/visualization/drawing";
+import { fmt } from "@/registry/visualization/format";
+import { isNarrow } from "@/registry/visualization/scale";
 
 function Leaf({
 	node,
@@ -32,8 +36,8 @@ function Leaf({
 		y = 89 + node.key.length * 92;
 	const space = width / 2 ** node.key.length - 8;
 	const cols = Math.min(node.sample.length, Math.floor(space / 20));
-	const gap = Math.min(width < 500 ? 26 : 31, space / cols);
-	const r = Math.min(width < 500 ? 11 : 14, gap / 2 - 1);
+	const gap = Math.min(isNarrow(width) ? 26 : 31, space / cols);
+	const r = Math.min(isNarrow(width) ? 11 : 14, gap / 2 - 1);
 	const rows = Math.ceil(node.sample.length / cols);
 	return (
 		<g>
@@ -85,51 +89,40 @@ export function Grow({ trees }: { trees: TreeNode[] }) {
 				? "Both candidates tie. The first one drawn wins."
 				: `${features[candidates[0].feature]} gives the lower weighted Gini.`;
 	return (
-		<Frame
+		<FigureFrame
 			number={2}
+			resetLabel="Reset forest example"
 			title="How does a tree grow?"
 			reset={restart}
 			next={{ label: "See all five votes", click: () => update({ votes: 5 }) }}
-			caption={
-				<>
-					{caption} Each node draws up to two eligible features.{" "}
-					{all.length > 3
-						? "Select a question to see its candidates."
-						: "Both leaves are pure."}
-				</>
-			}
+			caption={`${caption} Each node draws up to two eligible features. ${
+				all.length > 3
+					? "Select a question to see its candidates."
+					: "Both leaves are pure."
+			}`}
 		>
-			<fieldset
-				className="mx-auto flex max-w-76 items-center justify-center gap-1.5 mb-2"
-				aria-label="Tree"
-			>
-				<span className="mr-1 text-muted-foreground text-xs @xs:text-sm">
-					Tree
-				</span>
-				{treeNumbers.map((number, i) => (
-					<button
-						key={number}
-						type="button"
-						className="h-11 min-w-0 flex-1 px-0 rounded-md bg-muted hover:bg-accent cursor-pointer font-medium focus-visible:outline-2 focus-visible:outline-ring aria-pressed:bg-accent aria-pressed:text-primary aria-pressed:ring-1 aria-pressed:ring-primary"
-						aria-label={`Tree ${i + 1}`}
-						aria-pressed={tree === i}
-						onClick={() => update({ tree: i, split: "", draws: 6 })}
-					>
-						{i + 1}
-					</button>
-				))}
-			</fieldset>
+			<div className="mx-auto mb-3 flex max-w-90 items-center gap-2">
+				<span className="text-xs text-muted-foreground @xs:text-sm">Tree</span>
+				<Options
+					flush
+					label="Tree"
+					names={treeNumbers.map((n) => `$${n}$`)}
+					accessibleName={(_, i) => `Tree ${treeNumbers[i]}`}
+					active={tree}
+					select={(i) => update({ tree: i, split: "", draws: 6 })}
+				/>
+			</div>
 			<Canvas>
 				{(w) => {
 					const x = (t: TreeNode) => w * center(t),
 						y = (t: TreeNode) => 89 + t.key.length * 92;
 					const spacing = Math.min(41, w / 6.8);
-					const bw = Math.min(w / 2 - 8, w < 500 ? 115 : 145);
+					const bw = Math.min(w / 2 - 8, isNarrow(w) ? 115 : 145);
 					return (
 						<>
 							<Drawing
 								width={w}
-								height={all.length === 3 ? 211 : w < 500 ? 326 : 306}
+								height={all.length === 3 ? 211 : isNarrow(w) ? 326 : 306}
 								label={
 									`Tree ${tree + 1}. Sample in order, ${names(root.sample)}. ` +
 									all
@@ -154,7 +147,7 @@ export function Grow({ trees }: { trees: TreeNode[] }) {
 											<Token
 												patient={p}
 												at={[start, 22]}
-												r={w < 500 ? 11 : 14}
+												r={isNarrow(w) ? 11 : 14}
 											/>
 										</g>
 									);
@@ -215,7 +208,10 @@ export function Grow({ trees }: { trees: TreeNode[] }) {
 			</Canvas>
 			{trace && (
 				<div className="mb-3">
-					<strong>Patient 7</strong> ·{" "}
+					<strong>
+						Patient <Tex>{newPatient.id}</Tex>
+					</strong>{" "}
+					·{" "}
 					{path.map((n) => {
 						const f = n.split?.candidates[0].feature;
 						return f === undefined
@@ -239,10 +235,10 @@ export function Grow({ trees }: { trees: TreeNode[] }) {
 							{features[feature]}
 							{!i && <span className="sr-only"> (chosen)</span>}
 						</span>
-						<span className="font-mono">{cost.toFixed(3)}</span>
+						<Tex>{fmt(cost)}</Tex>
 					</div>
 				))}
 			</div>
-		</Frame>
+		</FigureFrame>
 	);
 }

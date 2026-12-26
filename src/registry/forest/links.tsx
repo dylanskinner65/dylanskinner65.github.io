@@ -1,6 +1,6 @@
-import { ArrowDown } from "lucide-react";
+import { FigureLinks } from "@/registry/figure-links";
 import { Mark } from "@/registry/tree/drawing";
-import { blue, rose } from "@/registry/visualization/colors";
+import { blue, paper, rose } from "@/registry/visualization/colors";
 
 function point(x: number, y: number, n: number, r = 4) {
 	return (
@@ -24,7 +24,7 @@ const sketches = [
 		{[1, 0, 1, 1, 0].map((n, i) => point(14 + i * 15, 12, n))}
 		{[0, 1, 0, 1, 0].map((n, i) => point(14 + i * 15, 41, n))}
 	</g>,
-	<g key="grow" fill="var(--background)">
+	<g key="grow" fill={paper}>
 		<path d="M44 8L21 25 M44 8L67 25 M21 25L10 43 M21 25L32 43 M67 25L56 43 M67 25L78 43" />
 		<circle cx={44} cy={8} r={4} />
 		<circle cx={21} cy={25} r={4} />
@@ -35,7 +35,7 @@ const sketches = [
 		{[17, 44, 71].map((x) => (
 			<g key={x} transform={`translate(${x} 0)`}>
 				<path d="M-8 23L0 10L8 23M0 27V35" />
-				<circle cx={0} cy={10} r={3.5} fill="var(--background)" />
+				<circle cx={0} cy={10} r={3.5} fill={paper} />
 				{point(-8, 23, 1, 2.8)}
 				{point(8, 23, 0, 2.8)}
 				{point(0, 42, Number(x !== 44), 5)}
@@ -77,37 +77,15 @@ const sketches = [
 ];
 export function Links() {
 	return (
-		<nav
-			aria-label="Interactive figures"
-			className="@container grid grid-cols-5 border-y py-2"
-		>
-			{["Sample", "Grow", "Vote", "Out of bag", "Digits"].map((label, i) => (
-				<a
-					key={label}
-					href={`#figure-${i + 1}`}
-					className="flex flex-col items-center gap-2 rounded-md py-2.5 text-xs font-medium text-primary hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring @lg:text-sm"
-				>
-					<svg
-						aria-hidden="true"
-						viewBox="0 0 88 53"
-						className="h-10 w-11/12 max-w-25 text-foreground @lg:h-16"
-						stroke="currentColor"
-						strokeWidth={1.7}
-						strokeLinecap="round"
-						strokeLinejoin="round"
-						fill="none"
-					>
-						{sketches[i]}
-					</svg>
-					<span className="inline-flex items-center gap-1">
-						{label}
-						<ArrowDown
-							className="hidden size-3.5 @lg:block"
-							aria-hidden="true"
-						/>
-					</span>
-				</a>
-			))}
-		</nav>
+		<FigureLinks
+			sketches={sketches}
+			labels={[
+				["Sample"],
+				["Grow"],
+				["Vote"],
+				["Out of bag", "Left out"],
+				["Digits"],
+			]}
+		/>
 	);
 }

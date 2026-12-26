@@ -1,10 +1,14 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
+import { FigureFrame } from "@/registry/figure-frame";
 import data from "@/registry/forest/digits.json";
-import { Frame } from "@/registry/forest/parts";
-import { pencil, rule } from "@/registry/visualization/colors";
-import { Canvas, Drawing, Label } from "@/registry/visualization/drawing";
+import { Tex } from "@/registry/tex";
+import { paper, pencil, primary } from "@/registry/visualization/colors";
+import { Slider, StepArrow } from "@/registry/visualization/controls";
+import { Canvas } from "@/registry/visualization/drawing";
+import { fmt } from "@/registry/visualization/format";
+import { Plot } from "@/registry/visualization/plot";
+import { PlotLabel } from "@/registry/visualization/plot-label";
+import { linePath, snap } from "@/registry/visualization/scale";
 
 const { images, size } = data;
 const total = images[0].predictions.length;
@@ -15,71 +19,77 @@ const correct = Array.from(
 	(_, i) => size - misses(i + 1).length,
 );
 const percent = (n: number) => (100 * correct[n - 1]) / size;
-const primary = "var(--primary)";
-function Plot({ w, count }: { w: number; count: number }) {
-	const x = (n: number) => 40 + ((w - 58) * (n - 1)) / (total - 1);
-	const y = (v: number) => 206 - (v - 75) * 7;
+const range = { min: 1, max: total, step: 1 };
+
+function Accuracy({
+	count,
+	select,
+}: {
+	count: number;
+	select: (n: number) => void;
+}) {
 	const score = percent(count);
-	const points = correct.map((_, i) => `${x(i + 1)},${y(percent(i + 1))}`);
 	return (
-		<Drawing
-			width={w}
-			height={236}
-			label={`Test accuracy for ${count} trees, ${score.toFixed(1)}%.`}
+		<Plot
+			x={{ domain: [1, total], ticks: [1, 25, 50, 75, 100] }}
+			y={{
+				domain: [75, 102],
+				ticks: [75, 80, 85, 90, 95, 100],
+				format: (v) => `${v}\\%`,
+			}}
+			height={[236, 236]}
+			margin={{ top: 8, right: 18, bottom: 28, left: 42 }}
+			label={`Test accuracy for ${count} trees, ${fmt(score, 1)}%.`}
+			pick={(at) => select(snap(at.x, range))}
+			overlay={(frame) => (
+				<PlotLabel
+					frame={frame}
+					x={frame.x(count) + (count > 76 ? -6 : 6)}
+					y={frame.y(score) - 17}
+					color={primary}
+					anchor={count > 76 ? "end" : "start"}
+				>
+					{`${fmt(score, 1)}\\%`}
+				</PlotLabel>
+			)}
 		>
-			{[75, 80, 85, 90, 95, 100].map((v) => (
-				<g key={v}>
-					<path
-						d={`M40 ${y(v)}H${w - 18}`}
-						stroke={rule}
-						strokeDasharray="3 4"
-					/>
-					<Label x={34} y={y(v)} anchor="end" mono size={12} color={pencil}>
-						{v}%
-					</Label>
-				</g>
-			))}
-			{[1, 25, 50, 75, 100].map((n) => (
-				<Label x={x(n)} y={225} mono size={12} color={pencil} key={n}>
-					{n}
-				</Label>
-			))}
-			<polyline
-				points={points.join(" ")}
-				stroke={pencil}
-				fill="none"
-				strokeWidth={1.5}
-			/>
-			<polyline
-				points={points.slice(0, count).join(" ")}
-				stroke={primary}
-				fill="none"
-				strokeWidth={2.5}
-				strokeLinejoin="round"
-			/>
-			<path
-				d={`M${x(count)} ${y(score)}V206`}
-				stroke={primary}
-				strokeDasharray="3 3"
-			/>
-			<circle
-				cx={x(count)}
-				cy={y(score)}
-				r="5"
-				fill={primary}
-				stroke="var(--background)"
-				strokeWidth="2"
-			/>
-			<Label
-				x={x(count) + (count > 76 ? -6 : 6)}
-				y={y(score) - 17}
-				mono
-				color={primary}
-				anchor={count > 76 ? "end" : "start"}
-			>
-				{score.toFixed(1)}%
-			</Label>
-		</Drawing>
+			{({ x, y, bottom }) => {
+				const points = correct.map((_, i) => ({
+					x: x(i + 1),
+					y: y(percent(i + 1)),
+				}));
+				return (
+					<>
+						<path
+							d={linePath(points)}
+							stroke={pencil}
+							fill="none"
+							strokeWidth={1.5}
+						/>
+						<path
+							d={linePath(points.slice(0, count))}
+							stroke={primary}
+							fill="none"
+							strokeWidth={2.5}
+							strokeLinejoin="round"
+						/>
+						<path
+							d={`M${x(count)} ${y(score)}V${bottom}`}
+							stroke={primary}
+							strokeDasharray="3 3"
+						/>
+						<circle
+							cx={x(count)}
+							cy={y(score)}
+							r="5"
+							fill={primary}
+							stroke={paper}
+							strokeWidth="2"
+						/>
+					</>
+				);
+			}}
+		</Plot>
 	);
 }
 
@@ -103,23 +113,20 @@ function Gallery({
 	return (
 		<>
 			<div className="mt-3 flex items-center justify-between border-t py-2">
-				<strong>{errors.length} mistakes</strong>
+				<strong>
+					<Tex>{errors.length}</Tex> mistakes
+				</strong>
 				<span className="text-xs text-muted-foreground">
 					Actual → Predicted
 				</span>
 			</div>
 			<div className="flex justify-between items-center">
-				<Button
-					type="button"
-					variant="muted"
-					size="icon"
-					className="size-11 aria-disabled:opacity-40"
-					aria-disabled={!current}
-					aria-label="Previous mistakes"
-					onClick={() => current && move(current - 1)}
-				>
-					<ChevronLeft aria-hidden="true" />
-				</Button>
+				<StepArrow
+					to="previous"
+					label="Previous mistakes"
+					disabled={!current}
+					onClick={() => move(current - 1)}
+				/>
 				<div
 					className="flex flex-1 justify-evenly gap-1 min-w-0"
 					aria-live="polite"
@@ -152,25 +159,20 @@ function Gallery({
 								)}
 							</svg>
 							<span aria-hidden="true">
-								{actual} →{" "}
-								<strong className="text-foreground">
-									{predictions[count - 1]}
-								</strong>
+								<Tex>{`${actual}\\to`}</Tex>{" "}
+								<span className="text-foreground">
+									<Tex>{`\\mathbf{${predictions[count - 1]}}`}</Tex>
+								</span>
 							</span>
 						</div>
 					))}
 				</div>
-				<Button
-					type="button"
-					variant="muted"
-					size="icon"
-					className="size-11 aria-disabled:opacity-40"
-					aria-disabled={current === last}
-					aria-label="More mistakes"
-					onClick={() => current < last && move(current + 1)}
-				>
-					<ChevronRight aria-hidden="true" />
-				</Button>
+				<StepArrow
+					to="next"
+					label="More mistakes"
+					disabled={current === last}
+					onClick={() => move(current + 1)}
+				/>
 			</div>
 		</>
 	);
@@ -183,48 +185,31 @@ export function Digits() {
 		move(0);
 	}
 	return (
-		<Frame
+		<FigureFrame
 			number={5}
 			title="How many trees are enough?"
+			resetLabel="Reset digit example"
 			reset={() => select(total)}
-			caption={
-				<>
-					On the scikit-learn digits dataset, one tree gets {correct[0]} of{" "}
-					{size} digits right. At {total} trees, the forest gets{" "}
-					{correct[total - 1]} right. Move the slider to see which mistakes
-					disappear and which ones persist.
-				</>
-			}
+			caption={`On the scikit-learn digits dataset, one tree gets $${correct[0]}$ of $${size}$ digits right. At $${total}$ trees, the forest gets $${correct[total - 1]}$ right. Move the slider to see which mistakes disappear and which ones persist.`}
 		>
-			<div className="flex justify-between gap-2">
-				<span>Test accuracy</span>
-				<span className="font-mono">
-					{correct[count - 1]} / {size}
-				</span>
+			<div className="mb-1 flex justify-between gap-2">
+				<strong>Test accuracy</strong>
+				<Tex>{`${correct[count - 1]}/${size}`}</Tex>
 			</div>
+			<Accuracy count={count} select={select} />
+			<Slider
+				label="Trees"
+				{...range}
+				value={count}
+				format={String}
+				valueText={`${count} trees, ${fmt(percent(count), 1)}% accuracy`}
+				onChange={select}
+			/>
 			<Canvas>
 				{(width) => (
-					<>
-						<Plot w={width} count={count} />
-						<label className="flex items-center gap-2">
-							<strong>Trees</strong>
-							<input
-								type="range"
-								min={1}
-								max={total}
-								step={1}
-								value={count}
-								aria-label="Trees"
-								aria-valuetext={`${count} trees, ${percent(count).toFixed(1)}% accuracy`}
-								className="h-11 flex-1 min-w-0 cursor-pointer accent-primary"
-								onChange={(e) => select(e.target.valueAsNumber)}
-							/>
-							<span className="font-mono w-8 text-right">{count}</span>
-						</label>
-						<Gallery width={width} count={count} page={page} move={move} />
-					</>
+					<Gallery width={width} count={count} page={page} move={move} />
 				)}
 			</Canvas>
-		</Frame>
+		</FigureFrame>
 	);
 }

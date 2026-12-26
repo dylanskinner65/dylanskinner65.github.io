@@ -1,11 +1,21 @@
+import { FigureFrame } from "@/registry/figure-frame";
 import type { TreeNode } from "@/registry/forest/model";
-import { Frame, Steps } from "@/registry/forest/parts";
+import { ForestSteps } from "@/registry/forest/parts";
 import { useSession } from "@/registry/forest/session";
-import { Branch, Key, Token } from "@/registry/tree/drawing";
+import { Branch, outcomes, Token } from "@/registry/tree/drawing";
 import { curve } from "@/registry/tree/layout";
 import { names, patients } from "@/registry/tree/model";
-import { pencil, rule } from "@/registry/visualization/colors";
-import { Canvas, Drawing, Label } from "@/registry/visualization/drawing";
+import { ink, pencil, rule } from "@/registry/visualization/colors";
+import { Legend } from "@/registry/visualization/controls";
+import {
+	Canvas,
+	Drawing,
+	Label,
+	MathLabel,
+} from "@/registry/visualization/drawing";
+import { isNarrow } from "@/registry/visualization/scale";
+
+const list = new Intl.ListFormat("en");
 
 export function Sample({ root }: { root: TreeNode }) {
 	const {
@@ -19,48 +29,36 @@ export function Sample({ root }: { root: TreeNode }) {
 		(p) => sample.indexOf(p) !== sample.lastIndexOf(p),
 	);
 	const done = draws === patients.length;
-	const caption = !missed.length ? (
-		"All six patients were drawn once this time. This tree has no out-of-bag patients."
-	) : done ? (
-		<>
-			{repeated.length > 0 && (
-				<>
-					Patient{repeated.length === 1 ? "" : "s"}{" "}
-					{new Intl.ListFormat("en").format(repeated.map((p) => String(p.id)))}{" "}
-					{repeated.length === 1 ? "appears" : "appear"} more than once.{" "}
-				</>
-			)}
-			Six draws gave us {patients.length - missed.length} distinct patients.{" "}
-			{missed.length === 1
-				? "One patient was"
-				: `${missed.length} patients were`}{" "}
-			left out of training.
-		</>
-	) : (
-		"After each draw, the patient goes back into the pool. Even the patient you just picked can come up again."
-	);
+	const plural = repeated.length > 1;
+	const twice = repeated.length
+		? `Patient${plural ? "s" : ""} ${list.format(repeated.map((p) => `$${p.id}$`))} ${plural ? "appear" : "appears"} more than once. `
+		: "";
+	const caption = !missed.length
+		? "All six patients were drawn once this time. This tree has no out-of-bag patients."
+		: done
+			? `${twice}Six draws gave us $${patients.length - missed.length}$ distinct patients. ${missed.length === 1 ? "One patient was" : `$${missed.length}$ patients were`} left out of training.`
+			: "After each draw, the patient goes back into the pool. Even the patient you just picked can come up again.";
 	return (
-		<Frame
+		<FigureFrame
 			number={1}
+			resetLabel="Reset forest example"
 			title="Who gets picked twice?"
 			reset={restart}
-			caption={
-				<>The six patients from the decision tree example are back. {caption}</>
-			}
+			caption={`The six patients from the decision tree example are back. ${caption}`}
 			next={
 				done
 					? {
-							label: `Grow tree ${tree + 1}`,
+							label: `Grow tree $${tree + 1}$`,
 							click: () => update({ trace: false, split: "" }),
 						}
 					: undefined
 			}
 		>
-			<Key />
+			<Legend items={outcomes} />
 			<Canvas>
 				{(w) => {
 					const x = (i: number) => ((i + 0.5) * w) / patients.length;
-					const r = w < 500 ? 15 : 18;
+					const r = isNarrow(w) ? 15 : 18;
 					return (
 						<Drawing
 							width={w}
@@ -70,9 +68,9 @@ export function Sample({ root }: { root: TreeNode }) {
 							<Label x={0} y={18} anchor="start" color={pencil}>
 								Training patients
 							</Label>
-							<Label x={w} y={18} anchor="end" color={pencil} mono size={12}>
-								6 patients
-							</Label>
+							<MathLabel x={w} y={18} size={13} anchor="end">
+								{`$${patients.length}$ patients`}
+							</MathLabel>
 							{patients.map((p, i) => {
 								const picked = sample[i];
 								return (
@@ -104,12 +102,12 @@ export function Sample({ root }: { root: TreeNode }) {
 									</g>
 								);
 							})}
-							<Label x={0} y={227} anchor="start" weight={600} size={14}>
-								Sample for tree {tree + 1}
-							</Label>
-							<Label x={w} y={227} anchor="end" color={pencil} mono size={12}>
-								{draws} of 6 draws
-							</Label>
+							<MathLabel x={0} y={227} anchor="start" weight={600} color={ink}>
+								{`Sample for tree $\\mathbf{${tree + 1}}$`}
+							</MathLabel>
+							<MathLabel x={w} y={227} size={13} anchor="end">
+								{`$${draws}$ of $${patients.length}$ draws`}
+							</MathLabel>
 						</Drawing>
 					);
 				}}
@@ -119,25 +117,22 @@ export function Sample({ root }: { root: TreeNode }) {
 				<div className="flex gap-1 @xs:gap-2">
 					{!missed.length && "None"}
 					{missed.map((p) => (
-						<svg
-							key={p.id}
-							width={26}
-							height={26}
-							role="img"
-							aria-label={`Patient ${p.id}`}
-						>
-							<Token at={[13, 13]} patient={p} r={12.5} />
-						</svg>
+						<span key={p.id} className="relative block w-6.5">
+							<Drawing width={26} height={26} label={`Patient ${p.id}`}>
+								<Token at={[13, 13]} patient={p} r={12.5} />
+							</Drawing>
+						</span>
 					))}
 				</div>
 			</div>
-			<Steps
-				count={draws}
-				total={6}
-				update={(n) => update({ draws: n })}
-				verb="Draw next"
+			<ForestSteps
+				value={draws}
+				max={patients.length}
+				onChange={(n) => update({ draws: n })}
+				previous="Back one draw"
+				next="Draw next"
 				finish="Finish sample"
 			/>
-		</Frame>
+		</FigureFrame>
 	);
 }

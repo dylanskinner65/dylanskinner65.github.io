@@ -1,4 +1,4 @@
-import { jumpToFigure } from "@/registry/figure-frame";
+import { FigureFrame, jumpToFigure } from "@/registry/figure-frame";
 import {
 	center,
 	nodes,
@@ -7,13 +7,20 @@ import {
 	tally,
 	treeNumbers,
 } from "@/registry/forest/model";
-import { Frame, Steps } from "@/registry/forest/parts";
+import { ForestSteps } from "@/registry/forest/parts";
 import { useSession } from "@/registry/forest/session";
-import { Branch, Key, Mark, Token } from "@/registry/tree/drawing";
+import { Branch, Mark, outcomes, Token } from "@/registry/tree/drawing";
 import { curve } from "@/registry/tree/layout";
 import { newPatient, outcome } from "@/registry/tree/model";
-import { blue, ink, pencil, rose } from "@/registry/visualization/colors";
-import { Canvas, Drawing, Label } from "@/registry/visualization/drawing";
+import { blue, ink, pencil, rose, rule } from "@/registry/visualization/colors";
+import { Legend, Readouts } from "@/registry/visualization/controls";
+import {
+	Canvas,
+	Drawing,
+	Label,
+	MathLabel,
+} from "@/registry/visualization/drawing";
+import { isNarrow } from "@/registry/visualization/scale";
 
 function MiniTree({
 	root,
@@ -93,7 +100,7 @@ function MiniTree({
 					width={24}
 					rx={6}
 					fill="var(--muted)"
-					stroke="var(--input)"
+					stroke={rule}
 				/>
 			)}
 		</g>
@@ -111,20 +118,21 @@ export function Vote({ trees }: { trees: TreeNode[] }) {
 	const complete = votes === trees.length;
 	const caption =
 		complete && result !== null
-			? `${Math.max(yes, no)} of the five trees vote for “${outcome(result).toLowerCase()}” for patient 7. Each tree gets one vote.`
-			: `${votes} of 5 votes counted. ${result === null ? "The vote is tied." : Math.max(yes, no) >= 3 ? "One class already has a majority." : "Three votes will decide the result."}`;
+			? `$${Math.max(yes, no)}$ of the five trees vote for “${outcome(result).toLowerCase()}” for patient $7$. Each tree gets one vote.`
+			: `$${votes}$ of $${trees.length}$ votes counted. ${result === null ? "The vote is tied." : Math.max(yes, no) >= 3 ? "One class already has a majority." : "Three votes will decide the result."}`;
 	return (
-		<Frame
+		<FigureFrame
 			number={3}
+			resetLabel="Reset forest example"
 			title="How does a forest vote?"
 			reset={restart}
 			caption={`${caption} Select a tree to follow the prediction.`}
 		>
-			<Key />
+			<Legend items={outcomes} />
 			<Canvas>
 				{(w) => {
 					const step = w / trees.length,
-						h = w < 500 ? 285 : 304;
+						h = isNarrow(w) ? 285 : 304;
 					return (
 						<>
 							<Drawing
@@ -142,9 +150,9 @@ export function Vote({ trees }: { trees: TreeNode[] }) {
 								<Label x={w / 2 - 31} y={27} anchor="end" weight={600}>
 									New patient
 								</Label>
-								<Label x={w / 2 + 31} y={27} color={pencil} anchor="start">
-									5 trees
-								</Label>
+								<MathLabel x={w / 2 + 31} y={27} size={13} anchor="start">
+									{`$${trees.length}$ trees`}
+								</MathLabel>
 								{trees.map((root, i) => {
 									const mid = (i + 0.5) * step;
 									return (
@@ -158,14 +166,13 @@ export function Vote({ trees }: { trees: TreeNode[] }) {
 												step={step}
 												active={i < votes}
 											/>
-											<Label
+											<MathLabel
 												x={mid}
 												y={h - 26}
-												color={pencil}
-												size={w < 500 ? 12 : 13}
+												size={isNarrow(w) ? 12 : 13}
 											>
-												Tree {i + 1}
-											</Label>
+												{`Tree $${i + 1}$`}
+											</MathLabel>
 										</g>
 									);
 								})}
@@ -188,16 +195,12 @@ export function Vote({ trees }: { trees: TreeNode[] }) {
 					);
 				}}
 			</Canvas>
-			<div className="flex items-center justify-between gap-1 text-xs @xs:text-sm">
-				<span className="flex items-center gap-1.5">
-					<span className="text-xl font-mono @lg:text-2xl">{yes}</span> Heart
-					attack
-				</span>
-				<span className="flex items-center gap-1.5">
-					No heart attack{" "}
-					<span className="text-xl font-mono @lg:text-2xl">{no}</span>
-				</span>
-			</div>
+			<Readouts
+				items={[
+					["Heart attack", `${yes}`, rose],
+					["No heart attack", `${no}`, blue],
+				]}
+			/>
 			<div
 				className="mt-2 mb-4 flex h-2 gap-1 overflow-hidden rounded-sm"
 				aria-hidden="true"
@@ -213,13 +216,14 @@ export function Vote({ trees }: { trees: TreeNode[] }) {
 					/>
 				))}
 			</div>
-			<Steps
-				count={votes}
-				total={5}
-				verb={`Add vote ${votes + 1}`}
+			<ForestSteps
+				value={votes}
+				max={trees.length}
+				onChange={(n) => update({ votes: n })}
+				previous="Remove a vote"
+				next={`Add vote $${votes + 1}$`}
 				finish="Show all"
-				update={(n) => update({ votes: n })}
 			/>
-		</Frame>
+		</FigureFrame>
 	);
 }
