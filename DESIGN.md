@@ -287,19 +287,26 @@ Every chart and interactive figure is built from `src/registry/visualization/`. 
 | Words in a drawing | `Label` | `visualization/drawing.tsx` |
 | Marks that must stop at the axes | `Clip` | `visualization/drawing.tsx` |
 | Maths or numbers in a drawing | `PlotLabel` | `visualization/plot-label.tsx` |
+| The same, from a mark inside a `Drawing` | `MathLabel` | `visualization/drawing.tsx` |
+| A sentence that contains maths | `MathText` | `visualization/math-text.tsx` |
 | A note on the selected mark | `PlotTooltip` | `visualization/plot-label.tsx` |
-| Naming the series, by dot, ring, square, line or dash | `Legend` | `visualization/controls.tsx` |
+| Naming the series, by shape, line or dash | `Legend`, or `Swatch` for one mark | `visualization/controls.tsx` |
 | One of a few modes | `Options` | `visualization/controls.tsx` |
+| One of a few choices, compared by a number | `BarOptions` | `visualization/controls.tsx` |
 | A continuous parameter | `Slider` | `visualization/controls.tsx` |
-| Numbered steps | `Stepper` | `visualization/controls.tsx` |
+| Numbered steps | `Stepper`, or `StepArrow` to build your own row | `visualization/controls.tsx` |
 | The current numbers | `Readouts` | `visualization/controls.tsx` |
 | A point the reader moves | `DragHandle` | `visualization/interaction.tsx` |
+| Several points along one axis | `DragPoints` | `visualization/interaction.tsx` |
+| A press or sideways drag on anything else | `usePress` | `visualization/interaction.tsx` |
 | The arithmetic behind a figure, folded away | `Workings` and `Equation`, passed as `details` | `visualization/workings.tsx` |
 | Keyboard access to data points | `Inspector` | `visualization/interaction.tsx` |
 | Scales, snapping and paths | `plotFrame`, `linearScale`, `snap`, `linePath`, `curvePath` | `visualization/scale.ts` |
 | Inks | `ink`, `pencil`, `rule`, `paper`, `primary` and seven series inks | `visualization/colors.ts` |
 
-A figure keeps its own state and model, and passes numbers in. Nothing in `visualization/` knows about a post. If two figures need the same new piece, add it there with an example on the showcase page.
+A figure keeps its own state and model, and passes numbers in. Nothing in `visualization/` knows about a post. If two figures need the same new piece, add it there with an example on the showcase page. A post keeps only its model and the drawing that no other post needs, such as the terrain in Gradient Descent or the patients in Decision Trees.
+
+To put a figure in a post, add its view to that post's `figureBlock` in `prose.tsx`, with the height to reserve while it loads. Measure the height at 320, 390, 768 and 1280px and reserve slightly less.
 
 ```tsx
 <FigureFrame number={1} title="How steep is it?" resetLabel="Reset point" reset={() => set(1)} caption={…}>
@@ -324,6 +331,7 @@ A figure keeps its own state and model, and passes numbers in. Nothing in `visua
 - Pass a `margin` when tick labels are wider than two digits, or when there is no axis title. Every label must stay inside the drawing.
 - When a handle sits at the first or last value, widen the `domain` a little past it so the handle doesn't cover a tick label.
 - When both axes need the same scale, as for a circle, pass `height` as a function of the width.
+- A `Drawing` fills its `Canvas`. For two drawings side by side, give each its own `Canvas`.
 - `Readouts` columns are equal. Pass `fitted` when one holds an equation and the others hold short numbers.
 
 **Colour**
@@ -337,12 +345,17 @@ A figure keeps its own state and model, and passes numbers in. Nothing in `visua
 - A finger that scrolls past a plot must not change it. `pick` waits for a tap or a sideways drag. Two fingers zoom the page and never pick.
 - A tooltip never holds the only copy of a fact. Put it in `label` or `valueText` too.
 - Motion follows an action and is skipped when `calm()` is true. Nothing plays by itself.
+- A caption is read out when it changes. Pass `announce={false}` to `FigureFrame` while a figure plays.
 
 **Words**
 - `label` says what the figure shows now, with the current numbers. The caption says what to notice.
-- Numbers and maths are KaTeX. Words are Inter.
+- Numbers and maths are KaTeX. Words are Inter. Captions, legends, option names, readout labels and plot labels are plain strings with maths between dollar signs: `"Step $12$ of $180$"`.
+- A name with maths in it needs a spoken one: `accessibleName` on `Options`, `name` on `Slider`.
+- Words or numbers on top of a busy drawing take `halo`.
 
-**The Labels Are HTML Rule.** Never put maths in a `foreignObject`. WebKit scales it separately from its SVG under zoom, and the labels drift off the axes even though `getBoundingClientRect` says they haven't. `PlotLabel` places HTML by percentage in the box the SVG fills, ignores the pointer, and sets its own size whatever the post does to `.katex`. If you use it with `Canvas` and `Drawing`, keep the drawing the only thing in that box that takes up space.
+**The Labels Are HTML Rule.** Never put maths in a `foreignObject`. WebKit scales it separately from its SVG under zoom, and the labels drift off the axes even though `getBoundingClientRect` says they haven't. `PlotLabel` places HTML by percentage in the box the SVG fills, ignores the pointer, and sets its own size whatever the post does to `.katex`. If you use it with `Canvas` and `Drawing`, keep the drawing the only thing in that box that takes up space. `MathLabel` does the same from inside a `Drawing`, and covers every shape in it.
+
+[`docs/static-graphs.md`](docs/static-graphs.md) lists the graphs that are still images.
 
 Before merging a figure, run `npm run test:figures`. It checks label positions and sizes, pointer, touch and keyboard input in Chrome and WebKit, on desktop, on phones and zoomed.
 

@@ -9,19 +9,33 @@ import { build, runnerImport } from "vite";
 const imports = { resolve: { alias: { "@": resolve("src") } } };
 const load = async (name) =>
 	(await runnerImport(`./src/registry/visualization/${name}`, imports)).module;
-const [scale, format, labels, controls, interaction, drawing, plot, workings] =
-	await Promise.all(
-		[
-			"scale.ts",
-			"format.ts",
-			"plot-label.tsx",
-			"controls.tsx",
-			"interaction.tsx",
-			"drawing.tsx",
-			"plot.tsx",
-			"workings.tsx",
-		].map(load),
-	);
+const [
+	scale,
+	format,
+	labels,
+	controls,
+	interaction,
+	drawing,
+	plot,
+	workings,
+	math,
+	frames,
+	links,
+] = await Promise.all(
+	[
+		"scale.ts",
+		"format.ts",
+		"plot-label.tsx",
+		"controls.tsx",
+		"interaction.tsx",
+		"drawing.tsx",
+		"plot.tsx",
+		"workings.tsx",
+		"math-text.tsx",
+		"../figure-frame.tsx",
+		"../figure-links.tsx",
+	].map(load),
+);
 const html = (component, props, ...children) =>
 	renderToStaticMarkup(h(component, props, ...children));
 const frame = scale.plotFrame({
@@ -184,6 +198,7 @@ test("workings start folded behind a 44px summary", () => {
 	assert.match(markup, /^<details class="[^"]*"><summary class="[^"]*min-h-11/);
 	assert.match(markup, /Work through the numbers/);
 	assert.match(markup, /\\displaystyle \\sum_i x_i/);
+	assert.match(html(workings.Workings, { open: true }), /^<details open=""/);
 });
 
 test("every control has a name, a value and a 44px target", () => {
@@ -252,6 +267,151 @@ test("every control has a name, a value and a 44px target", () => {
 		});
 	assert.match(inspector(2), /aria-valuetext="Point 3".*value="3"/);
 	assert.doesNotMatch(inspector(null), /aria-valuetext/);
+});
+
+test("a sentence sets its maths and keeps closing marks beside it", () => {
+	const text = html(math.MathText, {}, "Step $12$, of $180$ (or $x^2$).");
+	assert.equal(text.match(/class="katex"/g).length, 3);
+	assert.ok(!text.includes("$"));
+	assert.match(text, /^Step <span class="whitespace-nowrap">/);
+	assert.match(text, /<\/span>,<\/span> of <span/);
+	assert.match(text, /<\/span>\)\.<\/span>$/);
+	assert.equal(html(math.MathText, {}, "No maths."), "No maths.");
+});
+
+test("a plot label takes words with maths, and an outline", () => {
+	const label = (props, text) =>
+		html(labels.PlotLabel, { frame, x: 0, y: 0, ...props }, text);
+	const mixed = label({ halo: true }, "Step $12$");
+	assert.match(mixed, /Step <span/);
+	assert.match(mixed, /-webkit-text-stroke:3px var\(--background\)/);
+	assert.doesNotMatch(label({}, "12"), /text-stroke/);
+	// The words in a Drawing are SVG, but its maths waits for the HTML layer.
+	const picture = html(
+		drawing.Drawing,
+		{ width: 200, height: 100, label: "Two" },
+		h(drawing.Label, { x: 0, y: 0, halo: true }, "Word"),
+		h(drawing.MathLabel, { x: 10, y: 10 }, "2"),
+	);
+	assert.match(picture, /paint-order="stroke"[^>]*>Word/);
+	assert.doesNotMatch(picture, /katex|foreignObject/);
+	assert.match(picture, /<\/svg><div class="pointer-events-none absolute/);
+});
+
+test("maths in a name is set for the eye and spelled out for the ear", () => {
+	const noop = () => {};
+	const options = html(controls.Options, {
+		label: "Start",
+		names: ["$-6.3$", "$-6.2$"],
+		accessibleName: (name) => name.replaceAll("$", ""),
+		active: -1,
+		select: noop,
+		wrap: true,
+	});
+	assert.match(options, /aria-label="-6\.3" aria-pressed="false"/);
+	assert.doesNotMatch(options, /aria-pressed="true"/);
+	assert.match(options, /grid-cols-2/);
+	assert.match(options, /class="katex"/);
+
+	const bars = html(controls.BarOptions, {
+		label: "Weighted Gini",
+		hint: "Lower is better",
+		items: [
+			{ name: "Up", value: 1 },
+			{ name: "Down", value: -0.5 },
+		],
+		valueName: "Gini",
+		domain: [-1, 1],
+		active: 1,
+		select: noop,
+	});
+	assert.match(bars, /aria-label="Down, Gini -0\.500" aria-pressed="true"/);
+	assert.match(bars, /min-h-11/);
+	// Both bars start at zero, halfway along.
+	assert.match(bars, /left:50%;width:50%/);
+	assert.match(bars, /left:25%;width:25%/);
+});
+
+test("every mark in a legend has its own shape", () => {
+	const marks = [undefined, "dot", "ring", "square", "diamond", "dash", "dots"];
+	const drawn = marks.map((mark) =>
+		html(controls.Swatch, { color: "red", mark }),
+	);
+	assert.equal(new Set(drawn).size, marks.length);
+	for (const swatch of drawn) assert.match(swatch, /aria-hidden="true"/);
+});
+
+test("a stepper can restart elsewhere and hold another action", () => {
+	const calls = [];
+	const props = {
+		value: 3,
+		max: 3,
+		onChange: (n) => calls.push(n),
+		previous: "Back",
+		next: "Add tree $4$",
+		restart: "Start over",
+		restartAt: 1,
+	};
+	const markup = html(controls.Stepper, props, h("b", {}, "New sample"));
+	assert.match(markup, /<b>New sample<\/b>/);
+	assert.match(markup, /Start over/);
+	assert.match(
+		html(controls.Stepper, { ...props, value: 2 }),
+		/Add tree <span/,
+	);
+	const buttons = controls.Stepper(props).props.children;
+	buttons.find((b) => b?.props?.className?.includes("ml-auto")).props.onClick();
+	assert.deepEqual(calls, [1]);
+
+	const arrow = (disabled) =>
+		controls.StepArrow({
+			to: "next",
+			label: "Next",
+			disabled,
+			onClick: () => calls.push("next"),
+		});
+	// It stays focusable at the end, so a keyboard user isn't thrown out.
+	arrow(true).props.onClick();
+	assert.deepEqual(calls, [1]);
+	assert.equal(arrow(true).props["aria-disabled"], true);
+	arrow(false).props.onClick();
+	assert.deepEqual(calls, [1, "next"]);
+});
+
+test("each of several points is a named slider in its place", () => {
+	const markup = html(interaction.DragPoints, {
+		frame,
+		y: 5,
+		values: [1, 1, 3],
+		name: (i) => `Point ${i + 1}`,
+		color: "red",
+		min: 0,
+		max: 3,
+		step: 0.01,
+		onChange: () => {},
+	});
+	assert.equal(markup.match(/size-11/g).length, 3);
+	assert.equal(markup.match(/left:52\.5%;top:45%/g).length, 2);
+	assert.match(markup, /aria-label="Point 3"[^>]*value="3"/);
+	assert.match(markup, /touch-pan-y touch-pinch-zoom/);
+});
+
+test("a figure's caption and links set their maths", () => {
+	const figure = html(frames.FigureFrame, {
+		number: 2,
+		title: "Steps",
+		resetLabel: "Reset steps",
+		reset: () => {},
+		caption: "After $3$ steps.",
+		next: { label: "See figure $3$", target: 3 },
+	});
+	assert.match(figure, /id="figure-2-heading"/);
+	assert.equal(figure.match(/class="katex"/g).length, 3);
+	assert.ok(!figure.includes("$"));
+	const nav = (labels) =>
+		html(links.FigureLinks, { labels, sketches: labels.map(() => null) });
+	assert.match(nav([["Long name", "Short"], ["B"], ["C"]]), /grid-cols-3/);
+	assert.match(nav([["A"], ["B"], ["C"], ["D"], ["E"]]), /grid-cols-5/);
 });
 
 test("the showcase page isn't in the production build", async () => {
