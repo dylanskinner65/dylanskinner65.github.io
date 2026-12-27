@@ -32,6 +32,7 @@ import {
 	type CompareTone,
 } from "@/registry/compare";
 import { CopyButton } from "@/registry/copy-button";
+import type { CriteriaView } from "@/registry/criteria/criteria";
 import type { View as DescentView } from "@/registry/descent/model";
 import type { ForestView } from "@/registry/forest/forest";
 import { ForestSession } from "@/registry/forest/session";
@@ -49,6 +50,7 @@ const Boosting = lazy(() => import("@/registry/boosting/boosting"));
 const Forest = lazy(() => import("@/registry/forest/forest"));
 const Kde = lazy(() => import("@/registry/kde/kde"));
 const Linear = lazy(() => import("@/registry/linear/linear"));
+const Criteria = lazy(() => import("@/registry/criteria/criteria"));
 const Selection = lazy(() => import("@/registry/selection/selection"));
 const Spiral = lazy(() => import("@/registry/spiral/spiral"));
 const Tree = lazy(() => import("@/registry/tree/tree"));
@@ -273,6 +275,17 @@ const LinearBlock = figureBlock<LinearView>(Linear, {
 	paths: { id: "figure-5", height: "h-[45rem] md:h-[48rem]" },
 });
 
+const CriteriaBlock = figureBlock<CriteriaView>(Criteria, {
+	index: { height: "h-[6.75rem] md:h-32" },
+	fit: { id: "figure-1", height: "h-[42.5rem] md:h-[44.5rem]" },
+	penalties: { id: "figure-2", height: "h-[46rem] md:h-[41.5rem]" },
+	sample: { inline: true, height: "h-[25rem] md:h-[21rem]" },
+	scores: { inline: true, height: "h-20" },
+	housing: {
+		id: "figure-3",
+		height: "h-[54.5rem] max-[350px]:h-[56rem] md:h-[49.5rem]",
+	},
+});
 const SelectionBlock = figureBlock<SelectionView>(Selection, {
 	index: { height: "h-24 md:h-28" },
 	explore: {
@@ -481,6 +494,7 @@ const markdownComponents: Components & {
 	forest: React.FC<{ view?: ForestView }>;
 	kde: React.FC<{ view?: KdeView }>;
 	linear: React.FC<{ view?: LinearView }>;
+	criteria: React.FC<{ view?: CriteriaView }>;
 	selection: React.FC<{ view?: SelectionView }>;
 	spiral: React.FC<{ view?: SpiralView }>;
 	tree: React.FC<{ view?: TreeView }>;
@@ -494,6 +508,7 @@ const markdownComponents: Components & {
 	forest: ForestBlock,
 	kde: KdeBlock,
 	linear: LinearBlock,
+	criteria: CriteriaBlock,
 	selection: SelectionBlock,
 	spiral: SpiralBlock,
 	tree: TreeBlock,
@@ -705,7 +720,7 @@ const markdownComponents: Components & {
 export function Prose({ content }: { content: string }) {
 	const hasForest = content.includes(":::forest");
 	const hasBoosting = content.includes(":::boosting");
-	// Fit the out-of-bag equation in a 320px viewport without horizontal scrolling.
+	// Fit the out-of-bag and KL equations on narrow phone screens.
 	const article = (
 		<div
 			className={
@@ -715,7 +730,7 @@ export function Prose({ content }: { content: string }) {
 						? "prose xgboost-article"
 						: hasBoosting
 							? "prose boosting-article"
-							: hasForest
+							: hasForest || content.includes(":::criteria")
 								? "prose max-[360px]:[&>.katex-display]:text-sm"
 								: "prose"
 			}

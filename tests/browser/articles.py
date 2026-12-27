@@ -738,3 +738,47 @@ def selection(browser, name, base, mode, shots):
         post.tap(post.button(4, model))
         check(mse in post.label(4), f"wrong paired MSE for {model}")
     return post.end()
+
+
+def criteria(browser, name, base, mode, shots):
+    post = Post(browser, name, base, mode, shots, "aic-bic")
+    check = post.check
+    post.start({1: 10, 2: 5, 3: 14})
+
+    check(post.page.locator(".prose > .katex-display").evaluate_all(
+        "els => els.every(el => el.scrollWidth <= el.clientWidth + 1)"
+    ), "display equation wider than the article")
+    table = post.page.get_by_role("table", name="California housing observations")
+    if post.touch:
+        post.tap(post.page.get_by_role("button", name="Row 4", exact=True))
+        check("3.422" in table.inner_text(), "last housing observation not shown")
+    elif mode == "desktop":
+        check(table.get_by_role("columnheader").count() == 6, "desktop needs all five observations")
+    check(table.evaluate("el => el.scrollWidth <= el.parentElement.clientWidth + 1"),
+          "housing table spills out of the column")
+
+    post.tap(post.button(1, "Degree 4", exact=False))
+    check("74.97" in post.label(1), "wrong quartic AIC")
+    post.tap(post.button(1, "Reset to degree three"))
+    check("73.05" in post.label(1), "reset did not restore the cubic")
+
+    post.tap(post.button(2, "Show AIC tie"))
+    check("threshold 2, Tied" in post.label(2), "AIC tie missed the threshold")
+    post.tap(post.button(2, "Show BIC tie"))
+    check("threshold 5.97, Tied" in post.label(2), "BIC tie missed the threshold")
+    post.slider(2, "Gain in fit").press("ArrowRight")
+    check(post.label(2).count("Add") == 2, "crossing BIC should favor both")
+    post.slider(2, "Sample size").press("End")
+    check("9.21, Leave out" in post.label(2), "sample size did not move BIC")
+    post.press(2, .1, .5)
+    check(post.label(2).count("Leave out") == 2, "pointer did not move the gain")
+    post.scroll_past(2, lambda: post.label(2), "gain")
+
+    post.tap(post.button(3, "BIC"))
+    check("BIC" in post.label(3), "criterion did not change")
+    post.tap(post.button(3, "Population"))
+    check(post.label(3).endswith("rank 1"), "best subset should omit population")
+    post.tap(post.button(3, "Restore all"))
+    check(not post.label(3).endswith("rank 1"), "failed to restore full model")
+    post.tap(post.button(3, "Show best"))
+    return post.end()
