@@ -16,6 +16,7 @@ An **error** fails the lint. A **warning** shows up but doesn't fail it. A rule 
 | `no-raw-figure-controls` | A visible `<input type="range">`, or `role="slider"` | `Slider`, `Stepper`, `DragHandle`, or `Scrubber` in a dashboard |
 | `no-raw-figure-choices` | `<select>`, radio buttons, `radiogroup` or `listbox` in a figure | `Options` or `BarOptions` |
 | `no-undersized-figure-controls` | A control in a figure under 44px, including a `Button` with no height of its own | `h-11` or `size-11` |
+| `no-custom-rotation` | A 3D view kept by hand (`useState` for `yaw`, `tilt` or `rotation`), a slider named "Rotate…", or a context that shares rotation or playback between figures | `useRotation`, `RotationHandle` and `RotationControls`, once in each figure |
 | `no-custom-chart-colours` | `--chart-*` and `--illustration-*` by hand; `var(--primary)` and the like as a `fill` or `stroke`, in an attribute or a `style`; named or short hex colours inside braces | The inks in `visualization/colors.ts` |
 | `no-direct-katex` | Importing `katex` or `rehype-katex` | `Tex`, `MathText`, `PlotLabel` or `rehypeMath` |
 
@@ -39,7 +40,7 @@ An **error** fails the lint. A **warning** shows up but doesn't fail it. A rule 
 
 `biome.json` sets the scope of each rule. New features and new post folders are covered without changing it.
 
-- **All of `src/`** except `src/components/ui/`, which holds the shadcn primitives. This is the scope of 11 of the 19 rules. The other eight differ as follows.
+- **All of `src/`** except `src/components/ui/`, which holds the shadcn primitives. This is the scope of 11 of the 20 rules. The other nine differ as follows.
 - **`no-raw-plot-text`, `no-raw-figure-controls`, `no-custom-chart-colours` and `no-direct-katex`** also cover `src/components/ui/`. Each skips only the files that implement its replacement:
 
   | Rule | Skips |
@@ -50,7 +51,7 @@ An **error** fails the lint. A **warning** shows up but doesn't fail it. A rule 
   | `no-direct-katex` | `registry/tex.tsx`, `registry/rehype-math.ts`, and `main.tsx` for the stylesheet |
 
 - **`no-duplicate-primitives`** also skips `src/registry/visualization/`, where shared pieces are defined.
-- **`no-raw-figure-choices` and `no-undersized-figure-controls`** run on figures only: `src/registry/<post>/`, `src/registry/visualization/`, `src/registry/figure-*.tsx` and the showcase in `src/app/routes/dev/`. Dashboards keep native selects, because `Options` loads KaTeX. The rest of the site uses the Button sizes, which are 32 to 40px.
+- **`no-custom-rotation`, `no-raw-figure-choices` and `no-undersized-figure-controls`** run on figures only: `src/registry/<post>/`, `src/registry/visualization/`, `src/registry/figure-*.tsx` and the showcase in `src/app/routes/dev/`. Dashboards keep native selects, because `Options` loads KaTeX. The rest of the site uses the Button sizes, which are 32 to 40px.
 - **`no-raw-colour`** also skips two files whose data is colours: the NHL team colours and the topic colours on the writing map.
 
 ## Exceptions
@@ -84,6 +85,7 @@ Two patterns pass without a comment:
 - **Markdown, HTML and CSS.** Biome doesn't run them on posts, so an inline `<svg>` in a post can hold raw `<text>`. `src/**/*.css` isn't checked either.
 - **Canvas and WebGL.** Text and colour drawn from code aren't checked.
 - **Rendered size and position.** A control with no height of its own can still be too small. `npm run test:figures` measures targets, labels and overlaps.
+- **A rotation or a pause passed between figures as a prop**, or a 3D view kept in a state called `angle`, which is often a value in the maths. `npm run test:figures` checks that the showcase and Gradient Descent turn on their own.
 - **Whether `calm()` is respected** by code that moves marks from state or `requestAnimationFrame`.
 
 Some decisions need a person, so no rule claims them: whether a figure is clear, whether a raw button should become `Options`, whether a compact `<table>` should be the shared `Table`, whether an off-list step such as `gap-2.5` looks right, and whether a caption says what matters.

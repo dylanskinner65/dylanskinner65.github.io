@@ -2,8 +2,8 @@ import { evaluate, type Point } from "@/registry/descent/model";
 
 export type XY = { x: number; y: number };
 
-// Draw the terrain once per resize, rotation or theme. The animated SVG
-// uses the very same projection without repainting the canvas underneath.
+// Draw the terrain once per resize, rotation or theme. A step of the descent
+// moves only the SVG, which uses the very same projection.
 export function surface(width: number, height: number, angle: number) {
 	const sin = Math.sin(angle),
 		cos = Math.cos(angle);
@@ -25,17 +25,23 @@ export function surface(width: number, height: number, angle: number) {
 			return rotate({ x, y, value: evaluate(x, y).value });
 		}),
 	);
-	const points = mesh.flat(),
-		xs = points.map((p) => p.x),
-		ys = points.map((p) => p.y);
-	const left = Math.min(...xs),
-		top = Math.min(...ys);
+	// One scale for the whole turn, so the surface keeps its size and its middle
+	// stays put as it goes round. A point goes round at `far` from the middle.
+	let reach = 0,
+		top = 0,
+		bottom = 0;
+	for (const { x, depth, value } of mesh.flat()) {
+		const far = Math.hypot(x, depth);
+		reach = Math.max(reach, far);
+		top = Math.min(top, -far * 0.49 - value * 1.69);
+		bottom = Math.max(bottom, far * 0.49 - value * 1.69);
+	}
 	const pad = width < 500 ? 9 : 40;
-	const sx = (width - 2 * pad) / (Math.max(...xs) - left);
-	const sy = (height - 54) / (Math.max(...ys) - top);
+	const sx = (width / 2 - pad) / reach;
+	const sy = (height - 24) / (bottom - top);
 	const scale = ({ x, y }: XY) => ({
-		x: (x - left) * sx + pad,
-		y: (y - top) * sy + 23,
+		x: width / 2 + x * sx,
+		y: 12 + (y - top) * sy,
 	});
 
 	function paint(c: CanvasRenderingContext2D, ink: string, dark: boolean) {

@@ -18,6 +18,10 @@ import { fmt } from "@/registry/visualization/format";
 import { calm } from "@/registry/visualization/interaction";
 import { Swatch } from "@/registry/visualization/legend";
 import { MathText } from "@/registry/visualization/math-text";
+import {
+	RotationControls,
+	useRotation,
+} from "@/registry/visualization/rotation";
 
 const settings = {
 	surface: {
@@ -100,6 +104,8 @@ export default function DescentFigure({ view }: { view: View }) {
 	const [playing, setPlaying] = useState(false);
 	const [hidden, setHidden] = useState<number[]>([]);
 	const [tilted, setTilted] = useState(view === "surface");
+	// It turns apart from the run: either can play, pause or reset alone.
+	const rotation = useRotation({ initialAngle: 197, fixedTilt: true });
 	const ref = useRef<HTMLDivElement>(null);
 	const paths = useMemo(() => experiment(view, parameter), [view, parameter]);
 	const plot = { paths, step, hidden };
@@ -163,6 +169,7 @@ export default function DescentFigure({ view }: { view: View }) {
 					setParameter(config.parameter);
 					setHidden([]);
 					setTilted(single);
+					rotation.reset();
 				}}
 				announce={!playing}
 				caption={caption(view, parameter, paths, step, hidden)}
@@ -173,38 +180,38 @@ export default function DescentFigure({ view }: { view: View }) {
 				}
 			>
 				{single ? (
-					<div className="mb-1 flex items-center gap-3">
-						<Options
-							flush
-							label="View"
-							names={["Surface", "Contours"]}
-							renderName={(name) => (
-								<span className="inline-flex items-center gap-2">
-									{name === "Surface" ? (
-										<Box
-											aria-hidden="true"
-											className="hidden size-4 @sm:block"
-										/>
-									) : (
-										<Scan
-											aria-hidden="true"
-											className="hidden size-4 @sm:block"
-										/>
-									)}
-									{name}
-								</span>
-							)}
-							active={tilted ? 0 : 1}
-							select={(i) => setTilted(i === 0)}
-						/>
-						<span className="w-24 text-right text-xs text-muted-foreground @sm:w-28 @sm:text-sm">
-							{tilted ? "Drag to rotate" : "Top view"}
-						</span>
-					</div>
+					<Options
+						label="View"
+						names={["Surface", "Contours"]}
+						renderName={(name) => (
+							<span className="inline-flex items-center gap-2">
+								{name === "Surface" ? (
+									<Box aria-hidden="true" className="hidden size-4 @sm:block" />
+								) : (
+									<Scan
+										aria-hidden="true"
+										className="hidden size-4 @sm:block"
+									/>
+								)}
+								{name}
+							</span>
+						)}
+						active={tilted ? 0 : 1}
+						select={(i) => setTilted(i === 0)}
+					/>
 				) : (
 					<Parameter view={view} value={parameter} change={setParameter} />
 				)}
-				<Landscape {...plot} tilted={tilted} />
+				<Landscape {...plot} rotation={tilted ? rotation : undefined} />
+				{single &&
+					(tilted ? (
+						<RotationControls rotation={rotation} />
+					) : (
+						// As tall as the controls, so changing the view moves nothing.
+						<p className="flex min-h-11 items-center text-xs text-muted-foreground @sm:text-sm">
+							Top view
+						</p>
+					))}
 				{!single && (
 					<div className="flex items-start justify-evenly gap-1 pt-2 pb-3">
 						{paths.map((path, i) => (

@@ -1,6 +1,4 @@
-import { RotateCcw } from "lucide-react";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import { METHODS, type Point, STEPS } from "@/registry/descent/model";
 import { contours, surface } from "@/registry/descent/terrain";
 import {
@@ -11,9 +9,12 @@ import {
 	pencil,
 } from "@/registry/visualization/colors";
 import { Canvas, Drawing, Label } from "@/registry/visualization/drawing";
-import { usePress } from "@/registry/visualization/interaction";
 import { Plot } from "@/registry/visualization/plot";
 import { MathLabel } from "@/registry/visualization/plot-label";
+import {
+	type Rotation,
+	RotationHandle,
+} from "@/registry/visualization/rotation";
 import {
 	clamp,
 	isNarrow,
@@ -28,7 +29,6 @@ export const styles = [
 	{ color: blue, mark: undefined, dash: undefined },
 	{ color: green, mark: "dots", dash: "2 5" },
 ] as const;
-const initialAngle = 197;
 
 type Props = {
 	paths: Point[][];
@@ -91,7 +91,8 @@ function Traces({
 	);
 }
 
-export function Landscape(props: Props & { tilted: boolean }) {
+/** Seen from above, or as a surface when it is given a `rotation`. */
+export function Landscape(props: Props & { rotation?: Rotation }) {
 	return <Canvas>{(width) => <Terrain {...props} width={width} />}</Canvas>;
 }
 
@@ -101,22 +102,15 @@ function Terrain({
 	step,
 	hidden,
 	width,
-	tilted,
-}: Props & { tilted: boolean; width: number }) {
-	const [angle, setAngle] = useState(initialAngle);
+	rotation,
+}: Props & { rotation?: Rotation; width: number }) {
+	const tilted = rotation !== undefined;
+	const angle = rotation?.angle ?? 0;
 	const ref = useRef<HTMLCanvasElement>(null);
 	const small = isNarrow(width);
 	const height = Math.round(
 		clamp(width * 0.68, 218, paths.length === 1 ? 360 : 342),
 	);
-	const press = usePress({
-		down: (e) => (tilted ? { x: e.clientX, angle } : null),
-		drag(e, from) {
-			const { width } = e.currentTarget.getBoundingClientRect();
-			const turned = ((e.clientX - from.x) * 300) / width;
-			setAngle((Math.round(from.angle - turned) + 3600) % 360);
-		},
-	});
 	const terrain = useMemo(
 		() =>
 			tilted
@@ -154,26 +148,20 @@ function Terrain({
 	const start = points[0][0],
 		end = points[0][step];
 	const single = paths.length === 1;
-	const labelX = clamp(
-		end.x + (end.x > width * 0.58 ? 1 : -1) * (small ? 42 : 68),
-		39,
-		width - 39,
-	);
-	const labelY = Math.min(
-		height - 14,
-		end.y + (!tilted || end.y < height * 0.28 ? 36 : -38),
-	);
+	// Both labels glide as the surface turns, where a switch of side would jump.
+	const aside = clamp((end.x / width - 0.5) * 12, -1, 1);
+	const labelX = clamp(end.x + aside * (small ? 42 : 68), 39, width - 39);
+	const labelY = tilted
+		? Math.max(14, end.y - 38)
+		: Math.min(height - 14, end.y + 36);
+	const apart = Math.hypot(start.x - end.x, start.y - end.y);
 	const size = small ? 12 : 14;
 	return (
-		<div
-			className="relative has-[>input:focus-visible]:outline-2 has-[>input:focus-visible]:outline-ring"
-			style={{ height }}
-		>
+		<div className="relative" style={{ height }}>
 			<canvas
 				ref={ref}
-				className={`block size-full select-none ${tilted ? "cursor-grab touch-pan-y touch-pinch-zoom active:cursor-grabbing" : ""}`}
+				className="block size-full select-none"
 				style={{ color: green }}
-				{...press}
 			/>
 			<div className="pointer-events-none absolute inset-0">
 				<Drawing
@@ -201,16 +189,16 @@ function Terrain({
 								{name}
 							</Label>
 						))}
-					{Math.hypot(start.x - end.x, start.y - end.y) > 30 && (
+					<g opacity={clamp(apart / 20 - 1, 0, 1)}>
 						<Label
-							x={tilted ? start.x + (start.x > width - 68 ? -34 : 34) : start.x}
+							x={start.x + (tilted ? 34 : 0)}
 							y={Math.min(height - 9, start.y + (tilted ? 2 : 19))}
 							size={size}
 							halo
 						>
 							Start
 						</Label>
-					)}
+					</g>
 					<circle
 						cx={start.x}
 						cy={start.y}
@@ -249,31 +237,7 @@ function Terrain({
 							)}
 				</Drawing>
 			</div>
-			{tilted && (
-				<>
-					<input
-						type="range"
-						aria-label="Rotate surface"
-						min={0}
-						max={360}
-						value={angle}
-						aria-valuetext={`${angle} degrees`}
-						onChange={(e) => setAngle(e.target.valueAsNumber)}
-						className="sr-only"
-					/>
-					<Button
-						type="button"
-						size="icon-lg"
-						variant="ghost"
-						aria-label="Reset rotation"
-						title="Reset rotation"
-						className="absolute right-0 bottom-0 size-11"
-						onClick={() => setAngle(initialAngle)}
-					>
-						<RotateCcw />
-					</Button>
-				</>
-			)}
+			{rotation && <RotationHandle rotation={rotation} name="Rotate surface" />}
 		</div>
 	);
 }

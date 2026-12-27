@@ -108,6 +108,12 @@ STEADY = """() => {
   return window.stillFor >= 3;
 }"""
 
+# Pauses every drawing that turns, as steady() and painted() need the labels
+# still. It isn't a press, so used() doesn't count it. Returns their figures.
+HOLD = """() => [...document.querySelectorAll('figure[id^=figure-] button')]
+  .filter((el) => el.textContent.trim() === 'Pause rotation')
+  .map((el) => { el.click(); return +el.closest('figure').id.slice(7) })"""
+
 # Notes how each figure is used, for used() below.
 RECORD = """(() => {
   window.figureUse = {};
@@ -134,6 +140,8 @@ class Checks:
         self.failed, self.passed, self.pictures = [], 0, 0
         # The path the browser ended up on, and whether an error needs a picture.
         self.opened, self.unseen = None, False
+        # The figures that turned by themselves when the page opened.
+        self.turning = []
         Checks.current = self
 
     def __call__(self, ok: object, what: str):
@@ -301,6 +309,7 @@ def open_page(browser, url, mode, checks, ready="#figure-4 svg[role=img]"):
     # The dev server is slow while several browsers load the same post.
     checks.opened = urlsplit(page.url).path
     page.wait_for_selector(ready, timeout=60000)
+    checks.turning = page.evaluate(HOLD)
     if zoom != 1:
         page.evaluate(
             "([w, z]) => { const s = document.getElementById('root').style; if (w) s.width = w + 'px'; s.zoom = z }",
@@ -325,8 +334,10 @@ def showcase(browser, name, base, mode, shots):
     touch = MODES[mode][1]
     count, bad = page.evaluate(LABELS, "main")
     check(count > 60, f"only {count} labels")
+    turning = [] if MODES[mode][5] == "reduce" else [9, 10]
+    check(check.turning == turning, f"figures {check.turning} turned by themselves, not {turning}")
     check(not bad, f"labels {bad}")
-    for figure in range(1, 9):
+    for figure in range(1, 11):
         bad = painted(page, figure)
         check(not bad, f"figure {figure} {bad}")
     small = page.evaluate(CONTROLS, "main")
@@ -334,7 +345,7 @@ def showcase(browser, name, base, mode, shots):
     if MODES[mode][3] is None and MODES[mode][4] == 1:
         wide = page.evaluate("document.documentElement.scrollWidth - innerWidth")
         check(wide <= 0, f"page is {wide}px too wide")
-    shoot(page, shots, name, "showcase", mode, 8)
+    shoot(page, shots, name, "showcase", mode, 10)
 
     # Figure 1: press or tap the curve where x = -2, right on top of a label.
     box = drawing(page, 1)
@@ -479,6 +490,17 @@ def showcase(browser, name, base, mode, shots):
     if shots:
         page.locator("#figure-8").screenshot(path=str(Path(shots) / f"showcase-fig8-week5-{mode}-{name}.png"))
 
+    # Figures 9 and 10: each turns alone, and neither moves the other.
+    rotation(page, check, name, 9, "Rotate the bowl", (32, 29), tilts=True)
+    rotation(page, check, name, 10, "Rotate the saddle", (60, 30), tilts=False)
+    independent(page, check, 9, 10)
+    before = view(page, 9)
+    for surface in ("Saddle", "Hill"):
+        page.locator("#figure-9").get_by_role("button", name=surface, exact=True).click()
+        check(view(page, 9) == before, f"choosing the {surface} changed the view")
+    if shots:
+        page.locator("#figure-9").screenshot(path=str(Path(shots) / f"showcase-fig9-turned-{mode}-{name}.png"))
+
     # A finger that scrolls past a plot must not change it.
     if touch and name == "chrome":
         box = drawing(page, 1)
@@ -499,6 +521,237 @@ def showcase(browser, name, base, mode, shots):
         )
         check(action == "pan-y pinch-zoom", f"plot touch-action is {action}")
     return check
+
+
+# Frames the page asks for in half a second.
+FRAMES = """() => new Promise((done) => {
+  const ask = window.requestAnimationFrame;
+  let count = 0;
+  window.requestAnimationFrame = (run) => { count++; return ask.call(window, run) };
+  setTimeout(() => { window.requestAnimationFrame = ask; done(count) }, 500);
+})"""
+
+# What document.hidden says, as in a tab in the background.
+HIDDEN = """(hidden) => {
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+  document.dispatchEvent(new Event('visibilitychange'));
+}"""
+
+
+def view(page, n):
+    """The angle and tilt of a drawing that turns, in degrees."""
+    settle(page)
+    return tuple(float(v) for v in page.locator(f"#figure-{n} [data-view]").get_attribute("data-view").split())
+
+
+def moved(before, after):
+    """Degrees from one view to another, the short way round."""
+    return round((after[0] - before[0] + 180) % 360 - 180, 1), round(after[1] - before[1], 1)
+
+
+def turns(page, n):
+    """Whether a drawing is turning. It goes 8 degrees a second."""
+    before = view(page, n)
+    page.wait_for_timeout(400)
+    return moved(before, view(page, n)) != (0, 0)
+
+
+def rotation(page, check, name, n, label, first, tilts):
+    """What useRotation promises for one figure, which starts and ends paused.
+
+    `first` is the angle and tilt it opens with.
+    """
+    figure = page.locator(f"#figure-{n}")
+    button = lambda text: figure.get_by_role("button", name=text, exact=True)
+    paused = lambda: button("Resume rotation").count() == 1
+    handle, slider = figure.locator("[data-view]"), figure.get_by_role("slider", name=label, exact=True)
+    touch = page.evaluate("navigator.maxTouchPoints > 0")
+    press = lambda text: button(text).tap() if touch else button(text).click()
+    spot = lambda x, y: at(box, box["vw"] * x, box["vh"] * y)
+    check(paused() and not turns(page, n), f"figure {n} didn't stay paused")
+
+    # Pause, resume and reset leave everything around them where it is.
+    place = lambda: figure.evaluate(
+        "el => [...el.querySelectorAll('button, svg[role=img], [aria-atomic]')].flatMap((e) => {"
+        "const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round) })"
+    )
+    button("Resume rotation").scroll_into_view_if_needed()
+    settle(page)
+    before = place()
+    press("Resume rotation")
+    check(turns(page, n), f"figure {n} didn't resume")
+    check(slider.get_attribute("aria-valuetext") == "Turning by itself", f"figure {n} reads out every step")
+    press("Pause rotation")
+    check(paused() and not turns(page, n), f"figure {n} didn't pause")
+    check(place() == before, f"pausing figure {n} moved the page")
+    press("Resume rotation")
+    press("Reset view")
+    check(view(page, n) == first and paused(), f"figure {n} reset to {view(page, n)}, not {first}")
+    check(place() == before, f"resetting figure {n} moved the page")
+
+    # A drag takes over from wherever the drawing has got to, and holds it.
+    press("Resume rotation")
+    box = drawing(page, n)
+    by = None
+    if not touch:
+        page.mouse.move(*spot(0.4, 0.4))
+        before = view(page, n)
+        page.mouse.down()
+        page.mouse.move(*spot(0.6, 0.5), steps=6)
+        page.mouse.up()
+        by = (-60, 10)
+    elif name == "chrome":
+        hand = Hand(page)
+        before = view(page, n)
+        hand.down(0, *spot(0.4, 0.4))
+        hand.move({0: (box["w"] / 5, 0)})
+        hand.move({0: (0, box["h"] / 10)})
+        hand.up(0)
+        by = (-60, 10)
+    if by:
+        got = moved(before, view(page, n))
+        # It also turned a little by itself before the drag began.
+        check(abs(got[0] - by[0]) <= 8, f"a drag turned figure {n} by {got[0]} degrees")
+        check(abs(got[1] - (by[1] if tilts else 0)) <= 2, f"a drag tilted figure {n} by {got[1]} degrees")
+        check(paused() and not turns(page, n), f"figure {n} went on turning after a drag")
+    else:
+        press("Pause rotation")
+    # A tap or a click is enough to stop it.
+    press("Resume rotation")
+    box = drawing(page, n)
+    (page.touchscreen.tap if touch else page.mouse.click)(*spot(0.5, 0.5))
+    settle(page)
+    check(paused(), f"pressing figure {n} didn't stop it")
+
+    # Keys turn it, stop it and never scroll the page.
+    slider.focus()
+    settle(page)
+    scroll = page.evaluate("scrollY")
+    keys = {"ArrowRight": (-5, 0), "ArrowLeft": (5, 0), "Shift+ArrowRight": (-1, 0)}
+    keys |= {"ArrowDown": (0, 5), "ArrowUp": (0, -5)} if tilts else {"ArrowDown": (5, 0), "ArrowUp": (-5, 0)}
+    for key, want in keys.items():
+        before = view(page, n)
+        slider.press(key)
+        got = moved(before, view(page, n))
+        check(got == want, f"{key} moved figure {n} by {got}")
+    said = slider.get_attribute("aria-valuetext")
+    check(said.startswith("Turned ") and ("tilted" in said) == tilts, f"figure {n} says {said}")
+    press("Resume rotation")
+    slider.press("ArrowRight")
+    check(paused(), f"a key didn't stop figure {n}")
+    slider.press("Home")
+    check(view(page, n) == first, f"Home put figure {n} at {view(page, n)}")
+    check(page.evaluate("scrollY") == scroll, f"the keys for figure {n} scrolled the page")
+    ring = handle.evaluate("el => getComputedStyle(el).outlineStyle")
+    check(ring == "solid", f"figure {n} focus ring is {ring}")
+    action = handle.evaluate("el => getComputedStyle(el).touchAction")
+    check(action == "pan-y pinch-zoom", f"figure {n} touch-action is {action}")
+
+    # Fingers that scroll or zoom the page change neither the view nor the motion.
+    if touch and name == "chrome":
+        for state in ("paused", "turning"):
+            if state == "turning":
+                press("Resume rotation")
+            before = view(page, n)
+            for dy in (-112, 90, -13):
+                box = drawing(page, n)
+                scroll = page.evaluate("scrollY")
+                swipe(page, *spot(0.5, 0.5), dy)
+                if abs(dy) > 50:
+                    check(page.evaluate("scrollY") != scroll, f"figure {n} blocked a scroll")
+            box = drawing(page, n)
+            hand = Hand(page)
+            hand.down(0, *spot(0.4, 0.5))
+            hand.down(1, *spot(0.6, 0.5))
+            hand.move({0: (-50, 0), 1: (50, 0)})
+            check(page.evaluate("visualViewport.scale") > 1.1, f"figure {n} blocked a pinch")
+            hand.up(0)
+            hand.up(1)
+            hand.cdp.send("Emulation.setPageScaleFactor", {"pageScaleFactor": 1})
+            page.wait_for_timeout(100)
+            drawing(page, n)
+            if state == "paused":
+                check(view(page, n) == before, f"scrolling turned figure {n}")
+            else:
+                check(not paused() and turns(page, n), f"scrolling stopped figure {n}")
+        press("Pause rotation")
+    press("Reset view")
+
+
+def independent(page, check, a, b):
+    """Two figures that turn, one after the other on the page, both paused."""
+    figure = lambda n: page.locator(f"#figure-{n}")
+    press = lambda n, text: figure(n).get_by_role("button", name=text, exact=True).evaluate("el => el.click()")
+    together = lambda: page.evaluate(
+        """(ids) => {
+          const boxes = () => ids.map((n) => document.querySelector(`#figure-${n} [data-view]`).getBoundingClientRect());
+          const [a, b] = boxes();
+          scrollBy(0, (a.bottom + b.top - innerHeight) / 2);
+          return boxes().every((r) => r.bottom > 0 && r.top < innerHeight);
+        }""",
+        [a, b],
+    )
+    both = lambda: (turns(page, a), turns(page, b))
+    check(together(), f"figures {a} and {b} don't fit on one screen")
+    page.wait_for_timeout(100)
+    press(a, "Resume rotation")
+    check(both() == (True, False), f"starting figure {a} left them turning {both()}")
+    press(b, "Resume rotation")
+    check(both() == (True, True), "two figures can't turn at once")
+    for stop in ("Pause rotation", "Reset view"):
+        press(a, stop)
+        check(both() == (False, True), f"{stop} on figure {a} reached figure {b}")
+        press(a, "Resume rotation")
+    figure(b).get_by_role("slider").press("ArrowRight")
+    together()  # The key brought its own figure into view.
+    page.wait_for_timeout(100)
+    check(both() == (True, False), f"a key on figure {b} reached figure {a}")
+    press(b, "Resume rotation")
+
+    # Off screen, nothing is drawn and no frame is asked for.
+    together()
+    page.wait_for_timeout(100)
+    check(page.evaluate(FRAMES) > 0, "FRAMES doesn't see a drawing that turns")
+    page.evaluate("scrollTo(0, 0)")
+    page.wait_for_timeout(200)
+    away = view(page, a), view(page, b)
+    asked = page.evaluate(FRAMES)
+    check(asked == 0, f"asked for {asked} frames off screen")
+    check((view(page, a), view(page, b)) == away, "a figure turned off screen")
+    page.wait_for_timeout(1500)
+    together()
+    page.wait_for_timeout(100)
+    back = moved(away[0], view(page, a))[0]
+    check(back < 8, f"figure {a} caught up by {back} degrees")
+    check(both() == (True, True), "they didn't carry on when they came back")
+
+    # The same for a tab in the background.
+    page.evaluate(HIDDEN, True)
+    away = view(page, a)
+    asked = page.evaluate(FRAMES)
+    check(asked == 0, f"asked for {asked} frames in the background")
+    page.wait_for_timeout(1500)
+    check(view(page, a) == away, "a figure turned in the background")
+    page.evaluate(HIDDEN, False)
+    back = moved(away, view(page, a))[0]
+    check(back < 8, f"figure {a} caught up by {back} degrees after the background")
+    check(both() == (True, True), "they didn't carry on in the foreground")
+
+    # Asking for less motion stops both. The reader can still ask for one.
+    motion = page.evaluate("matchMedia('(prefers-reduced-motion: reduce)').matches")
+    page.emulate_media(reduced_motion="no-preference")
+    settle(page)
+    page.emulate_media(reduced_motion="reduce")
+    check(both() == (False, False), "they ignored a new preference for less motion")
+    check(figure(a).get_by_role("button", name="Resume rotation").count() == 1, "the button still says Pause")
+    press(a, "Resume rotation")
+    check(both() == (True, False), "a reader who prefers less motion couldn't ask for it")
+    press(a, "Pause rotation")
+    page.emulate_media(reduced_motion="no-preference")
+    check(both() == (False, False), "taking the preference back started them again")
+    page.emulate_media(reduced_motion="reduce" if motion else "no-preference")
+    press(a, "Reset view")
+    press(b, "Reset view")
 
 
 def swipe(page, x, y, dy):

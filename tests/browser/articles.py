@@ -13,6 +13,7 @@ from PIL import Image
 
 from figures import (
     CONTROLS,
+    FRAMES,
     LABELS,
     MODES,
     OVER,
@@ -23,10 +24,12 @@ from figures import (
     drawing,
     open_page,
     painted,
+    rotation,
     settle,
     shoot,
     sketches,
     swipe,
+    turns,
     used,
     value,
 )
@@ -172,33 +175,33 @@ def descent(browser, name, base, mode, shots):
     post.start({1: 1, 3: 9})
 
     # Figure 1: turn the surface by pointer and by key, then look from above.
-    angle = lambda: post.value(1, "Rotate surface")
-    canvas = page.locator("#figure-1 canvas")
-    box = drawing(page, 1)
-    first = angle()
-    if not post.touch:
-        page.mouse.move(*at(box, box["vw"] * 0.4, box["vh"] * 0.5))
-        page.mouse.down()
-        page.mouse.move(*at(box, box["vw"] * 0.6, box["vh"] * 0.5), steps=5)
-        page.mouse.up()
-        # The terrain takes a moment to redraw.
-        page.wait_for_timeout(150)
-        check(abs(first - angle() - 60) <= 3, f"a fifth of the width turned it {first - angle()} degrees")
-    elif name == "chrome":
-        hand = Hand(page)
-        hand.down(0, *at(box, box["vw"] * 0.4, box["vh"] * 0.5))
-        hand.move({0: (60, 0)})
-        hand.up(0)
-        check(angle() < first, "a finger didn't turn the surface")
-    post.button(1, "Reset rotation").click()
-    check(angle() == first, "the rotation didn't reset")
-    post.scroll_past(1, angle, "the rotation")
-    action = canvas.evaluate("el => getComputedStyle(el).touchAction")
-    check(action == "pan-y pinch-zoom", f"surface touch-action is {action}")
-    post.slider(1, "Rotate surface").press("ArrowRight")
-    check(angle() == first + 1, "arrow key on the rotation")
-    ring = canvas.evaluate("el => getComputedStyle(el.parentElement).outlineStyle")
-    check(ring == "solid", f"surface focus ring is {ring}")
+    turning = [] if MODES[mode][5] == "reduce" else [1]
+    check(check.turning == turning, f"figures {check.turning} turned by themselves, not {turning}")
+    rotation(page, check, name, 1, "Rotate surface", (197, 30), tilts=False)
+    # The run and the surface each play and pause alone.
+    page.emulate_media(reduced_motion="no-preference")
+    drawing(page, 1)
+    step = lambda: post.value(1, "Step")
+    marks = lambda: page.locator("#figure-1 svg[role=img]").inner_html()
+    post.button(1, "Play").click()
+    page.wait_for_function("document.querySelector('#figure-1 input[aria-label=Step]').value > 2")
+    check(not turns(page, 1), "Play started the rotation")
+    post.button(1, "Resume rotation").click()
+    before = step()
+    check(turns(page, 1) and step() > before, "the run and the surface can't move together")
+    post.button(1, "Pause", exact=True).click()
+    held, drawn = step(), marks()
+    check(turns(page, 1) and step() == held, "Pause stopped the surface, or not the run")
+    check(marks() != drawn, "the path didn't turn with the surface")
+    size = lambda: post.figure(1).evaluate("el => el.offsetHeight")
+    tall = size()
+    post.button(1, "Contours").click()
+    check(page.evaluate(FRAMES) == 0, "the hidden surface went on turning")
+    check(size() == tall, f"the contours are {size() - tall}px taller")
+    post.button(1, "Surface").click()
+    check(turns(page, 1), "the surface didn't carry on")
+    post.button(1, "Pause rotation").click()
+    page.emulate_media(reduced_motion=MODES[mode][5])
     post.button(1, "Contours").click()
     check("contour map" in post.label(1), f"contours say {post.label(1)}")
     post.slider(1, "Step size alpha").fill("2")
