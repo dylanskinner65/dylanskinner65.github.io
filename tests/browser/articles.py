@@ -29,6 +29,7 @@ from figures import (
     settle,
     shoot,
     sketches,
+    steady,
     swipe,
     turns,
     used,
@@ -929,7 +930,6 @@ def anova(browser, name, base, mode, shots):
 # Follows a figure frame by frame while something in it is pressed. The prose
 # has to be the same elements after, as replacing them is what moves the page.
 WATCH = """(selector) => {
-  document.documentElement.style.overflowAnchor = 'none';
   const figure = document.querySelector(selector);
   const { top } = figure.getBoundingClientRect(), from = scrollY;
   window.words = [...document.querySelectorAll('.prose > p, .prose > p .katex')];
@@ -942,7 +942,6 @@ WATCH = """(selector) => {
 }"""
 WATCHED = """() => {
   cancelAnimationFrame(window.watching);
-  document.documentElement.style.removeProperty('overflow-anchor');
   return [window.moved, window.words.filter((el) => !el.isConnected).length];
 }"""
 
@@ -971,30 +970,22 @@ def optimization(browser, name, base, mode, shots):
             return False
         return True
 
-    # Figure 3, before anything else has been pressed. The surface is turning, and
-    # the first choice must not move the page or replace the words around it.
-    if calm:
-        check(not turns(3) and not turns(4), "a surface turns for a reader who asked for no motion")
-        page.emulate_media(reduced_motion="no-preference")
-        post.tap(post.button(3, "Resume rotation"))
+    def start(n):
+        """Set a surface turning, however the page left it."""
+        if post.button(n, "Resume rotation").count():
+            post.tap(post.button(n, "Resume rotation"))
+
+    # Figure 3: a choice holds the surface where it is.
+    page.emulate_media(reduced_motion="no-preference")
+    start(3)
     check(turns(3), "the first surface isn't turning")
-    post.figure(3).evaluate("el => scrollBy(0, el.getBoundingClientRect().top - 90)")
-    page.wait_for_timeout(100)
-    before = view(3)
-    page.evaluate(WATCH, "#figure-3")
     post.tap(post.button(3, "Bowl"))
-    page.wait_for_timeout(200)
-    moved, replaced = page.evaluate(WATCHED)
-    check(moved <= 0.5, f"the first press on Bowl moved the page by {moved}px")
-    check(replaced == 0, f"the first press on Bowl replaced {replaced} pieces of the article")
     held = view(3)
-    check(abs((held[0] - before[0] + 180) % 360 - 180) < 25 and held[1] == before[1], f"Bowl turned it from {before} to {held}")
     check("Strict minimum" in post.label(3), f"the bowl says {post.label(3)}")
     check(not turns(3), "it still turns after a choice")
 
     # Each surface turns, pauses, tilts and resets alone.
-    if calm:
-        post.tap(post.button(4, "Resume rotation"))
+    start(4)
     check(turns(4), "pausing Figure 3 stopped Figure 4")
     check(view(3) == held, "Figure 4 turned Figure 3")
     post.tap(post.button(4, "Pause rotation"))
@@ -1132,4 +1123,29 @@ def optimization(browser, name, base, mode, shots):
         "els => els.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.querySelector('.katex-html').textContent.slice(0, 30))"
     )
     check(not wide, f"workings run off the edge: {wide}")
-    return post.end()
+    post.end()
+
+    # A fresh page, with nothing pressed yet. The surfaces turn unless the reader
+    # asked for no motion, and the first choice must not move the page or replace
+    # the words around it. A reload drops the width and zoom that open_page set,
+    # so carry them over.
+    scale = page.evaluate("document.getElementById('root').style.cssText")
+    check(("zoom" in scale) == post.zoomed, f"the page was scaled by {scale!r}")
+    page.emulate_media(reduced_motion=MODES[mode][5])
+    page.reload()
+    page.wait_for_selector("#figure-4 svg[role=img]", timeout=60000)
+    page.evaluate("(scale) => { document.getElementById('root').style.cssText = scale }", scale)
+    steady(page)
+    check((turns(3), turns(4)) == (not calm, not calm), "the surfaces opened in the wrong state")
+    post.figure(3).evaluate("el => scrollBy(0, el.getBoundingClientRect().top - 90)")
+    page.wait_for_timeout(100)
+    before = view(3)
+    page.evaluate(WATCH, "#figure-3")
+    post.tap(post.button(3, "Bowl"))
+    page.wait_for_timeout(200)
+    moved, replaced = page.evaluate(WATCHED)
+    check(moved <= 0.5, f"the first press on Bowl moved the page by {moved}px")
+    check(replaced == 0, f"the first press on Bowl replaced {replaced} pieces of the article")
+    held = view(3)
+    check(abs((held[0] - before[0] + 180) % 360 - 180) < 25 and held[1] == before[1], f"Bowl turned it from {before} to {held}")
+    return check
