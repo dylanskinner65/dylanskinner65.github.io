@@ -1,0 +1,4 @@
+interface:
+  display_name: "Blog Writing Style"
+  short_description: "Check math posts against Dylan’s original writing"
+  default_prompt: "Use $blog-writing-style to revise this math article and check the new passages against my earlier writing."

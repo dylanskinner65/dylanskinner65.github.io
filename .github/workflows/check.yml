@@ -31,6 +31,9 @@ jobs:
       - name: Tests
         run: node --test tests/*.test.mjs
 
+      - name: Test the blog writing style comparison
+        run: python3 -m unittest discover -s .agents/skills/blog-writing-style/scripts
+
       - name: Check blog illustrations
         run: |
           python3 -m unittest discover -s .agents/skills/blog-illustration/scripts
