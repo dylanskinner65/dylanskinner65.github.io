@@ -23,6 +23,8 @@ import {
 	SyntaxHighlighter,
 } from "@/lib/syntax-highlighting";
 import { AnimatedImage } from "@/registry/animated-image";
+import type { AnovaView } from "@/registry/anova/anova";
+import { AnovaSession } from "@/registry/anova/session";
 import type { BoostingView } from "@/registry/boosting/boosting";
 import { BoostingSession } from "@/registry/boosting/session";
 import { CodeTabs } from "@/registry/code-tabs";
@@ -51,6 +53,7 @@ const Boosting = lazy(() => import("@/registry/boosting/boosting"));
 const Forest = lazy(() => import("@/registry/forest/forest"));
 const Kde = lazy(() => import("@/registry/kde/kde"));
 const Linear = lazy(() => import("@/registry/linear/linear"));
+const Anova = lazy(() => import("@/registry/anova/anova"));
 const Mle = lazy(() => import("@/registry/mle/mle"));
 const Criteria = lazy(() => import("@/registry/criteria/criteria"));
 const Selection = lazy(() => import("@/registry/selection/selection"));
@@ -275,6 +278,15 @@ const LinearBlock = figureBlock<LinearView>(Linear, {
 		height: "h-[51rem] max-[374px]:h-[48.5rem] sm:h-[41.5rem] lg:h-[47rem]",
 	},
 	paths: { id: "figure-5", height: "h-[45rem] md:h-[48rem]" },
+});
+
+const AnovaBlock = figureBlock<AnovaView>(Anova, {
+	index: { height: "h-24 md:h-28" },
+	trees: { id: "figure-1", height: "h-[33rem]" },
+	spread: { id: "figure-2", height: "h-[43rem]" },
+	stack: { id: "figure-3", height: "h-[41rem]" },
+	table: { id: "figure-4", height: "h-[46rem]" },
+	test: { id: "figure-5", height: "h-[42rem]" },
 });
 
 const MleBlock = figureBlock<MleView>(Mle, {
@@ -506,6 +518,7 @@ const markdownComponents: Components & {
 	forest: React.FC<{ view?: ForestView }>;
 	kde: React.FC<{ view?: KdeView }>;
 	linear: React.FC<{ view?: LinearView }>;
+	anova: React.FC<{ view?: AnovaView }>;
 	mle: React.FC<{ view?: MleView }>;
 	criteria: React.FC<{ view?: CriteriaView }>;
 	selection: React.FC<{ view?: SelectionView }>;
@@ -522,6 +535,7 @@ const markdownComponents: Components & {
 	kde: KdeBlock,
 	linear: LinearBlock,
 	criteria: CriteriaBlock,
+	anova: AnovaBlock,
 	mle: MleBlock,
 	selection: SelectionBlock,
 	spiral: SpiralBlock,
@@ -602,8 +616,10 @@ const markdownComponents: Components & {
 			{children}
 		</blockquote>
 	),
-	ol: ({ children }) => (
-		<ol className="list-decimal list-outside space-y-3 pl-6">{children}</ol>
+	ol: ({ children, start }) => (
+		<ol start={start} className="list-decimal list-outside space-y-3 pl-6">
+			{children}
+		</ol>
 	),
 	ul: ({ children }) => (
 		<ul className="list-disc list-outside space-y-2 pl-6">{children}</ul>
@@ -732,23 +748,26 @@ const markdownComponents: Components & {
  * (upright body text, maths in the text colour).
  */
 export function Prose({ content }: { content: string }) {
+	const hasAnova = content.includes(":::anova");
 	const hasForest = content.includes(":::forest");
 	const hasBoosting = content.includes(":::boosting");
 	// Fit the out-of-bag and KL equations on narrow phone screens.
 	const article = (
 		<div
 			className={
-				content.includes(":::selection")
-					? "prose max-[380px]:[&_td]:px-1 max-[380px]:[&_th]:px-1 max-[380px]:[&_td]:text-xs max-[380px]:[&_th]:text-xs"
-					: content.includes(":::xgboost")
-						? "prose xgboost-article"
-						: hasBoosting
-							? "prose boosting-article"
-							: hasForest ||
-									content.includes(":::criteria") ||
-									content.includes(":::mle")
-								? "prose max-[360px]:[&>.katex-display]:text-sm"
-								: "prose"
+				hasAnova
+					? "prose anova-article"
+					: content.includes(":::selection")
+						? "prose max-[380px]:[&_td]:px-1 max-[380px]:[&_th]:px-1 max-[380px]:[&_td]:text-xs max-[380px]:[&_th]:text-xs"
+						: content.includes(":::xgboost")
+							? "prose xgboost-article"
+							: hasBoosting
+								? "prose boosting-article"
+								: hasForest ||
+										content.includes(":::criteria") ||
+										content.includes(":::mle")
+									? "prose max-[360px]:[&>.katex-display]:text-sm"
+									: "prose"
 			}
 		>
 			<ReactMarkdown
@@ -765,6 +784,7 @@ export function Prose({ content }: { content: string }) {
 			</ReactMarkdown>
 		</div>
 	);
+	if (hasAnova) return <AnovaSession>{article}</AnovaSession>;
 	if (hasBoosting) return <BoostingSession>{article}</BoostingSession>;
 	return hasForest ? <ForestSession>{article}</ForestSession> : article;
 }

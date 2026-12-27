@@ -1,0 +1,122 @@
+.anova-article figure {
+	& .hint,
+	& .action,
+	& .actions {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 4px;
+	}
+	& .hint,
+	& .key {
+		font-size: var(--text-xs);
+		color: var(--muted-foreground);
+		padding-bottom: 5px;
+		min-height: 26px;
+	}
+	& .key {
+		display: flex;
+		align-items: center;
+		gap: 5px;
+		justify-content: center;
+		padding-block: 4px 8px;
+	}
+	& .dash {
+		width: 22px;
+		border-top: 2px dashed var(--muted-foreground);
+	}
+	& .ask {
+		font-weight: 500;
+		margin: 14px 0 8px;
+	}
+	& .action {
+		padding-top: 10px;
+		border-top: 1px solid var(--border);
+		color: var(--primary);
+		font-size: var(--text-base);
+	}
+	& .actions {
+		margin-top: 10px;
+	}
+	& .lines {
+		border-block: 1px solid var(--border);
+	}
+	& .lines > div + div {
+		border-top: 1px solid var(--border);
+	}
+	& .lines label {
+		flex-shrink: 0;
+	}
+	& input[type="range"] {
+		touch-action: pan-y;
+		margin-block: 4px;
+	}
+	& output {
+		min-width: 4.9em;
+	}
+	& code,
+	& pre {
+		font-family: var(--font-mono);
+		font-size: var(--text-xs);
+		background: var(--muted);
+		border-radius: var(--radius);
+	}
+	& code {
+		padding: 3px 6px;
+	}
+	& pre {
+		padding: 12px;
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+	}
+	& table {
+		width: 100%;
+		border-collapse: collapse;
+		text-align: right;
+		margin-bottom: 10px;
+	}
+	& th {
+		font-weight: 500;
+	}
+	& thead {
+		color: var(--muted-foreground);
+	}
+	& tr > * {
+		padding: 8px 6px;
+		border-top: 1px solid var(--border);
+	}
+	& tr > :first-child {
+		text-align: left;
+	}
+	& .lit {
+		background: color-mix(in srgb, var(--primary) 10%, transparent);
+		color: var(--primary);
+	}
+	& .result {
+		font-size: var(--text-xl);
+	}
+	@container (width < 440px) {
+		& tr > * {
+			padding: 8px 2px;
+		}
+		& table {
+			font-size: var(--text-xs);
+		}
+		& .lines label {
+			max-width: 108px;
+		}
+	}
+}
+/* Leave room for the longest explanation above the linked F test. */
+.anova-article #figure-2 [aria-atomic="true"] {
+	min-height: 5lh;
+	@container (min-width: 312px) {
+		min-height: 4lh;
+	}
+	@container (min-width: 424px) {
+		min-height: 3lh;
+	}
+	@container (min-width: 605px) {
+		min-height: 2lh;
+	}
+}

@@ -8,13 +8,13 @@
     "dims": 128,
     "unkId": 1
   },
-  "sections": 274,
+  "sections": 276,
   "frames": 70,
   "tsne": {
     "perplexity": 15,
     "iters": 1000,
     "seed": 7,
-    "finalKL": 0.21641015361438168
+    "finalKL": 0.21593096951026164
   },
   "sources": {
     "src/content/blog/agents-are-just-a-while-loop.md": "8ff22c863a5339d97a3a033b314adfbb6fea254191a87af1cfa86044b6d1ddb6",
@@ -31,7 +31,7 @@
     "src/content/blog/linear-regression.md": "cf477f5a2b67a5f447ed37fcc5b2439e192115efc79794cb72fe4d5cf7448f56",
     "src/content/blog/mdp-bo.md": "f1d261e079cd50a885abf5cf248dba1528480dd778a1ed3c90d18950ff8e41e9",
     "src/content/blog/mle.md": "bd7a36c892cb2900b6b9d8741809333b928af548a31a1eeabf35c0dc15b90720",
-    "src/content/blog/one-factor-anova-r.md": "5a4af1ad3d4eb01c28144e57120230e611a88efd8c4ea420626985061b687b26",
+    "src/content/blog/one-factor-anova-r.md": "4652e68436f18bd3a384c491eadf1ab9d64afb0171ed5a19af6695b72f4c004f",
     "src/content/blog/pandas-the-basics.md": "ed01a8117cbf09ca07af3125e2249cb81c9b9b91245bb7a4e152323813177c63",
     "src/content/blog/ppo.md": "2569cb2d4d246366ff655728173b293f851fb51327e265be2051aaf7cb64cf00",
     "src/content/blog/prime-spiral.md": "645140d96cc2b21a6f18a80c69308dcae0085b7c576ae5bca5d3512ef4e64d8f",
