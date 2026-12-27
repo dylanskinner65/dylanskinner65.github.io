@@ -208,7 +208,9 @@ export function RotationHandle({
 		<div
 			ref={rotation.ref}
 			data-view={`${angle.toFixed(1)} ${tilt.toFixed(1)}`}
-			className="absolute inset-0 cursor-grab touch-pan-y touch-pinch-zoom select-none active:cursor-grabbing has-focus-visible:outline-2 has-focus-visible:outline-ring"
+			// Safari scrolls the page to follow a moving shape in an SVG that is
+			// partly off screen, so the drawing beside this can't be its anchor.
+			className="absolute inset-0 [:has(>&)_svg]:[overflow-anchor:none] cursor-grab touch-pan-y touch-pinch-zoom select-none active:cursor-grabbing has-focus-visible:outline-2 has-focus-visible:outline-ring"
 			{...rotation.handlers}
 		>
 			<input
