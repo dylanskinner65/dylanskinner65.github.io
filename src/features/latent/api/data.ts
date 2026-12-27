@@ -202,6 +202,12 @@ export const loadSearch = () =>
 			throw new Error("search vocab does not match the manifest");
 		const tokenizer = new WordPiece(vocab);
 		const isRelevant = buildQueryFilter(layout);
+		// Short terms alone have other meanings in the static model.
+		const expanded = new Map([
+			["rl", "reinforcement learning"],
+			["ml", "machine learning"],
+			["l1", "L1 regularization"],
+		]);
 		const scales = new Float32Array(modelBuf, 0, size);
 		const rows = new Int8Array(modelBuf, size * 4, size * dims);
 		const sections = new Int8Array(vectorsBuf);
@@ -213,14 +219,7 @@ export const loadSearch = () =>
 			search(query, limit = 6) {
 				// The model always finds neighbours, even for nonsense.
 				if (!isRelevant(query)) return null;
-				// Short acronyms alone have other meanings in the static model.
-				const term = query.trim().toLowerCase();
-				const text =
-					term === "rl"
-						? "reinforcement learning"
-						: term === "ml"
-							? "machine learning"
-							: query;
+				const text = expanded.get(query.trim().toLowerCase()) ?? query;
 				const q = embedStatic(tokenizer, rows, scales, dims, text);
 				if (!q.some((x) => x !== 0)) return null; // nothing the model knows
 				const sectionScores = new Float32Array(n);

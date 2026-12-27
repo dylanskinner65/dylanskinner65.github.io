@@ -700,3 +700,41 @@ def xgboost(browser, name, base, mode, shots):
     post.tap(post.button(5, "Training time"))
     check(post.caption(5) != before, "training time kept the caption")
     return post.end()
+
+
+def selection(browser, name, base, mode, shots):
+    post = Post(browser, name, base, mode, shots, "feature-selection-l1-aic")
+    check = post.check
+    post.start({1: 9, 2: 4, 3: 11, 4: 8})
+
+    post.tap(post.button(1, "Horsepower"))
+    check("Horsepower" in post.label(1), "feature choice did not update the fit")
+    post.tap(post.button(1, "Model year"))
+    check("0.58" in post.label(1), "wrong model year correlation")
+
+    for variable, aic in [("Europe", "2057.09"), ("acceleration", "2055.75"), ("cylinders", "2056.19")]:
+        post.tap(post.button(2, f"Drop {variable}"))
+        check(aic in post.label(2), f"AIC after removing {variable}")
+    post.tap(post.button(2, "Restore previous feature"))
+    check("2055.75" in post.label(2), "previous did not restore cylinders")
+    post.tap(post.button(2, "Drop cylinders"))
+    check("2080.02" in post.label(2), "wrong final BIC")
+
+    penalty = post.slider(3, "Lasso penalty")
+    check(post.figure(3).locator("output").evaluate("el => el.scrollWidth <= el.clientWidth + 1"),
+          "the six-digit BIC penalty overflows its output")
+    check("7 nonzero" in post.label(3), "wrong BIC choice")
+    penalty.press("Home")
+    check("8 nonzero" in post.label(3), "zero penalty should retain every slope")
+    penalty.press("End")
+    check("0 nonzero" in post.label(3), "maximum penalty should leave only the mean")
+    post.press(3, 0.55, 0.6)
+    check("0 nonzero" not in post.label(3), "tap did not change the penalty")
+    post.scroll_past(3, lambda: post.label(3), "penalty")
+    post.tap(post.button(3, "Use BIC"))
+    check("0.033225" in post.label(3), "failed to restore the exact BIC knot")
+
+    for model, mse in [("All features", "13.19"), ("Stepwise", "12.98"), ("Lasso", "13.01")]:
+        post.tap(post.button(4, model))
+        check(mse in post.label(4), f"wrong paired MSE for {model}")
+    return post.end()
