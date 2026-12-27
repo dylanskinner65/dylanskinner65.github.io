@@ -310,7 +310,7 @@ export function Coins() {
 				label={
 					shown
 						? `Likelihood of the five tosses, highest at ${fixed(p)}`
-						: "Two possible coins, 50 and 90 percent heads"
+						: `Likelihood of the five tosses: ${fixed(L(0.5, h, 5), 5)} for the 50 percent heads coin and ${fixed(L(0.9, h, 5), 5)} for the 90 percent heads coin.`
 				}
 				x={{
 					domain: [0, 1],

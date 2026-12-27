@@ -173,6 +173,8 @@ export function Logs() {
 			label = isLog ? "Log-likelihood" : "Likelihood",
 			yRange: readonly [number, number] = isLog ? [-15, -2] : [0, 0.04],
 			v = fn(guess),
+			tiny = !isLog && v > 0 && v < 0.00001,
+			value = tiny ? "0.00001" : fixed(v, isLog ? 3 : 5),
 			max = fn(0.6);
 		return (
 			<div className="mt-2">
@@ -180,11 +182,7 @@ export function Logs() {
 					<span style={{ color }}>{label}</span>
 					<span className="text-base" style={{ color }}>
 						<Tex>
-							{(isLog ? "\\ell" : "L") +
-								"(" +
-								fixed(guess) +
-								")=" +
-								fixed(v, isLog ? 3 : 5)}
+							{`${isLog ? "\\ell" : "L"}(${fixed(guess)})${tiny ? "<" : "="}${value}`}
 						</Tex>
 					</span>
 				</div>
@@ -194,7 +192,7 @@ export function Logs() {
 						domain: yRange,
 						ticks: isLog ? [-15, -12, -9, -6, -3] : [0, 0.02, 0.04],
 					}}
-					label={`${label} at ${fixed(guess)} is ${fixed(v, isLog ? 3 : 5)}. Maximum at 0.60.`}
+					label={`${label} at ${fixed(guess)} is ${tiny ? "less than " : ""}${value}. Maximum at 0.60.`}
 					margin={{ top: 11, bottom: isLog ? 27 : 11, left: 39, right: 17 }}
 					height={isLog ? [153, 177] : [137, 161]}
 					pick={({ x }) => update(x)}

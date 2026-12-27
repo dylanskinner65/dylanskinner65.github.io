@@ -815,6 +815,8 @@ def mle(browser, name, base, mode, shots):
             });
         }""")
 
+    check("0.03125 for the 50 percent" in post.label(2) and "0.00729 for the 90 percent" in post.label(2),
+          "the bar chart must announce both coins' likelihoods before reveal")
     before = positions()
     post.tap(post.button(2, "Reveal the curve"))
     after = positions()
@@ -836,6 +838,14 @@ def mle(browser, name, base, mode, shots):
         check(post.label(4, 1).startswith("Log-likelihood at 0.50 is -3.466"), "wrong lower curve")
 
     check_curves()
+    post.slider(4, "Probability of heads").press("Home")
+    check(post.label(4).startswith("Likelihood at 0.01 is less than 0.00001"),
+          "a positive likelihood was announced as zero")
+    check(post.label(4, 1).startswith("Log-likelihood at 0.01 is -13.836"),
+          "expected finite log-likelihood at the slider minimum")
+    check(any("L(0.01)<0.00001" in "".join(text.split())
+              for text in post.figure(4).locator(".katex-html").all_text_contents()),
+          "visible likelihood rounded a positive value to zero")
     post.tap(post.button(4, "Go to peak"))
     check("0.03456" in post.label(4) and "-3.365" in post.label(4, 1), "peaks do not line up")
     post.tap(post.button(4, "Reset both curves"))
