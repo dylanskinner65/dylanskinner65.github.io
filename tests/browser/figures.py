@@ -15,7 +15,7 @@ need no special handling here are in articles.py.
   --url URL            use a server that is already running
   --shots DIR          also save a screenshot of every figure and failed check
 
-README.md, beside this file, covers setup, CI and how to add a post.
+README.md, beside this file, covers local setup and how to add a post.
 """
 
 import argparse
