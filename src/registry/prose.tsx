@@ -33,6 +33,7 @@ import {
 	type CompareKind,
 	type CompareTone,
 } from "@/registry/compare";
+import type { ConvexView } from "@/registry/convex/convex";
 import { CopyButton } from "@/registry/copy-button";
 import type { CriteriaView } from "@/registry/criteria/criteria";
 import type { View as DescentView } from "@/registry/descent/model";
@@ -57,6 +58,7 @@ const Linear = lazy(() => import("@/registry/linear/linear"));
 const Anova = lazy(() => import("@/registry/anova/anova"));
 const Mle = lazy(() => import("@/registry/mle/mle"));
 const Optimization = lazy(() => import("@/registry/optimization/optimization"));
+const Convex = lazy(() => import("@/registry/convex/convex"));
 const Criteria = lazy(() => import("@/registry/criteria/criteria"));
 const Selection = lazy(() => import("@/registry/selection/selection"));
 const Spiral = lazy(() => import("@/registry/spiral/spiral"));
@@ -315,6 +317,17 @@ const OptimizationBlock = figureBlock<OptimizationView>(Optimization, {
 	hessian: { id: "figure-4", height: "h-[44.75rem] sm:h-[48.75rem]" },
 	valley: { id: "figure-5", height: "h-[47.5rem] sm:h-[50rem]" },
 });
+const ConvexBlock = figureBlock<ConvexView>(Convex, {
+	index: { height: "h-24 md:h-28" },
+	deliver: { id: "figure-1", height: "h-[42rem] md:h-[45rem]" },
+	region: { id: "figure-2", height: "h-[36rem] md:h-[40rem]" },
+	minimum: { id: "figure-3", height: "h-[40rem] md:h-[44rem]" },
+	convexity: { id: "figure-4", height: "h-[47rem] md:h-[34rem]" },
+	matrix: { id: "figure-5", height: "h-[55rem] md:h-[56rem]" },
+	flow: { id: "figure-6", height: "h-[42rem] md:h-[45rem]" },
+	tie: { id: "figure-7", height: "h-[36rem] md:h-[37rem]" },
+	capacity: { id: "figure-8", height: "h-[42rem] md:h-[44rem]" },
+});
 const CriteriaBlock = figureBlock<CriteriaView>(Criteria, {
 	index: { height: "h-[6.75rem] md:h-32" },
 	fit: { id: "figure-1", height: "h-[42.5rem] md:h-[44.5rem]" },
@@ -537,6 +550,7 @@ const markdownComponents: Components & {
 	anova: React.FC<{ view?: AnovaView }>;
 	mle: React.FC<{ view?: MleView }>;
 	optimization: React.FC<{ view?: OptimizationView }>;
+	convex: React.FC<{ view?: ConvexView }>;
 	criteria: React.FC<{ view?: CriteriaView }>;
 	selection: React.FC<{ view?: SelectionView }>;
 	spiral: React.FC<{ view?: SpiralView }>;
@@ -551,6 +565,7 @@ const markdownComponents: Components & {
 	forest: ForestBlock,
 	kde: KdeBlock,
 	linear: LinearBlock,
+	convex: ConvexBlock,
 	criteria: CriteriaBlock,
 	anova: AnovaBlock,
 	mle: MleBlock,
@@ -783,6 +798,7 @@ export function Prose({ content }: { content: string }) {
 								? "prose boosting-article"
 								: hasForest ||
 										content.includes(":::criteria") ||
+										content.includes(":::convex") ||
 										content.includes(":::mle")
 									? "prose max-[360px]:[&>.katex-display]:text-sm"
 									: content.includes(":::optimization")
