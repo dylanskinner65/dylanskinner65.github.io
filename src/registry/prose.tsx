@@ -41,6 +41,7 @@ import { ForestSession } from "@/registry/forest/session";
 import type { KdeView } from "@/registry/kde/kde";
 import type { LinearView } from "@/registry/linear/linear";
 import type { MleView } from "@/registry/mle/mle";
+import type { OptimizationView } from "@/registry/optimization/optimization";
 import { rehypeMath } from "@/registry/rehype-math";
 import type { SelectionView } from "@/registry/selection/selection";
 import type { SpiralView } from "@/registry/spiral/spiral";
@@ -55,6 +56,7 @@ const Kde = lazy(() => import("@/registry/kde/kde"));
 const Linear = lazy(() => import("@/registry/linear/linear"));
 const Anova = lazy(() => import("@/registry/anova/anova"));
 const Mle = lazy(() => import("@/registry/mle/mle"));
+const Optimization = lazy(() => import("@/registry/optimization/optimization"));
 const Criteria = lazy(() => import("@/registry/criteria/criteria"));
 const Selection = lazy(() => import("@/registry/selection/selection"));
 const Spiral = lazy(() => import("@/registry/spiral/spiral"));
@@ -299,6 +301,20 @@ const MleBlock = figureBlock<MleView>(Mle, {
 	sample: { id: "figure-5", height: "h-[42rem] md:h-[45rem]" },
 	challenge: { inline: true, height: "h-[13rem] md:h-[12rem]" },
 });
+const OptimizationBlock = figureBlock<OptimizationView>(Optimization, {
+	index: { height: "h-[6.25rem] md:h-[7.25rem]" },
+	minima: { id: "figure-1", height: "h-[40rem] sm:h-[42rem]" },
+	direction: {
+		id: "figure-2",
+		height: "h-[53.5rem] sm:h-[36.25rem] md:h-[39.75rem]",
+	},
+	stationary: {
+		id: "figure-3",
+		height: "h-[40.75rem] sm:h-[44.5rem] lg:h-[43.25rem]",
+	},
+	hessian: { id: "figure-4", height: "h-[44.75rem] sm:h-[48.75rem]" },
+	valley: { id: "figure-5", height: "h-[47.5rem] sm:h-[50rem]" },
+});
 const CriteriaBlock = figureBlock<CriteriaView>(Criteria, {
 	index: { height: "h-[6.75rem] md:h-32" },
 	fit: { id: "figure-1", height: "h-[42.5rem] md:h-[44.5rem]" },
@@ -520,6 +536,7 @@ const markdownComponents: Components & {
 	linear: React.FC<{ view?: LinearView }>;
 	anova: React.FC<{ view?: AnovaView }>;
 	mle: React.FC<{ view?: MleView }>;
+	optimization: React.FC<{ view?: OptimizationView }>;
 	criteria: React.FC<{ view?: CriteriaView }>;
 	selection: React.FC<{ view?: SelectionView }>;
 	spiral: React.FC<{ view?: SpiralView }>;
@@ -537,6 +554,7 @@ const markdownComponents: Components & {
 	criteria: CriteriaBlock,
 	anova: AnovaBlock,
 	mle: MleBlock,
+	optimization: OptimizationBlock,
 	selection: SelectionBlock,
 	spiral: SpiralBlock,
 	tree: TreeBlock,
@@ -751,7 +769,7 @@ export function Prose({ content }: { content: string }) {
 	const hasAnova = content.includes(":::anova");
 	const hasForest = content.includes(":::forest");
 	const hasBoosting = content.includes(":::boosting");
-	// Fit the out-of-bag and KL equations on narrow phone screens.
+	// Fit the out-of-bag, KL and argmin equations on narrow phone screens.
 	const article = (
 		<div
 			className={
@@ -767,7 +785,9 @@ export function Prose({ content }: { content: string }) {
 										content.includes(":::criteria") ||
 										content.includes(":::mle")
 									? "prose max-[360px]:[&>.katex-display]:text-sm"
-									: "prose"
+									: content.includes(":::optimization")
+										? "prose max-[360px]:[&>.katex-display]:text-xs"
+										: "prose"
 			}
 		>
 			<ReactMarkdown
