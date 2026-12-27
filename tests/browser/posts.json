@@ -6,6 +6,7 @@
 	"blog/gradient-descent": { "check": "descent", "figures": 3 },
 	"blog/kernel-density-estimation": { "check": "kde", "figures": 3 },
 	"blog/linear-regression": { "check": "linear", "figures": 5 },
+	"blog/one-factor-anova-r": { "check": "anova", "figures": 5 },
 	"blog/mle": { "check": "mle", "figures": 5 },
 	"blog/prime-spiral": { "check": "spiral", "figures": 1 },
 	"blog/random-forests": { "check": "forests", "figures": 5 },

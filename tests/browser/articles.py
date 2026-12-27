@@ -867,3 +867,56 @@ def mle(browser, name, base, mode, shots):
     post.tap(game.get_by_role("button", name="70%"))
     check("Exactly" in game.inner_text(), "wrong feedback for seven heads")
     return post.end()
+
+
+def anova(browser, name, base, mode, shots):
+    post = Post(browser, name, base, mode, shots, "one-factor-anova-r")
+    page, check = post.page, post.check
+    post.start({1: 6, 2: 10, 4: 10, 5: 6})
+    check(page.locator(".prose > ol").evaluate_all("lists => lists.map(el => el.start)") == list(range(1, 7)),
+          "R instructions should run from step 1 through step 6")
+    post.tap(post.button(1, "Control"))
+    check("17.80" in post.caption(1), "group prediction didn't reveal the tallest mean")
+    post.tap(post.button(2, "Try 50% more spread"))
+    post.tap(post.button(2, "See these numbers in the table"))
+    check(page.evaluate("document.activeElement.id") == "figure-4", "table link went to the stack")
+    check("0.05956" in post.figure(4).text_content(), "changed spread not in the table")
+    post.tap(post.button(3, "Apply stack()"))
+    check("row 14" in post.caption(3), "fourth deficient tree lost its stacked row")
+    post.tap(post.button(3, "Rename columns"))
+    post.slider(3, "Tree number").press("End")
+    check("14.4" in post.caption(3) and "Slow_release" in post.caption(3), "wrong final tree")
+    post.tap(post.button(4, "Use R data"))
+    post.tap(post.button(4, "F ratio"))
+    post.tap(post.figure(4).locator("summary"))
+    post.tap(post.button(4, "Read the p-value"))
+    check("0.00342" in post.figure(5).text_content(), "wrong original tail")
+
+    # The first change used to insert a banner and lengthen a caption above
+    # this slider. Make the check independent of browser scroll anchoring.
+    spread = "Within-group spread"
+    slider = post.slider(5, spread)
+    page.evaluate("document.documentElement.style.overflowAnchor = 'none'")
+    slider.evaluate("el => el.scrollIntoView({block:'center'})")
+    settle(page)
+    box = slider.bounding_box()
+    x, y = box["x"] + box["width"] * .4, box["y"] + box["height"] / 2
+    if post.touch and name == "chrome":
+        hand = Hand(page)
+        hand.down(0, x, y)
+        hand.move({0: (box["width"] * .47, 0)})
+        hand.up(0)
+    else:
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.mouse.move(x + box["width"] * .47, y, steps=6)
+        page.mouse.up()
+    changed = post.value(5, spread)
+    check(changed > 1.3 and changed == post.value(2, spread), "spread controls out of sync")
+    check(abs(slider.bounding_box()["y"] - box["y"]) <= post.slack, "F test moved during drag")
+    page.evaluate("document.documentElement.style.removeProperty('overflow-anchor')")
+    slider.press("Home")
+    post.tap(post.button(5, "Zoom into tail"))
+    check("less than" in post.caption(5), "small tail reported as zero")
+    post.tap(post.figure(5).locator("summary"))
+    return post.end()
