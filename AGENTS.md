@@ -7,6 +7,7 @@ For contributors and coding agents. [`README.md`](README.md) covers setup, comma
 - **Changing how something looks?** Read the section of `DESIGN.md` for it. Copy a nearby page that follows it.
 - **Making a chart or figure?** Start with the table under [Figures](DESIGN.md#figures-signature), and run `npm run dev` to see each piece at `/dev/visualization`.
 - **Making something shared?** Follow [Adding a shared piece](DESIGN.md#adding-a-shared-piece).
+- **Writing or revising a math post?** Use the [blog writing style skill](.agents/skills/blog-writing-style/SKILL.md) to compare the new prose with the author’s earlier writing.
 - **Adding a post, or its artwork?** Use [`.agents/skills/blog-illustration/SKILL.md`](.agents/skills/blog-illustration/SKILL.md) for the illustration.
 
 ## Rules that catch people out
