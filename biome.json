@@ -361,6 +361,7 @@
 				"src/app/routes/dev/**"
 			],
 			"plugins": [
+				"./lint/design/no-custom-rotation.grit",
 				"./lint/design/no-raw-figure-choices.grit",
 				"./lint/design/no-undersized-figure-controls.grit"
 			]

@@ -33,6 +33,8 @@ Use the figure suite for article figures and the dashboard suite for Live NHL, t
 2. Add the article to `posts.json` with the name of its check and its number of numbered figures.
 3. Write that function in `articles.py`. `Post` already checks the labels, target sizes, overflow, motion and links, so write what the reader can do with each figure.
 
+If a figure turns, call `rotation()` on it, and `independent()` if the post has two. Every turning figure is paused as the page opens, so that its labels hold still to be measured. `check.turning` lists the ones that were turning by themselves.
+
 `tests/browser-coverage.test.mjs` fails until the first two are done and the function exists and opens that article. The browser run compares the address it lands on with `posts.json`, so a copied check can't pass on the post it came from. It also fails if a figure with controls was never operated, or if nothing used the keyboard and a pointer (a finger in the phone modes).
 
 ## Changing the harness

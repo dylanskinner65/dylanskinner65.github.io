@@ -23,6 +23,7 @@ const [
 	math,
 	frames,
 	links,
+	rotation,
 ] = await Promise.all(
 	[
 		"scale.ts",
@@ -38,6 +39,7 @@ const [
 		"math-text.tsx",
 		"../figure-frame.tsx",
 		"../figure-links.tsx",
+		"rotation.tsx",
 	].map(load),
 );
 const html = (component, props, ...children) =>
@@ -468,6 +470,62 @@ test("each of several points is a named slider in its place", () => {
 	assert.equal(markup.match(/left:52\.5%;top:45%/g).length, 2);
 	assert.match(markup, /aria-label="Point 3"[^>]*value="3"/);
 	assert.match(markup, /touch-pan-y touch-pinch-zoom/);
+});
+
+test("a drag to the right brings the near side with it, and tilt has limits", () => {
+	const { turned, wrap } = rotation;
+	assert.deepEqual([wrap(-5), wrap(360), wrap(725)], [355, 0, 5]);
+	const view = { angle: 3, tilt: 29 };
+	assert.deepEqual(turned(view, 5, 0), { angle: 358, tilt: 29 });
+	assert.deepEqual(turned(view, 0, 5), { angle: 3, tilt: 34 });
+	assert.equal(turned(view, 0, 900).tilt, 78);
+	assert.equal(turned(view, 0, -900).tilt, 8);
+	// Turning by itself must leave the tilt alone, whatever it is.
+	assert.equal(turned({ angle: 0, tilt: 90 }, 5, 0).tilt, 90);
+});
+
+test("arrow keys turn and tilt a drawing, or only turn one with a fixed tilt", () => {
+	const press = (key, fixedTilt = false, shiftKey = false) =>
+		rotation.keyTurn({ key, shiftKey }, fixedTilt);
+	assert.deepEqual(press("ArrowRight"), [5, 0]);
+	assert.deepEqual(press("ArrowLeft", false, true), [-1, 0]);
+	assert.deepEqual(press("ArrowDown"), [0, 5]);
+	assert.deepEqual(press("ArrowUp"), [0, -5]);
+	assert.deepEqual(press("ArrowUp", true), [5, 0]);
+	assert.deepEqual(press("ArrowDown", true, true), [-1, 0]);
+	for (const key of ["Home", "Tab", "a", " "]) assert.equal(press(key), null);
+});
+
+test("a drawing that turns has a name, keys and a button that says what it does", () => {
+	const held = (options, change = {}) => {
+		let state;
+		html(function Probe() {
+			state = rotation.useRotation({ initialAngle: 32, ...options });
+			return null;
+		});
+		return { ...state, ...change };
+	};
+	const handle = (value) =>
+		html(rotation.RotationHandle, { rotation: value, name: "Rotate the bowl" });
+	const still = handle(held({ initialTilt: 29 }));
+	assert.match(still, /type="range" aria-label="Rotate the bowl"/);
+	assert.match(
+		still,
+		/aria-valuetext="Turned 0 degrees right, tilted 29 degrees"/,
+	);
+	assert.match(still, /touch-pan-y touch-pinch-zoom/);
+	const left = handle(held({ fixedTilt: true }, { angle: 42.4 }));
+	assert.match(left, /aria-valuetext="Turned 10 degrees left".*value="-10"/);
+	// While it turns, a focused range must not be read out at every step.
+	const moving = handle(held({}, { angle: 90, playing: true }));
+	assert.match(moving, /aria-valuetext="Turning by itself".*value="0"/);
+
+	const controls = (playing) =>
+		html(rotation.RotationControls, { rotation: held({}, { playing }) });
+	assert.match(controls(true), /<\/svg>Pause rotation<\/button>/);
+	assert.match(controls(false), /<\/svg>Resume rotation<\/button>/);
+	assert.match(controls(true), /aria-label="Reset view"/);
+	assert.equal(controls(true).match(/\sh-11\s/g).length, 2);
 });
 
 test("a figure's caption and links set their maths", () => {

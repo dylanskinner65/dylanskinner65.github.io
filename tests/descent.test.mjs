@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { resolve } from "node:path";
 import { test } from "node:test";
+import { runnerImport } from "vite";
 import {
 	caption,
 	evaluate,
@@ -7,6 +9,40 @@ import {
 	STEPS,
 	trajectory,
 } from "../src/registry/descent/model.ts";
+
+const { surface } = (
+	await runnerImport("./src/registry/descent/terrain.ts", {
+		resolve: { alias: { "@": resolve("src") } },
+	})
+).module;
+
+test("the surface keeps its size and its place while it turns", () => {
+	for (const [width, height] of [
+		[288, 218],
+		[760, 360],
+	]) {
+		const corners = [-30.5, 19.5].flatMap((x) =>
+			[3, 32].map((y) => ({ x, y, value: evaluate(x, y).value })),
+		);
+		const middle = { x: -5.5, y: 17, value: 0 };
+		const heights = [],
+			lifts = [];
+		for (let degrees = 0; degrees < 360; degrees += 3) {
+			const { project } = surface(width, height, (degrees * Math.PI) / 180);
+			const at = project(middle);
+			assert.ok(Math.abs(at.x - width / 2) < 1e-9);
+			heights.push(at.y);
+			for (const { x, y } of corners.map(project)) {
+				assert.ok(x >= 0 && x <= width, `x ${x} at ${degrees}`);
+				assert.ok(y >= 0 && y <= height, `y ${y} at ${degrees}`);
+			}
+			// The same height is as far above the middle in every view.
+			lifts.push(at.y - project({ ...middle, value: 1 }).y);
+		}
+		for (const list of [heights, lifts])
+			assert.ok(Math.max(...list) - Math.min(...list) < 1e-9);
+	}
+});
 
 test("analytic slope matches the article's three bumps, including +23", () => {
 	const article = (x, y) =>

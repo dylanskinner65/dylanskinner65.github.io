@@ -1,0 +1,33 @@
+// A drawing that turns uses useRotation, once in each figure. It holds still for
+// reduced motion and off screen, leaves swipes to the page, and nothing one
+// figure does can move or stop another (DESIGN.md → Figures: Interaction).
+// `angle` alone isn't flagged, as it is often a value in the maths.
+// Silence one real exception with: // biome-ignore lint/plugin/no-custom-rotation: <reason>
+language js
+
+or {
+	// const [yaw, setYaw] = useState(0)
+	JsVariableDeclarator(id=$state, initializer=$from) where {
+		$from <: r"(?s)^=\s*(?:React\.)?use(?:State|Ref|Reducer)\b.*",
+		$state <: r"(?is)^\[?\s*(?:rot|rotate|rotation|rotating|yaw|pitch|tilt|azimuth|elevation|orbit|spin|spinning|turntable)\b.*",
+		register_diagnostic(span=$state, message="Design system (no-custom-rotation): a 3D view kept by hand. Use useRotation from visualization/rotation, which gives angle and tilt, and add RotationHandle and RotationControls. See DESIGN.md → Figures: Interaction.", severity="error")
+	},
+	// const RotationContext = createContext(null)
+	JsVariableDeclarator(id=$shared, initializer=$from) where {
+		$from <: r"(?s)^=\s*(?:React\.)?createContext\b.*",
+		$shared <: r"(?i).*(?:rotat|motion|orbit|spin|playing|playback).*",
+		register_diagnostic(span=$shared, message="Design system (no-custom-rotation): figures that share motion pause and turn together. Call useRotation, or keep playing in useState, in each figure. A session shares data only. See DESIGN.md → Figures: Interaction.", severity="error")
+	},
+	// <Slider name="Rotate surface" />
+	or {
+		JsxOpeningElement(name=$tag, attributes=$attrs),
+		JsxSelfClosingElement(name=$tag, attributes=$attrs)
+	} where {
+		$tag <: r"^(?:input|Slider|DragHandle|Stepper)$",
+		$attrs <: some JsxAttribute(name=$key, initializer=$name) where {
+			$key <: r"^(?:aria-label|label|name|slider)$",
+			$name <: r"(?is)^=\s*\{?\s*[\x22\x27`]\s*(?:rotat|spin|orbit|tilt|yaw|turn the)[^\x22\x27`]*[\x22\x27`]\s*\}?$"
+		},
+		register_diagnostic(span=$tag, message="Design system (no-custom-rotation): a slider that turns a drawing. RotationHandle has the drag, the keys and the spoken name, and no slider to see. See DESIGN.md → Figures: Interaction.", severity="error")
+	}
+}

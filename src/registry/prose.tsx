@@ -176,7 +176,7 @@ function figureBlock<View extends string>(
 // Each height is slightly less than the final one, so font swaps on a cold
 // WebKit load keep the linked heading below the top of the viewport.
 const DescentBlock = figureBlock<DescentView>(DescentFigure, {
-	surface: { id: "figure-1", height: "h-[37.25rem] sm:h-[40.75rem]" },
+	surface: { id: "figure-1", height: "h-[40.5rem] sm:h-[44rem]" },
 	momentum: {
 		id: "figure-2",
 		height: "h-[40rem] sm:h-[42rem] lg:h-[40.25rem]",

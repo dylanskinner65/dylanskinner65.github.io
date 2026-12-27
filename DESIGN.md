@@ -303,13 +303,14 @@ Every chart and interactive figure is built from `src/registry/visualization/`. 
 | A point the reader moves | `DragHandle` | `visualization/interaction.tsx` |
 | Several points along one axis | `DragPoints` | `visualization/interaction.tsx` |
 | A press or sideways drag on anything else | `usePress` | `visualization/interaction.tsx` |
+| A 3D drawing that turns | `useRotation`, with `RotationHandle` over the drawing and `RotationControls` under it | `visualization/rotation.tsx` |
 | The arithmetic behind a figure, folded away | `Workings` and `Equation`, passed as `details` | `visualization/workings.tsx` |
 | Keyboard access to data points, until the focus leaves | `Inspector` | `visualization/interaction.tsx` |
 | A chart that selects one observation and keeps it, as in a link | `Scrubber` | `visualization/scrubber.tsx` |
 | Scales, snapping and paths | `plotFrame`, `linearScale`, `snap`, `linePath`, `curvePath` | `visualization/scale.ts` |
 | Inks | `ink`, `pencil`, `rule`, `paper`, `primary` and seven series inks | `visualization/colors.ts` |
 
-Dashboards such as Live NHL use the same pieces, but show numbers in Inter and must not load KaTeX, which they have no use for. They can import `axis`, `colors`, `drawing`, `interaction`, `interval`, `legend`, `scale`, `scrubber` and `sized-canvas`. `plot`, `plot-label`, `controls`, `math-text` and `workings` load KaTeX. A test fails if an NHL page does.
+Dashboards such as Live NHL use the same pieces, but show numbers in Inter and must not load KaTeX, which they have no use for. They can import `axis`, `colors`, `drawing`, `interaction`, `interval`, `legend`, `rotation`, `scale`, `scrubber` and `sized-canvas`. `plot`, `plot-label`, `controls`, `math-text` and `workings` load KaTeX. A test fails if an NHL page does.
 
 A figure keeps its own state and model, and passes numbers in. Nothing in `visualization/` knows about a post. If two figures need the same new piece, [add it there](#adding-a-shared-piece). A post keeps only its model and the drawing that no other post needs, such as the terrain in Gradient Descent, the points in Prime Spiral or the patients in Decision Trees.
 
@@ -347,11 +348,12 @@ To put a figure in a post, add its view to that post's `figureBlock` in `prose.t
 - A colour keeps its meaning through a whole post. Series also differ by shape or dash, and the legend names every one.
 
 **Interaction**
+- By default, each figure's interaction is its own: what is hovered, playing, paused or turned in one never changes another, even when they show the same thing. Keep that state in the figure, not in a context or a parent. A post can share its data or a chosen example between figures when the text says so, as Random Forests does with its patient. That session never holds motion or a view.
 - Anything a pointer can do, a keyboard can do. Pair `pick` with a `Slider` for the same value. `DragHandle` and `Inspector` already contain a range input, so give them a name.
 - Controls are at least 44px tall and show a focus ring.
 - A finger that scrolls past a plot must not change it. `pick`, `DragPoints` and `Scrubber` share `usePress`, which waits for a tap or a sideways drag. A vertical swipe never picks, even when the browser has nothing to scroll. Two fingers zoom the page and never pick. A second finger leaves a drag alone, except on a `Scrubber`, whose choice can change the address: there it drops the preview (`fragile`).
 - A tooltip never holds the only copy of a fact. Put it in `label` or `valueText` too.
-- Motion follows an action and is skipped when `calm()` is true. Nothing plays by itself.
+- Motion follows an action and is skipped when `calm()` is true. Nothing plays by itself, except a 3D drawing, whose shape is hard to read from one side. See 3D drawings, below.
 - A caption is read out when it changes. Pass `announce={false}` to `FigureFrame` while a figure plays.
 
 **Words**
@@ -359,6 +361,30 @@ To put a figure in a post, add its view to that post's `figureBlock` in `prose.t
 - Numbers and maths are KaTeX. Words are Inter. Captions, option names, readout labels and plot labels are plain strings with maths between dollar signs: `"Step $12$ of $180$"`. A `Legend` with maths also needs `renderLabel={math}`, from `math-text.tsx`.
 - Browsers leave maths out of a control's spoken name. The shared controls spell a number out themselves. Anything more needs `accessibleName` on `Options`, `name` on `Slider`, or an `aria-label`.
 - Words or numbers on top of a busy drawing take `halo`.
+
+**3D drawings**
+
+A surface turns slowly by itself, so a reader sees its shape before touching it. `useRotation` holds the view of one drawing. Call it once in each figure that turns, never in a parent or a context, so that dragging, pausing or resetting one leaves the others alone.
+
+```tsx
+const rotation = useRotation({ initialAngle: 32, initialTilt: 29 });
+
+<FigureFrame reset={() => { choose(0); rotation.reset(); }} …>
+	<div className="relative">
+		<Surface angle={rotation.angle} tilt={rotation.tilt} />
+		<RotationHandle rotation={rotation} name="Rotate the bowl" />
+	</div>
+	<RotationControls rotation={rotation} />
+</FigureFrame>
+```
+
+- It turns only while some of the drawing is on screen and the tab is in front. Away from it no frames run, and it carries on from the same view.
+- A drag, a tap or a key holds the view until the reader presses Resume rotation. A swipe or a pinch belongs to the page and changes nothing. `reset()` goes back to the first view and holds it.
+- Left and right turn it by 5 degrees, up and down tilt it, Shift makes that 1, and Home resets the view. There is no visible slider.
+- With reduced motion it starts still, and it stops if the reader asks for less motion later. The Resume button still works, as that is a reader asking for it.
+- The view doesn't depend on what is drawn, so it stays when the shape changes. Don't give the figure a `key` that changes with the shape.
+- Pass `fixedTilt` when the drawing has only one tilt. Up and down then turn it too.
+- Draw at one scale for the whole turn. Fitting each view to the box makes the surface swell and shrink as it goes round. Labels should glide, not switch sides.
 
 **The Labels Are HTML Rule.** Never put maths in a `foreignObject`. WebKit scales it separately from its SVG under zoom, and the labels drift off the axes even though `getBoundingClientRect` says they haven't. `PlotLabel` places HTML by percentage in the box the SVG fills, ignores the pointer, and sets its own size whatever the post does to `.katex`. If you use it with `Canvas` and `Drawing`, keep the drawing the only thing in that box that takes up space. `MathLabel` does the same from inside a `Drawing`, and covers every shape in it.
 
@@ -403,7 +429,7 @@ Each part of the system is checked in the cheapest place that can see it. A dash
 | **Components** | A restyled `Card`, `CardTitle`, `Badge` or `Button`, a filled button made by hand, a second version of a shared primitive | A button that looks like an outline `Button`, a local component with a shared one's name | – | Whether it needs a variant, a new piece or neither |
 | **Focus and keyboard** | A one-off focus ring, `focus:` for `focus-visible:`, a slider made by hand | A focus outline removed with nothing in its place | Every figure with controls is operated, and every post by keyboard and by pointer | Focus order, and what a screen reader says |
 | **Touch** | A figure control under 44px | Any other button or select under 32px | Figure controls are at least 44px tall. In Chrome, a swipe past a plot doesn't change it | How it feels on a real phone |
-| **Motion** | One-off keyframes, movement on hover, loops that ignore reduced motion, animation libraries | `element.animate()` | With reduced motion, no CSS animation runs in a figure | Whether the motion explains anything |
+| **Motion** | One-off keyframes, movement on hover, loops that ignore reduced motion, animation libraries, a 3D view kept by hand, a context that shares motion between figures | `element.animate()` | With reduced motion, no CSS animation runs in a figure. A drawing that turns stops for reduced motion, off screen and in a background tab, and never moves another | Whether the motion explains anything |
 | **Maths and data** | KaTeX imported directly | – | The numbers each post's checks expect | The formula, the derivation, the source and the caption |
 
 - **Lint errors** fail `npm run lint` and the PR check. [`lint/design/README.md`](lint/design/README.md) lists every rule, where it runs and what it can't see.

@@ -148,9 +148,14 @@ const VIOLATIONS = {
 	"no-undersized-figure-controls": jsx('<Button className="h-10">a</Button>'),
 	"no-custom-animations": jsx('<p className="animate-[x_1s]">a</p>'),
 	"no-duplicate-primitives": jsx("<textarea />"),
+	"no-custom-rotation": jsx('<Slider name="Rotate surface" />'),
 };
 
-const FIGURES_ONLY = ["no-raw-figure-choices", "no-undersized-figure-controls"];
+const FIGURES_ONLY = [
+	"no-custom-rotation",
+	"no-raw-figure-choices",
+	"no-undersized-figure-controls",
+];
 const everywhere = rules.filter((r) => !FIGURES_ONLY.includes(r));
 const without = (...off) => rules.filter((r) => !off.includes(r));
 

@@ -41,6 +41,12 @@ import {
 	PlotTooltip,
 } from "@/registry/visualization/plot-label";
 import {
+	type Rotation,
+	RotationControls,
+	RotationHandle,
+	useRotation,
+} from "@/registry/visualization/rotation";
+import {
 	clamp,
 	curvePath,
 	isNarrow,
@@ -764,6 +770,130 @@ function ScrubDashboard() {
 	);
 }
 
+const surfaces = [
+	{ name: "Bowl", f: (x: number, y: number) => x ** 2 + y ** 2 - 1 },
+	{ name: "Saddle", f: (x: number, y: number) => x ** 2 - y ** 2 },
+	{ name: "Hill", f: (x: number, y: number) => 1 - x ** 2 - y ** 2 },
+];
+const cells = 12;
+const tile = 2 / cells;
+const tiles = Array.from({ length: cells ** 2 }, (_, n) => ({
+	n,
+	x: (n % cells) * tile - 1,
+	y: Math.floor(n / cells) * tile - 1,
+}));
+
+/** A square sheet, drawn from back to front. */
+function TurningSheet({
+	surface: { name, f },
+	color,
+	rotation,
+}: {
+	surface: (typeof surfaces)[number];
+	color: string;
+	rotation: Rotation;
+}) {
+	const angle = (rotation.angle * Math.PI) / 180,
+		tilt = (rotation.tilt * Math.PI) / 180;
+	const near = (x: number, y: number) =>
+		x * Math.sin(angle) + y * Math.cos(angle);
+	const what = name.toLowerCase();
+	return (
+		<Canvas max={560}>
+			{(width) => {
+				const height = isNarrow(width) ? 240 : 290;
+				const scale = Math.min(width, 1.2 * height) / 3.4;
+				const project = (x: number, y: number, z = f(x, y)) => ({
+					x: width / 2 + scale * (x * Math.cos(angle) - y * Math.sin(angle)),
+					y:
+						height / 2 +
+						scale * (near(x, y) * Math.sin(tilt) - 0.4 * z * Math.cos(tilt)),
+				});
+				return (
+					<div className="relative">
+						<Drawing width={width} height={height} label={`A ${what}`}>
+							{[...tiles]
+								.sort((a, b) => near(a.x, a.y) - near(b.x, b.y))
+								.map(({ n, x, y }) => {
+									const d = `${linePath([
+										project(x, y),
+										project(x + tile, y),
+										project(x + tile, y + tile),
+										project(x, y + tile),
+									])}Z`;
+									return (
+										<g key={n} strokeLinejoin="round">
+											<path d={d} fill={paper} />
+											<path
+												d={d}
+												fill={color}
+												fillOpacity={0.16}
+												stroke={color}
+											/>
+										</g>
+									);
+								})}
+							<MathLabel {...project(1.2, 0, f(1, 0))} halo>
+								x
+							</MathLabel>
+							<MathLabel {...project(0, 1.2, f(0, 1))} halo>
+								y
+							</MathLabel>
+						</Drawing>
+						<RotationHandle rotation={rotation} name={`Rotate the ${what}`} />
+					</div>
+				);
+			}}
+		</Canvas>
+	);
+}
+
+function TurnSurface() {
+	const [choice, choose] = useState(0);
+	const rotation = useRotation({ initialAngle: 32, initialTilt: 29 });
+	return (
+		<FigureFrame
+			number={9}
+			title="Turn a surface"
+			resetLabel="Reset surface"
+			reset={() => {
+				choose(0);
+				rotation.reset();
+			}}
+			caption="useRotation turns this while it is on screen. Drag it, or use the arrow keys, to hold it where you want. That view stays when the shape changes."
+		>
+			<Options
+				label="Surface"
+				names={surfaces.map((s) => s.name)}
+				active={choice}
+				select={choose}
+			/>
+			<TurningSheet
+				surface={surfaces[choice]}
+				color={blue}
+				rotation={rotation}
+			/>
+			<RotationControls rotation={rotation} />
+		</FigureFrame>
+	);
+}
+
+function TurnOneWay() {
+	const rotation = useRotation({ initialAngle: 60, fixedTilt: true });
+	return (
+		<FigureFrame
+			number={10}
+			title="Turn it one way"
+			resetLabel="Reset saddle"
+			reset={rotation.reset}
+			caption="The same pieces with a fixed tilt. This figure has its own useRotation, so it carries on when the one above stops."
+		>
+			<TurningSheet surface={surfaces[1]} color={orange} rotation={rotation} />
+			<RotationControls rotation={rotation} />
+		</FigureFrame>
+	);
+}
+
 /** Matches the frame that prose gives a figure in a post. */
 function Demo({ number, children }: { number: number; children: ReactNode }) {
 	return (
@@ -804,6 +934,8 @@ export function VisualizationShowcase() {
 				MovePoints,
 				CompareChoices,
 				ScrubDashboard,
+				TurnSurface,
+				TurnOneWay,
 			].map((Figure, i) => (
 				<Demo key={Figure.name} number={i + 1}>
 					<Figure />
