@@ -10,5 +10,6 @@
 	"blog/mle": { "check": "mle", "figures": 5 },
 	"blog/prime-spiral": { "check": "spiral", "figures": 1 },
 	"blog/random-forests": { "check": "forests", "figures": 5 },
+	"blog/unconstrained-opt": { "check": "optimization", "figures": 5 },
 	"blog/xgboost": { "check": "xgboost", "figures": 5 }
 }

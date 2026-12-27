@@ -10,6 +10,7 @@ import math
 from pathlib import Path
 
 from PIL import Image
+from playwright.sync_api import TimeoutError
 
 from figures import (
     CONTROLS,
@@ -922,4 +923,213 @@ def anova(browser, name, base, mode, shots):
     post.tap(post.button(5, "Zoom into tail"))
     check("less than" in post.caption(5), "small tail reported as zero")
     post.tap(post.figure(5).locator("summary"))
+    return post.end()
+
+
+# Follows a figure frame by frame while something in it is pressed. The prose
+# has to be the same elements after, as replacing them is what moves the page.
+WATCH = """(selector) => {
+  document.documentElement.style.overflowAnchor = 'none';
+  const figure = document.querySelector(selector);
+  const { top } = figure.getBoundingClientRect(), from = scrollY;
+  window.words = [...document.querySelectorAll('.prose > p, .prose > p .katex')];
+  window.moved = 0;
+  const look = () => {
+    window.moved = Math.max(window.moved, Math.abs(figure.getBoundingClientRect().top - top), Math.abs(scrollY - from));
+    window.watching = requestAnimationFrame(look);
+  };
+  look();
+}"""
+WATCHED = """() => {
+  cancelAnimationFrame(window.watching);
+  document.documentElement.style.removeProperty('overflow-anchor');
+  return [window.moved, window.words.filter((el) => !el.isConnected).length];
+}"""
+
+
+def optimization(browser, name, base, mode, shots):
+    post = Post(browser, name, base, mode, shots, "unconstrained-opt")
+    page, check = post.page, post.check
+    calm = MODES[mode][5] == "reduce"
+
+    def view(n):
+        """The angle and tilt a surface is drawn from now."""
+        settle(page)
+        return tuple(float(v) for v in post.figure(n).locator("[data-view]").get_attribute("data-view").split())
+
+    def turns(n):
+        """Whether a surface is turning by itself."""
+        drawing(page, n)
+        before = view(n)
+        try:
+            page.wait_for_function(
+                "([n, before]) => document.querySelector(`#figure-${n} [data-view]`).dataset.view !== before",
+                arg=[n, " ".join(f"{v:.1f}" for v in before)],
+                timeout=1200,
+            )
+        except TimeoutError:
+            return False
+        return True
+
+    # Figure 3, before anything else has been pressed. The surface is turning, and
+    # the first choice must not move the page or replace the words around it.
+    if calm:
+        check(not turns(3) and not turns(4), "a surface turns for a reader who asked for no motion")
+        page.emulate_media(reduced_motion="no-preference")
+        post.tap(post.button(3, "Resume rotation"))
+    check(turns(3), "the first surface isn't turning")
+    post.figure(3).evaluate("el => scrollBy(0, el.getBoundingClientRect().top - 90)")
+    page.wait_for_timeout(100)
+    before = view(3)
+    page.evaluate(WATCH, "#figure-3")
+    post.tap(post.button(3, "Bowl"))
+    page.wait_for_timeout(200)
+    moved, replaced = page.evaluate(WATCHED)
+    check(moved <= 0.5, f"the first press on Bowl moved the page by {moved}px")
+    check(replaced == 0, f"the first press on Bowl replaced {replaced} pieces of the article")
+    held = view(3)
+    check(abs((held[0] - before[0] + 180) % 360 - 180) < 25 and held[1] == before[1], f"Bowl turned it from {before} to {held}")
+    check("Strict minimum" in post.label(3), f"the bowl says {post.label(3)}")
+    check(not turns(3), "it still turns after a choice")
+
+    # Each surface turns, pauses, tilts and resets alone.
+    if calm:
+        post.tap(post.button(4, "Resume rotation"))
+    check(turns(4), "pausing Figure 3 stopped Figure 4")
+    check(view(3) == held, "Figure 4 turned Figure 3")
+    post.tap(post.button(4, "Pause rotation"))
+    check(not turns(4), "Figure 4 didn't pause")
+    handle = post.slider(4, "Rotate surface")
+    handle.press("Home")
+    check(view(4) == (32, 29), f"Home went to {view(4)}")
+    handle.press("ArrowRight")
+    handle.press("ArrowDown")
+    check(view(4) == (27, 34), f"the arrow keys went to {view(4)}")
+    check(view(3) == held, "the keys on Figure 4 turned Figure 3")
+    box = drawing(page, 3)
+    if not post.touch:
+        page.mouse.move(*at(box, box["vw"] * 0.4, box["vh"] * 0.4))
+        page.mouse.down()
+        page.mouse.move(*at(box, box["vw"] * 0.5, box["vh"] * 0.6), steps=5)
+        page.mouse.up()
+    elif name == "chrome":
+        hand = Hand(page)
+        hand.down(0, *at(box, box["vw"] * 0.4, box["vh"] * 0.5))
+        hand.move({0: (box["w"] / 10, 0)})
+        hand.up(0)
+    if not post.touch or name == "chrome":
+        turned = (held[0] - view(3)[0]) % 360
+        check(abs(turned - 30) <= 2, f"a tenth of the width turned it {turned} degrees")
+    check(view(4) == (27, 34), "dragging Figure 3 turned Figure 4")
+    post.scroll_past(3, lambda: view(3), "the first surface")
+    post.scroll_past(4, lambda: view(4), "the second surface")
+    kept = view(3)
+    post.tap(post.button(3, "Saddle"))
+    check(view(3) == kept, "a new surface changed the view")
+    check("Saddle point" in post.label(3) and "maximum" in post.caption(3), "the saddle isn't explained")
+    post.tap(post.button(3, "Resume rotation"))
+    check(turns(3) and not turns(4), "Resume in Figure 3 started Figure 4")
+    if post.touch and name == "chrome":
+        box = drawing(page, 3)
+        swipe(page, *at(box, box["vw"] * 0.6, box["vh"] * 0.75), -80)
+        check(post.button(3, "Pause rotation").count() == 1, "scrolling past the surface stopped it")
+    post.tap(post.button(3, "Reset surface"))
+    check(view(3) == (32, 29) and not turns(3), f"Reset left the surface at {view(3)}")
+    check("Strict maximum" in post.label(3), "Reset didn't bring back the hill")
+    check(view(4) == (27, 34), "resetting Figure 3 reset Figure 4")
+
+    post.start({1: 13, 2: 11, 5: 15})
+    wide = page.locator(".prose > .katex-display").evaluate_all(
+        "els => els.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.querySelector('.katex-html').textContent.slice(0, 30))"
+    )
+    check(not wide, f"equations wider than the article {wide}")
+
+    # Figure 1: press the bottom of the deeper valley, then level the two.
+    across = lambda x: lambda w: (31 + (w - 50) * (x + 1.55) / 3.1) / w
+    width = drawing(page, 1)["vw"]
+    post.press(1, across(-1)(width), 0.5)
+    got = post.value(1, "Position")
+    check(abs(got + 1) <= 0.02 * post.slack, f"pressed x = -1, got {got}")
+    post.scroll_past(1, lambda: post.value(1, "Position"), "the point")
+    post.tap(post.button(1, "Left valley"))
+    check("global minimum" in post.caption(1) and "0.0000" in post.label(1), f"left valley: {post.label(1)}")
+    post.tap(post.button(1, "Equal depths"))
+    post.tap(post.button(1, "Right valley"))
+    check("two minimizers" in post.caption(1) and "0.0000" in post.label(1), f"equal valleys: {post.label(1)}")
+    post.slider(1, "Position").press("ArrowLeft")
+    check(post.value(1, "Position") == 0.99, "arrow key on the position")
+
+    # Figure 2: press straight left of p, turn past it, then find a level start.
+    post.press(2, 0.2, 0.5)
+    got = post.value(2, "Direction in degrees")
+    check(abs(got - 180) <= post.slack, f"pressed left of p, got {got} degrees")
+    if not post.touch:
+        # Straight up, which only counts as a drag where any direction does.
+        box = drawing(page, 2)
+        page.mouse.move(*at(box, box["vw"] * 0.8, box["vh"] * 0.5))
+        page.mouse.down()
+        page.mouse.move(*at(box, box["vw"] * 0.8, box["vh"] * 0.1), steps=5)
+        got = post.value(2, "Direction in degrees")
+        page.mouse.up()
+        want = math.degrees(math.atan2(0.4 * box["vh"], 0.23 * box["vw"]))
+        check(abs(got - want) <= 1.5 * post.slack, f"dragged to {want:.0f} degrees, got {got}")
+    post.scroll_past(2, lambda: post.value(2, "Direction in degrees"), "the arrow")
+    post.tap(post.button(2, "Steepest descent"))
+    check("slope of -2.00" in post.label(2, 1) and "steepest descent" in post.caption(2), "steepest descent")
+    post.slider(2, "Direction in degrees").press("ArrowRight")
+    check("even faster" in post.caption(2), "a degree past the steepest should ask for a faster way")
+    post.tap(post.button(2, "Zero slope"))
+    check("tangent to a level curve" in post.caption(2) and "slope of 0.00" in post.label(2, 1), "zero slope")
+
+    # Figure 4: the eigenvalues, then what a zero one hides.
+    for value_, words in (("0", "Line of maxima"), ("-3", "Strict maximum")):
+        post.slider(4, "First eigenvalue").fill(value_)
+        check(words in post.label(4), f"eigenvalue {value_} says {post.label(4)}")
+    post.slider(4, "First eigenvalue").fill("0")
+    post.slider(4, "Second eigenvalue").fill("0")
+    check("Flat plane" in post.label(4) and "both eigenvalues are zero" in post.caption(4), "two zeros")
+    post.tap(post.button(4, "One zero eigenvalue"))
+    for action, words in (
+        ("Add y to the fourth", "Strict minimum"),
+        ("No fourth power", "Line of minima"),
+        ("Subtract y to the fourth", "Saddle point"),
+    ):
+        post.tap(post.button(4, action))
+        check(words in post.label(4) and "2 along x and 0 along y" in post.label(4), f"{action} says {post.label(4)}")
+    check(view(4) == (27, 34), "the eigenvalues turned the surface")
+
+    # Figure 5: leave the start, follow the valley, and stop at the minimum.
+    check("24.2000" in post.label(5), f"Rosenbrock's start says {post.label(5)}")
+    if not post.touch:
+        box = drawing(page, 5)
+        x = lambda v: 38 + (box["vw"] - 55) * (v + 1.6) / 3.2
+        y = lambda v: box["vh"] - 29 - (box["vh"] - 41) * (v + 0.5) / 3
+        page.mouse.move(*at(box, x(-1.2), y(1)))
+        page.mouse.down()
+        page.mouse.move(*at(box, x(-1.2), y(2)), steps=5)
+        got = post.value(5, "Position x"), post.value(5, "Position y")
+        page.mouse.up()
+        check(
+            abs(got[0] + 1.2) <= 0.02 * post.slack and abs(got[1] - 2) <= 0.03 * post.slack,
+            f"dragged straight up to {got}",
+        )
+    else:
+        post.press(5, 0.5, 0.5)
+        check(post.value(5, "Position x") != -1.2, "a tap didn't move the point")
+    post.scroll_past(5, lambda: post.label(5), "the point")
+    post.tap(post.button(5, "Follow the valley"))
+    post.slider(5, "Position x").fill("0.5")
+    check("y = 0.2500 the value is 0.2500" in post.label(5), f"in the valley: {post.label(5)}")
+    post.slider(5, "Position x").press("ArrowRight")
+    post.tap(post.button(5, "Move freely"))
+    check(post.value(5, "Position y") == 0.26, "it left the valley somewhere else")
+    post.tap(post.button(5, "Show minimum"))
+    check("0.0000" in post.label(5) and "global minimum" in post.caption(5), "the minimum")
+    for summary in page.locator("figure[id] summary").all():
+        summary.click()
+    settle(page)
+    wide = page.locator("figure[id] details .katex-display").evaluate_all(
+        "els => els.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.querySelector('.katex-html').textContent.slice(0, 30))"
+    )
+    check(not wide, f"workings run off the edge: {wide}")
     return post.end()

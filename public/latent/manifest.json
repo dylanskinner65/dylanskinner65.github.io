@@ -8,13 +8,13 @@
     "dims": 128,
     "unkId": 1
   },
-  "sections": 276,
+  "sections": 275,
   "frames": 70,
   "tsne": {
     "perplexity": 15,
     "iters": 1000,
     "seed": 7,
-    "finalKL": 0.21593096951026164
+    "finalKL": 0.21541385448646644
   },
   "sources": {
     "src/content/blog/agents-are-just-a-while-loop.md": "8ff22c863a5339d97a3a033b314adfbb6fea254191a87af1cfa86044b6d1ddb6",
@@ -40,7 +40,7 @@
     "src/content/blog/slice-surface-genus.md": "1fb3e1624175e2b65d87239444475827c31f2a5202145778c2c180fd1d9ef61f",
     "src/content/blog/summer-blog-plans.md": "a91b4db8aefee8c903752a9e5eff08c01a863d7fc31191a226f6668a70165e6d",
     "src/content/blog/tools-as-ux-for-the-model.md": "c510d3aea928b3ba550f1f51f6331bcb7826f62411ba3159697255c4bdbc7268",
-    "src/content/blog/unconstrained-opt.md": "459942d9f5897f5c29deed99fdaf97dad5106e5f31473d3f9365a1281d19f514",
+    "src/content/blog/unconstrained-opt.md": "85de3e4dbd6ad9798ac60a2054b99a08ed70bf101923d003bc95789ef9b6de0a",
     "src/content/blog/xgboost.md": "8dcce13d50c017036bf313469c1da59540160c85060416d0495e21780300142e",
     "src/content/projects/causal-inference.md": "83e8f0c8fd3597f61bc93217d7d968389a8bb9e8bc2c2d13d03ac3db3dc0aec1",
     "src/content/projects/deep-knots-rl.md": "4ad04529601b034f3bb667ce2a4fa73816f82b81d093e036d66e59ddbf031153",

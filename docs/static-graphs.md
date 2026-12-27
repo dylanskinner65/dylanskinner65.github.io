@@ -11,8 +11,6 @@ Paths are under `public/media/blog/<post>/` or `public/media/projects/<project>/
 
 | Post | Image | What it shows | Worth | Follow-up |
 |---|---|---|---|---|
-| unconstrained-opt | `example-plot.png` | Surface and contours of −4x² − 2y² | high | Reuse the terrain from Gradient Descent |
-| unconstrained-opt | `rosenbrock.png`, `rosen-point.png` | The Rosenbrock valley and its minimum at (1, 1) | high | Same terrain, with the optimizer's path to the minimum |
 | convex-linear-opt-cvxpy | `graph-problem.png` | A directed graph with six nodes and a cost on each edge | high | `Drawing` with a `MathLabel` on each edge. Let the reader build a route and compare it with the solver's |
 | braids | `figure1.png` … `figure11.png` | Braids, closure, braid words, Reidemeister III, conjugation and stabilization | high | One braid drawing that takes a word, with a `Stepper` through each move. Covers most of the eleven |
 | intro-to-knots | `figure1.png` … `figure3.png` | The first knots, isotopic knots and the Reidemeister moves | some | A `Stepper` for each move |
@@ -27,7 +25,7 @@ Paths are under `public/media/blog/<post>/` or `public/media/projects/<project>/
 | random-forests | `sample-digits.png` | Four digits from the dataset | none | Figure 5 shows more of them |
 | gradient-boosting | `few-faces.png` | Four faces from the dataset | none | Figure 5 shows the predictions |
 
-These posts have no static graphs: agents-are-just-a-while-loop, aic-bic, choosing-an-agent-framework, linear-regression, mdp-bo, mle, pandas-the-basics, prompting-an-agent, tools-as-ux-for-the-model and xgboost.
+These posts have no static graphs: agents-are-just-a-while-loop, aic-bic, choosing-an-agent-framework, linear-regression, mdp-bo, mle, pandas-the-basics, prompting-an-agent, tools-as-ux-for-the-model, unconstrained-opt and xgboost.
 
 prime-spiral has none either. Its figure draws the same 25,000 points as the author's Plotly export, `prime-spiral-graph.html`, which stays at its old address and is linked under the figure. No post embeds a graph from outside the design system any more.
 
@@ -50,4 +48,3 @@ prime-spiral has none either. Its figure draws the same 25,000 points as the aut
 
 1. **A braid drawing.** Braids, Intro to Knots and Deep Knots would all use it.
 2. **The labor model.** Seven images become one figure, and the maths is a small set of equations.
-3. **The optimization surfaces.** Gradient Descent already draws a surface like these.
