@@ -18,7 +18,6 @@ Paths are under `public/media/blog/<post>/` or `public/media/projects/<project>/
 | intro-to-knots | `figure1.png` … `figure3.png` | The first knots, isotopic knots and the Reidemeister moves | some | A `Stepper` for each move |
 | slice-surface-genus | `manifold-examp.webp`, `figure2.png` … `figure6.png`, `figure7.jpeg` | Surfaces, genus, and cross sections of a slice surface | some | `figure6` and `figure7` are already steps, so a `Slider` through the cross sections fits |
 | random-forests | `confusion-matrix.png` | Test predictions by true and predicted digit | some | A matrix that opens the misread digits. Figure 5 has the digits already |
-| feature-selection-l1-aic | `model-summary-result-1.png` … `-4.png` | statsmodels output as features are dropped | some | Use tables for the text. A chart of AIC at each step would show the point |
 | one-factor-anova-r | Six PNGs | RStudio tables and console output | some | Use tables and code blocks for the text. The tree heights by group would make a good dot plot |
 | ppo | `ppo-algorithm.png` | Pseudocode | some | Set it as text. The clipped objective would make a good plot, but the post has no image of it |
 | gradient-descent | `func1.png`, `func1.gif`, `func2.gif`, `func2a.gif`, `func3.gif` | The test function and a run of each method | none | Figures 1 to 3 cover them. These are the notebook's own output, with a coefficient of 13 |

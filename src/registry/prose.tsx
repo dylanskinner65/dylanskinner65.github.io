@@ -38,6 +38,7 @@ import { ForestSession } from "@/registry/forest/session";
 import type { KdeView } from "@/registry/kde/kde";
 import type { LinearView } from "@/registry/linear/linear";
 import { rehypeMath } from "@/registry/rehype-math";
+import type { SelectionView } from "@/registry/selection/selection";
 import type { SpiralView } from "@/registry/spiral/spiral";
 import type { TreeView } from "@/registry/tree/tree";
 import type { XGBoostView } from "@/registry/xgboost/xgboost";
@@ -48,6 +49,7 @@ const Boosting = lazy(() => import("@/registry/boosting/boosting"));
 const Forest = lazy(() => import("@/registry/forest/forest"));
 const Kde = lazy(() => import("@/registry/kde/kde"));
 const Linear = lazy(() => import("@/registry/linear/linear"));
+const Selection = lazy(() => import("@/registry/selection/selection"));
 const Spiral = lazy(() => import("@/registry/spiral/spiral"));
 const Tree = lazy(() => import("@/registry/tree/tree"));
 
@@ -271,6 +273,22 @@ const LinearBlock = figureBlock<LinearView>(Linear, {
 	paths: { id: "figure-5", height: "h-[45rem] md:h-[48rem]" },
 });
 
+const SelectionBlock = figureBlock<SelectionView>(Selection, {
+	index: { height: "h-24 md:h-28" },
+	explore: {
+		id: "figure-1",
+		height: "h-[40rem] max-[350px]:h-[41rem] md:h-[42rem]",
+	},
+	stepwise: {
+		id: "figure-2",
+		height: "h-[41rem] max-[350px]:h-[42rem] md:h-[41.5rem]",
+	},
+	lasso: { id: "figure-3", height: "h-[37rem] md:h-[38rem]" },
+	compare: {
+		id: "figure-4",
+		height: "h-[42rem] max-[350px]:h-[43rem] md:h-[42.5rem]",
+	},
+});
 const SpiralBlock = figureBlock<SpiralView>(Spiral, {
 	primes: {
 		id: "figure-1",
@@ -463,6 +481,7 @@ const markdownComponents: Components & {
 	forest: React.FC<{ view?: ForestView }>;
 	kde: React.FC<{ view?: KdeView }>;
 	linear: React.FC<{ view?: LinearView }>;
+	selection: React.FC<{ view?: SelectionView }>;
 	spiral: React.FC<{ view?: SpiralView }>;
 	tree: React.FC<{ view?: TreeView }>;
 	descent: React.FC<{ view?: DescentView }>;
@@ -475,6 +494,7 @@ const markdownComponents: Components & {
 	forest: ForestBlock,
 	kde: KdeBlock,
 	linear: LinearBlock,
+	selection: SelectionBlock,
 	spiral: SpiralBlock,
 	tree: TreeBlock,
 	disclosure: Disclosure,
@@ -689,13 +709,15 @@ export function Prose({ content }: { content: string }) {
 	const article = (
 		<div
 			className={
-				content.includes(":::xgboost")
-					? "prose xgboost-article"
-					: hasBoosting
-						? "prose boosting-article"
-						: hasForest
-							? "prose max-[360px]:[&>.katex-display]:text-sm"
-							: "prose"
+				content.includes(":::selection")
+					? "prose max-[380px]:[&_td]:px-1 max-[380px]:[&_th]:px-1 max-[380px]:[&_td]:text-xs max-[380px]:[&_th]:text-xs"
+					: content.includes(":::xgboost")
+						? "prose xgboost-article"
+						: hasBoosting
+							? "prose boosting-article"
+							: hasForest
+								? "prose max-[360px]:[&>.katex-display]:text-sm"
+								: "prose"
 			}
 		>
 			<ReactMarkdown

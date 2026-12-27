@@ -1,5 +1,6 @@
 {
 	"blog/decision-trees": { "check": "trees", "figures": 3 },
+	"blog/feature-selection-l1-aic": { "check": "selection", "figures": 4 },
 	"blog/gradient-boosting": { "check": "boosting", "figures": 5 },
 	"blog/gradient-descent": { "check": "descent", "figures": 3 },
 	"blog/kernel-density-estimation": { "check": "kde", "figures": 3 },

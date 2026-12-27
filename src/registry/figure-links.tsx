@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 export type Label = [full: string, short?: string];
 
 /**
- * A thumbnail link to each figure. Draw five sketches on an 88 by 53 grid, or
+ * A thumbnail link to each figure. Draw four or five sketches on an 88 by 53 grid, or
  * three on 132 by 60.
  */
 export function FigureLinks({
@@ -18,7 +18,7 @@ export function FigureLinks({
 	return (
 		<nav
 			aria-label="Interactive figures"
-			className={`@container grid border-y py-2 ${three ? "grid-cols-3" : "grid-cols-5"}`}
+			className={`@container grid border-y py-2 ${three ? "grid-cols-3" : labels.length === 4 ? "grid-cols-4" : "grid-cols-5"}`}
 		>
 			{labels.map(([full, short = full], i) => (
 				<a
