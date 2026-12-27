@@ -1,0 +1,98 @@
+/* Static and editable tosses share a face. Only the wrapper becomes a button. */
+.mle-tosses,
+.mle-factors {
+	display: grid;
+	grid-template-columns: repeat(5, clamp(44px, 14cqw, 60px));
+	justify-content: center;
+	gap: clamp(4px, 2.7cqw, 20px);
+	margin-block: 1rem;
+}
+.mle-tosses:has(button) {
+	grid-auto-rows: clamp(44px, 14cqw, 60px);
+}
+.mle-coin,
+.mle-blank {
+	display: grid;
+	place-items: center;
+	position: relative;
+	width: 100%;
+	aspect-ratio: 1;
+	border-radius: 50%;
+	border: 1.6px solid;
+	background: color-mix(in srgb, currentColor 9%, var(--background));
+	font: italic 550 clamp(23px, 6cqw, 29px) / 1 var(--font-serif);
+	padding-top: 3px;
+}
+.mle-blank {
+	border: 1.5px dashed var(--input);
+	background: var(--muted);
+	color: var(--muted-foreground);
+	font: 500 1rem var(--font-sans);
+}
+.mle-coin::before {
+	content: "";
+	position: absolute;
+	inset: 3px;
+	border-radius: 50%;
+	border: 1px solid;
+	opacity: 0.52;
+}
+.mle-coin[data-tail="true"]::before {
+	border-style: dashed;
+	opacity: 0.85;
+}
+.mle-factors > div {
+	display: grid;
+	gap: 0.5rem;
+	text-align: center;
+	font-size: clamp(14px, 4.4cqw, 20px);
+}
+.mle-factors[data-step="0"] .factor {
+	visibility: hidden;
+}
+.mle-product {
+	border-top: 1px solid var(--border);
+	display: grid;
+	place-items: center;
+	min-height: 4.5rem;
+	font-size: 1.125rem;
+}
+.mle-terms {
+	position: relative;
+	display: flex;
+	justify-content: center;
+	width: min(100%, 385px);
+	font-size: clamp(12px, 4cqw, 17px);
+}
+.mle-terms > span {
+	width: 20%;
+	text-align: center;
+	white-space: nowrap;
+}
+.mle-terms > b {
+	position: absolute;
+	transform: translateX(-50%);
+	color: var(--muted-foreground);
+}
+@media (prefers-reduced-motion: no-preference) {
+	.mle-factors[data-step="1"] .factor {
+		animation: mle-drop 0.4s ease-out backwards;
+	}
+	.mle-sweep {
+		animation: mle-reveal 0.7s ease-in-out;
+	}
+}
+@keyframes mle-drop {
+	from {
+		opacity: 0;
+		transform: translateY(-18px);
+	}
+}
+@keyframes mle-reveal {
+	from {
+		clip-path: inset(0 100% 0 0);
+	}
+	to {
+		clip-path: inset(0);
+	}
+}

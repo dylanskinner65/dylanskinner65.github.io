@@ -782,3 +782,78 @@ def criteria(browser, name, base, mode, shots):
     check(not post.label(3).endswith("rank 1"), "failed to restore full model")
     post.tap(post.button(3, "Show best"))
     return post.end()
+
+
+def mle(browser, name, base, mode, shots):
+    post = Post(browser, name, base, mode, shots, "mle")
+    check, page = post.check, post.page
+    post.start({2: 10, 3: 9, 4: 12, 5: 10})
+    check(page.locator(".prose > .katex-display").evaluate_all(
+        "els => els.every(el => el.scrollWidth <= el.clientWidth + 1)"
+    ), "display equation wider than the article")
+
+    post.tap(post.button(1, "90% coin"))
+    check("0.081" in post.figure(1).text_content(), "first tail should reverse the ranking")
+    for _ in range(2):
+        post.tap(post.button(1, "Reveal next toss"))
+    check("0.00729" in post.figure(1).text_content(), "incorrect five-toss likelihood")
+
+    factors = page.get_by_role("region", name="From tosses to powers")
+    for action in ["Write the factors", "Group like terms", "Simplify"]:
+        post.tap(factors.get_by_role("button", name=action))
+    check("exponents" in factors.inner_text(), "no explanation for the powers")
+
+    # Measure glyphs, since checking the circles alone missed the padding shift.
+    def positions():
+        return post.figure(2).evaluate("""figure => {
+            const origin = figure.getBoundingClientRect();
+            return [...figure.querySelectorAll('.mle-coin')].flatMap(coin => {
+                const range = document.createRange();
+                range.selectNodeContents(coin);
+                const letter = range.getBoundingClientRect();
+                return [letter.left-origin.left, letter.top-origin.top];
+            });
+        }""")
+
+    before = positions()
+    post.tap(post.button(2, "Reveal the curve"))
+    after = positions()
+    check(len(before) == len(after) == 10 and all(abs(a-b) < .1 for a, b in zip(before, after)),
+          "the letters on the coins moved on reveal")
+    post.tap(post.button(2, "All heads"))
+    check("highest at 1.00" in post.label(2), "all heads should peak at one")
+    post.button(2, "Toss 1,", exact=False).press("Enter")
+    check("highest at 0.80" in post.label(2), "a keyboard flip did not change the peak")
+
+    post.tap(post.button(3, "Find the peak"))
+    post.button(3, "Try the right side").wait_for()
+    check("slope 0.0000" in post.label(3), "tangent should be horizontal")
+    post.slider(3, "Probability of heads").press("ArrowRight")
+    check("slope -" in post.label(3), "slope should turn negative after the peak")
+
+    def check_curves():
+        check(post.label(4).startswith("Likelihood at 0.50 is 0.03125"), "wrong upper curve")
+        check(post.label(4, 1).startswith("Log-likelihood at 0.50 is -3.466"), "wrong lower curve")
+
+    check_curves()
+    post.tap(post.button(4, "Go to peak"))
+    check("0.03456" in post.label(4) and "-3.365" in post.label(4, 1), "peaks do not line up")
+    post.tap(post.button(4, "Reset both curves"))
+    check_curves()
+    post.press(4, .35, .5, 1)
+    check(post.label(4).split()[2] == post.label(4, 1).split()[2] != "0.50",
+          "lower plot did not move both cursors")
+    post.scroll_past(4, lambda: post.label(4), "the shared guess")
+
+    post.tap(post.button(5, "100"))
+    check("0.1335" in post.label(5), "incorrect relative likelihood at 100 tosses")
+    guess = post.slider(5, "Guess for probability of heads")
+    guess.press("Home")
+    check(post.label(5).endswith("gives 0.0000"), "zero is possible at the boundary")
+    guess.press("ArrowRight")
+    check(post.label(5).endswith("less than 0.0001"), "a positive likelihood rounded to zero")
+    check("already below" in post.figure(5).inner_text(), "missing small likelihood comparison")
+    game = page.get_by_role("region", name="One more coin")
+    post.tap(game.get_by_role("button", name="70%"))
+    check("Exactly" in game.inner_text(), "wrong feedback for seven heads")
+    return post.end()

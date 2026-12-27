@@ -38,6 +38,7 @@ import type { ForestView } from "@/registry/forest/forest";
 import { ForestSession } from "@/registry/forest/session";
 import type { KdeView } from "@/registry/kde/kde";
 import type { LinearView } from "@/registry/linear/linear";
+import type { MleView } from "@/registry/mle/mle";
 import { rehypeMath } from "@/registry/rehype-math";
 import type { SelectionView } from "@/registry/selection/selection";
 import type { SpiralView } from "@/registry/spiral/spiral";
@@ -50,6 +51,7 @@ const Boosting = lazy(() => import("@/registry/boosting/boosting"));
 const Forest = lazy(() => import("@/registry/forest/forest"));
 const Kde = lazy(() => import("@/registry/kde/kde"));
 const Linear = lazy(() => import("@/registry/linear/linear"));
+const Mle = lazy(() => import("@/registry/mle/mle"));
 const Criteria = lazy(() => import("@/registry/criteria/criteria"));
 const Selection = lazy(() => import("@/registry/selection/selection"));
 const Spiral = lazy(() => import("@/registry/spiral/spiral"));
@@ -275,6 +277,16 @@ const LinearBlock = figureBlock<LinearView>(Linear, {
 	paths: { id: "figure-5", height: "h-[45rem] md:h-[48rem]" },
 });
 
+const MleBlock = figureBlock<MleView>(Mle, {
+	index: { height: "h-24 md:h-28" },
+	compare: { id: "figure-1", height: "h-[36rem] md:h-[33rem]" },
+	factors: { inline: true, height: "h-[19rem] md:h-[21rem]" },
+	curve: { id: "figure-2", height: "h-[39rem]" },
+	slope: { id: "figure-3", height: "h-[37rem] md:h-[39rem]" },
+	logs: { id: "figure-4", height: "h-[42rem] md:h-[44rem]" },
+	sample: { id: "figure-5", height: "h-[42rem] md:h-[45rem]" },
+	challenge: { inline: true, height: "h-[13rem] md:h-[12rem]" },
+});
 const CriteriaBlock = figureBlock<CriteriaView>(Criteria, {
 	index: { height: "h-[6.75rem] md:h-32" },
 	fit: { id: "figure-1", height: "h-[42.5rem] md:h-[44.5rem]" },
@@ -494,6 +506,7 @@ const markdownComponents: Components & {
 	forest: React.FC<{ view?: ForestView }>;
 	kde: React.FC<{ view?: KdeView }>;
 	linear: React.FC<{ view?: LinearView }>;
+	mle: React.FC<{ view?: MleView }>;
 	criteria: React.FC<{ view?: CriteriaView }>;
 	selection: React.FC<{ view?: SelectionView }>;
 	spiral: React.FC<{ view?: SpiralView }>;
@@ -509,6 +522,7 @@ const markdownComponents: Components & {
 	kde: KdeBlock,
 	linear: LinearBlock,
 	criteria: CriteriaBlock,
+	mle: MleBlock,
 	selection: SelectionBlock,
 	spiral: SpiralBlock,
 	tree: TreeBlock,
@@ -730,7 +744,9 @@ export function Prose({ content }: { content: string }) {
 						? "prose xgboost-article"
 						: hasBoosting
 							? "prose boosting-article"
-							: hasForest || content.includes(":::criteria")
+							: hasForest ||
+									content.includes(":::criteria") ||
+									content.includes(":::mle")
 								? "prose max-[360px]:[&>.katex-display]:text-sm"
 								: "prose"
 			}
