@@ -9,9 +9,9 @@ t-SNE: perplexity 15, 1000 iterations, final KL 0.221.
 
 | variant | top-1 agrees | bge top-1 in top 3 | overlap of top 5 |
 |---|---|---|---|
-| potion-2M | 90% | 97% | 60% |
-| potion-8M-128 | 93% | 100% | 64% |
-| potion-8M | 93% | 100% | 63% |
+| potion-2M | 90% | 97% | 59% |
+| potion-8M-128 | 93% | 100% | 63% |
+| potion-8M | 93% | 100% | 62% |
 
 ## Per-query top 3 (bge-base vs `potion-8M-128`)
 
@@ -37,7 +37,7 @@ t-SNE: perplexity 15, 1000 iterations, final KL 0.221.
 | lasso regularization feature selection | Feature Selection Using L1 Regularization and Stepwise Feature Removal<br>Linear Regression<br>A Gentle Introduction and Mathematical Foundations of XGBoost | Feature Selection Using L1 Regularization and Stepwise Feature Removal<br>Linear Regression<br>Convex Linear Optimization Using CVXPY |
 | density estimation with kernels | Kernel Density Estimation<br>Gradient Boosting in Machine Learning<br>A Gentle Introduction and Mathematical Foundations of XGBoost | Kernel Density Estimation<br>Maximum Likelihood Estimation<br>Causal Inference with Graph Neural Networks |
 | anova in R | Creating One-Factor ANOVA Tables in R<br>Akaike and Bayesian Information Criterion<br>MLB Pitch Predictor | Creating One-Factor ANOVA Tables in R<br>Linear Regression<br>MLB Pitch Predictor |
-| pandas dataframe basics | Pandas: The Basics<br>Decision Trees for Classification<br>Akaike and Bayesian Information Criterion | Pandas: The Basics<br>Creating One-Factor ANOVA Tables in R<br>Decision Trees for Classification |
+| pandas dataframe basics | Pandas: The Basics<br>Decision Trees for Classification<br>Feature Selection Using L1 Regularization and Stepwise Feature Removal | Pandas: The Basics<br>Creating One-Factor ANOVA Tables in R<br>Decision Trees for Classification |
 | what is a knot invariant | Introduction to Knot Theory: Knots, Isotopies, and Reidemeister's Theorem<br>Introduction to Knot Theory: Braids, Alexander's Theorem, and Markov's Theorem<br>Using Deep Reinforcement Learning to Generate Slice Surfaces from Knots in Braid Notation | Introduction to Knot Theory: Knots, Isotopies, and Reidemeister's Theorem<br>Introduction to Knot Theory: Braids, Alexander's Theorem, and Markov's Theorem<br>Leveraging Deep Reinforcement Learning and Braid Representations to Explore Knot Theory |
 | braid group generators | Introduction to Knot Theory: Braids, Alexander's Theorem, and Markov's Theorem<br>Using Deep Reinforcement Learning to Generate Slice Surfaces from Knots in Braid Notation<br>Leveraging Deep Reinforcement Learning and Braid Representations to Explore Knot Theory | Introduction to Knot Theory: Braids, Alexander's Theorem, and Markov's Theorem<br>Using Deep Reinforcement Learning to Generate Slice Surfaces from Knots in Braid Notation<br>Leveraging Deep Reinforcement Learning and Braid Representations to Explore Knot Theory |
 | slice genus of a knot ⚠ | Introduction to Knot Theory: Slice Surfaces and Slice Genus<br>Deep Knots RL<br>Leveraging Deep Reinforcement Learning and Braid Representations to Explore Knot Theory | Introduction to Knot Theory: Knots, Isotopies, and Reidemeister's Theorem<br>Introduction to Knot Theory: Slice Surfaces and Slice Genus<br>Leveraging Deep Reinforcement Learning and Braid Representations to Explore Knot Theory |

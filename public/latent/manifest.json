@@ -14,11 +14,11 @@
     "perplexity": 15,
     "iters": 1000,
     "seed": 7,
-    "finalKL": 0.22135742925151408
+    "finalKL": 0.22054426465140664
   },
   "sources": {
     "src/content/blog/agents-are-just-a-while-loop.md": "8ff22c863a5339d97a3a033b314adfbb6fea254191a87af1cfa86044b6d1ddb6",
-    "src/content/blog/aic-bic.md": "214939771201223f236c7387cef317c6d10da9fe83736c086ab9b43fc92fa01d",
+    "src/content/blog/aic-bic.md": "50de27b99774b945d296df112d51deac82bcde3f22e88e360818a99455880e33",
     "src/content/blog/braids.md": "17baf1e3bb049478e8f9dfb1de5e76f3e1e20e67c8a26bba2d274fddc639a73a",
     "src/content/blog/choosing-an-agent-framework.md": "98b7447e51736e56e627744260dd4de6cc4cbb66c01c8ddb667492e7bd6acaf3",
     "src/content/blog/convex-linear-opt-cvxpy.md": "fb767ef893bcb8913fcde5e965e5e9f9bb91e2cca96701b70b168bc80b952f34",
