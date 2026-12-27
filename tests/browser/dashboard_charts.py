@@ -16,7 +16,7 @@ on desktop, on phones and zoomed.
   --url URL            use a server for a build with the same API host
   --shots DIR          also save screenshots of the charts and failed checks
 
-README.md, beside this file, covers setup and CI.
+README.md, beside this file, covers local setup.
 """
 
 import argparse

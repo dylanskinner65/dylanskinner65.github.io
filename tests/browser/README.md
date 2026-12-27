@@ -1,6 +1,6 @@
 # Browser checks
 
-Two suites open the site in Chrome and WebKit and use it as a reader would. They measure labels, maths, sizes and overflow, and they press, drag, tap and type.
+Run these suites locally to check the site in Chrome and WebKit. They measure labels, maths, sizes and overflow, and they press, drag, tap and type. GitHub Actions doesn't launch browsers on pull requests.
 
 | Command | Covers |
 |---|---|
@@ -15,7 +15,7 @@ You need [uv](https://docs.astral.sh/uv/) and `npm ci`. The scripts pin their ow
 
 ```bash
 uv run --no-project --with-requirements tests/browser/figures.py playwright install --with-deps chromium webkit
-export CHROME_CHANNEL=chromium   # as in CI. Without it, the checks use your installed Chrome
+export CHROME_CHANNEL=chromium   # Omit this to use your installed Chrome.
 
 npm run test:figures -- --page kde --browser webkit --shots /tmp/shots
 npm run test:dashboard -- --only maps
@@ -23,16 +23,9 @@ npm run test:dashboard -- --only maps
 
 `--shots` saves a picture of every figure, plus `FAILED-*.png` with the screen as a check failed, for the first three failures of each run. An error thrown by the page is pictured at the next check, or before the page closes, so the screen can be a moment later. Leave it out for a faster run. `WEBKIT_EXECUTABLE` points at another WebKit build.
 
-## In a pull request
+## Choosing a suite
 
-`.github/workflows/browser.yml` runs the suites that the changed files need, one job for each browser. `scope.mjs` holds the rules:
-
-- Articles and their figures run the figure checks.
-- The NHL pages, the homepage and the writing map run the dashboard checks. Editing a post also rebuilds `public/latent/`, so it runs both.
-- Shared code, styles, dependencies and these checks run both. So does any file that no rule names.
-- Documentation and tools run neither.
-
-Every job uploads its screenshots and `log.txt`, whether it passed or failed. They are under **Artifacts** on the run's summary page for 14 days. `Browser result` is the one check that always reports, so make that one required.
+Use the figure suite for article figures and the dashboard suite for Live NHL, the homepage and the writing map. Run both for shared components, styles, dependencies or changes to the harness. Editing a post also rebuilds the writing map, so check both. For a visual change, attach relevant screenshots from `--shots` to the pull request.
 
 ## Adding a figure
 
@@ -44,7 +37,7 @@ Every job uploads its screenshots and `log.txt`, whether it passed or failed. Th
 
 ## Changing the harness
 
-`test_harness.py` checks that a run fails, and leaves a picture, for the wrong post, an error on the page and a crash. CI runs it first. The command is at the top of the file.
+`test_harness.py` checks that a run fails, and leaves a picture, for the wrong post, an error on the page and a crash. Run it locally with the command at the top of the file.
 
 ## Updating Playwright
 

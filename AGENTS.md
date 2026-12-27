@@ -30,7 +30,7 @@ For contributors and coding agents. [`README.md`](README.md) covers setup, comma
 | Markdown in `src/content/blog/`, `projects/` or `talks/`, even one word | `npm run embed` before the build, and commit `public/latent/`. Then `npm run test:figures` for the Markdown and `npm run test:dashboard` for the new map |
 | A blog illustration | also `python3 .agents/skills/blog-illustration/scripts/art.py check` |
 
-For any other path, [`tests/browser/README.md`](tests/browser/README.md#in-a-pull-request) says which browser suites it needs.
+Run browser checks locally. [`tests/browser/README.md`](tests/browser/README.md#choosing-a-suite) covers choosing a suite and saving screenshots.
 
 - Read lint warnings. They don't fail, but each needs a fix or a reason.
 - Don't silence, loosen or skip a check to get a change through. A real exception follows [Exceptions](DESIGN.md#exceptions).

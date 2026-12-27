@@ -408,7 +408,7 @@ Each part of the system is checked in the cheapest place that can see it. A dash
 
 - **Lint errors** fail `npm run lint` and the PR check. [`lint/design/README.md`](lint/design/README.md) lists every rule, where it runs and what it can't see.
 - **Lint warnings** are printed but don't fail anything. Each marks code that is sometimes right, so fix it or write an exception.
-- **Browser checks** fail `npm run test:figures` or `npm run test:dashboard`. A pull request runs the suites its files need. They open the showcase, every post with interactive figures, the Live NHL pages, the home page and the map lab. Look at every other page yourself. The screenshots are for looking at; nothing compares them with an earlier version.
+- **Browser checks** run locally with `npm run test:figures` or `npm run test:dashboard`. They open the showcase, every post with interactive figures, the Live NHL pages, the home page and the map lab. Look at every other page yourself. Use `--shots` to save screenshots for visual review.
 - **Node tests** (`tests/*.test.mjs`) also fail the PR check. They test the lint rules themselves, the models behind the figures and the markup of the shared controls.
 - **A person** decides the last column. Passing checks doesn't mean a figure is clear or its maths is right. Check a figure's numbers against a source other than its own code.
 
