@@ -235,7 +235,7 @@ export function MainLayout() {
 					<p className="text-sm text-muted-foreground">
 						Dylan Skinner, 2026. The map is rebuilt every time I publish.
 					</p>
-					<div className="flex gap-2">
+					<div className="flex max-w-full shrink-0 flex-wrap justify-center gap-2">
 						{FOOTER.map((l) => (
 							<Button key={l.href} asChild variant="muted-link" size="sm">
 								<a

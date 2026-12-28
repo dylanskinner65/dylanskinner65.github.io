@@ -814,6 +814,90 @@ FOCUSED = """() => {
 }"""
 
 
+# Viewport width and root font size. The last three are normal, and keep the
+# drawing beside its title and the pager and the footer's links on one line.
+REFLOW = ((320, 24), (320, 32), (360, 24), (320, 16), (768, 16), (1280, 16))
+# Body clips what runs off the side, so scrollWidth misses it. Measure the boxes
+# and the painted words instead. Hidden words have no place on the screen.
+BOUNDS = """() => {
+  const words = (el) => {
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), found = [];
+    while (walk.nextNode()) {
+      if (walk.currentNode.parentElement.closest('.sr-only, .katex-mathml')) continue;
+      const range = document.createRange();
+      range.selectNodeContents(walk.currentNode);
+      found.push(...range.getClientRects());
+    }
+    return found.filter((b) => b.width);
+  };
+  const name = (el) => el.textContent.trim().slice(0, 50);
+  const middle = (el) => { const b = el.getBoundingClientRect(); return b.y + b.height / 2 };
+  const level = (all) => Math.max(...all.map(middle)) - Math.min(...all.map(middle)) < 2;
+  const pager = [...document.querySelector('nav[aria-label=Pagination]').children];
+  const links = [...document.querySelectorAll('footer a')];
+  const rows = [...document.querySelectorAll('main li')].map((row) => ({
+    title: row.querySelector('h2'), date: row.querySelector('time'), art: row.querySelector('svg[viewBox="0 0 88 72"]'),
+  }));
+  const drawn = rows.filter((row) => row.art);
+  const parts = [...pager, ...links, ...rows.flatMap((row) => [row.title, row.date, row.art])].filter(Boolean);
+  return {
+    over: document.documentElement.scrollWidth - innerWidth,
+    outside: parts.filter((el) => [el.getBoundingClientRect(), ...words(el)].some((b) => b.left < -0.5 || b.right > innerWidth + 0.5))
+      .map((el) => name(el) || 'a drawing'),
+    covered: drawn.filter(({ title, date, art }) => {
+      const a = art.getBoundingClientRect();
+      return [title, date].flatMap(words).some((b) =>
+        b.right > a.left + 0.5 && b.left < a.right - 0.5 && b.bottom > a.top + 0.5 && b.top < a.bottom - 0.5);
+    }).map((row) => name(row.title)),
+    drawn: drawn.length,
+    beside: drawn.filter(({ title, art }) => {
+      const a = art.getBoundingClientRect(), b = title.parentElement.getBoundingClientRect();
+      return a.left >= b.right && a.top < b.bottom && a.bottom > b.top;
+    }).length,
+    pager: pager.map(name), links: links.map(name),
+    counterLines: new Set(words(pager[1]).map((b) => Math.round(b.top))).size,
+    // Reading order: each part is right of the last one or on a later line.
+    ordered: [pager, links].every((all) => all.slice(1).every((el, i) => {
+      const a = all[i].getBoundingClientRect(), b = el.getBoundingClientRect();
+      return b.left >= a.right || b.top >= a.bottom;
+    })),
+    level: level(pager) && level(links),
+  };
+}"""
+
+
+def reflow(view):
+    """The blog list, its pager and the footer fit the screen at any text size."""
+    check, page = view.check, view.page
+    for number, url in ((1, "/blog"), (2, "/blog?page=2")):
+        page.goto(view.base + url)
+        page.locator("main li h2").first.wait_for()
+        steady(page)
+        for width, text in REFLOW:
+            at = f"on {url} at {width}px with {text}px text"
+            page.set_viewport_size({"width": width, "height": 844})
+            page.evaluate("(px) => { document.documentElement.style.fontSize = px + 'px' }", text)
+            view.settle()
+            # Buttons take a moment to change size with the text.
+            page.wait_for_function("() => ![...document.querySelectorAll('nav[aria-label=Pagination], footer')]"
+                                   ".some((el) => el.getAnimations({ subtree: true }).length)")
+            now = page.evaluate(BOUNDS)
+            check(now["over"] <= 0, f"the page is {now['over']}px too wide {at}")
+            check(not now["outside"], f"{now['outside']} leave the screen {at}")
+            check(now["drawn"], f"no row has a drawing {at}")
+            check(not now["covered"], f"the drawing covers {now['covered']} {at}")
+            check(now["counterLines"] == 1, f"the page count is on {now['counterLines']} lines {at}")
+            check(re.fullmatch(rf"Previous page\|{number} / \d+\|Next page", "|".join(now["pager"])), f"the pager reads {now['pager']} {at}")
+            check(now["links"] == ["Github", "LinkedIn", "Contact"], f"the footer links are {now['links']} {at}")
+            check(now["ordered"], f"the pager or the footer is out of order {at}")
+            if text == 16:
+                check(now["beside"] == now["drawn"], f"only {now['beside']} of {now['drawn']} drawings are beside their titles {at}")
+                check(now["level"], f"the pager or the footer's links wrap {at}")
+            if view.shots:
+                for part, target in (("row", page.locator("main li").first), ("pager", page.get_by_role("navigation", name="Pagination")), ("footer", page.locator("footer"))):
+                    view.shoot(target, f"reflow-{part}-{number}-{width}-{text}px")
+
+
 def menu(view):
     """The header's menu, on screens where it once ran off the edge."""
     check = view.check
@@ -887,6 +971,7 @@ def menu(view):
     rows = page.locator("header :is(a, button):visible").evaluate_all(
         "(all) => all.map((el) => { const b = el.getBoundingClientRect(); return b.y + b.height / 2 })")
     check(len(rows) == 9 and max(rows) - min(rows) < 4, f"the desktop header is on several rows, {rows}")
+    reflow(view)
     view.close()
 
 

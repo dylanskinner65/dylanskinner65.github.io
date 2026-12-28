@@ -58,7 +58,8 @@ export function RowList({ entries }: { entries: RowEntry[] }) {
 		// biome-ignore lint/a11y/noRedundantRoles: Preserve list announcements in Safari when bullets are hidden.
 		<ul role="list" className="divide-y">
 			{entries.map((e, i) => (
-				<li key={e.key}>
+				// Large text leaves no room for art beside a title, so it goes below.
+				<li key={e.key} className={e.illustration ? "@container" : undefined}>
 					<RouterLink
 						ref={i === 0 ? firstRow : undefined}
 						to={e.to}
@@ -66,7 +67,7 @@ export function RowList({ entries }: { entries: RowEntry[] }) {
 						className={cn(
 							"group -mx-2 rounded-md px-2 py-4 sm:-mx-4 outline-none transition-colors hover:bg-muted/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:px-4",
 							e.illustration
-								? "grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 sm:gap-x-6"
+								? "block @3xs:grid @3xs:grid-cols-[minmax(0,1fr)_auto] gap-x-3 sm:gap-x-6"
 								: "block",
 						)}
 					>
@@ -79,7 +80,9 @@ export function RowList({ entries }: { entries: RowEntry[] }) {
 							</time>
 						</div>
 						{e.illustration && (
-							<div className="self-center sm:row-span-2">{e.illustration}</div>
+							<div className="mt-2 self-center @3xs:mt-0 sm:row-span-2">
+								{e.illustration}
+							</div>
 						)}
 						<p className="mt-1.5 max-w-[64ch] text-base leading-relaxed text-muted-foreground max-sm:col-span-full">
 							<MarkdownText content={e.description} />
@@ -121,7 +124,7 @@ export function Pager({ page, pages }: { page: number; pages: number }) {
 	return (
 		<nav
 			aria-label="Pagination"
-			className="flex items-center justify-between gap-2 border-t pt-6"
+			className="flex flex-wrap items-center justify-between gap-2 border-t pt-6"
 		>
 			{control(
 				page - 1,
@@ -131,7 +134,7 @@ export function Pager({ page, pages }: { page: number; pages: number }) {
 				</>,
 			)}
 			<span
-				className="font-mono text-xs text-muted-foreground tabular-nums"
+				className="whitespace-nowrap font-mono text-xs text-muted-foreground tabular-nums"
 				aria-live="polite"
 			>
 				{page} / {pages}

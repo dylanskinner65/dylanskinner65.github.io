@@ -239,6 +239,7 @@ The house list format (Latest, Writing, Projects, Talks, Work):
 - Serif italic title, with a mono date on the right.
 - A description in Pencil, capped at 64ch and never cut off.
 - An optional second line with a result tag and plain meta text (venue, category, kind).
+- An optional drawing beside the title. When large text leaves the row under 16rem wide, it goes below the title and date.
 
 Hovering a row tints it with Wash and lights the related dots on the map. These replace card grids for lists.
 
