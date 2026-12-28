@@ -17,6 +17,7 @@ import {
 	savePosition,
 	stopMoving,
 	storePositions,
+	watchInput,
 } from "@/lib/reading-position";
 
 const isNhl = ({ pathname }: Location) => /^\/live-nhl(\/|$)/.test(pathname);
@@ -66,6 +67,9 @@ export function ReadingPosition() {
 	const previous = useRef<Location>(null);
 	// The link behind the next navigation, until that happens.
 	const followed = useRef<{ to: string; link: Element }>(null);
+
+	// Before the first move, which can be to a section of an article.
+	useLayoutEffect(watchInput, []);
 
 	useLayoutEffect(() => {
 		const from = previous.current;

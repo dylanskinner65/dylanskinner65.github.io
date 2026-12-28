@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import { type ComponentProps, memo } from "react";
 import type { SyntaxHighlighterProps } from "react-syntax-highlighter";
 import { useTheme } from "@/components/theme-provider";
 import { SyntaxHighlighter } from "@/lib/syntax-highlighting";
@@ -17,8 +17,14 @@ function Pre(props: ComponentProps<typeof SidewaysScroll>) {
 	return <SidewaysScroll as="pre" {...props} />;
 }
 
-/** Highlighted code for a flush card. It scrolls sideways if it can't fit. */
-export function Code({
+/**
+ * Highlighted code for a flush card. It scrolls sideways if it can't fit.
+ *
+ * Highlighting is slow, and a link to a section renders each CodeTabs again
+ * before it jumps, so only do it for new props or another theme. That needs the
+ * same `renderer` each time, not a new function.
+ */
+export const Code = memo(function Code({
 	language,
 	label,
 	children,
@@ -78,4 +84,4 @@ export function Code({
 			{children}
 		</SyntaxHighlighter>
 	);
-}
+});
