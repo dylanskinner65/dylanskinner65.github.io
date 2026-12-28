@@ -866,7 +866,7 @@ def map_search(view):
         check(rows.first.evaluate("(e) => e === document.activeElement"), f"{what} dropped the focus")
         view.close()
 
-    def arrive(fails=False):
+    def arrive(fails=False, wait=600):
         """Lets the model through, or loses it, and gives the page time to use it."""
         for _ in range(250):
             if held:
@@ -875,7 +875,7 @@ def map_search(view):
         with page.expect_event("requestfailed" if fails else "requestfinished", lambda r: "search-model.bin" in r.url):
             for route in held:
                 route.abort() if fails else route.continue_()
-        page.wait_for_timeout(600)
+        page.wait_for_timeout(wait)
 
     # Enter waits for whatever the search settles on, even without the model.
     words = "how does xgboost work"
@@ -997,6 +997,75 @@ def map_search(view):
         page.wait_for_timeout(400)
         check(page.url.endswith("/lab/latent"), f"a press that was {end} went to {page.url}")
         check(closest().count() == 1 and page.get_by_label("Close this section").count() == 0, f"a press that was {end} chose something")
+        view.close()
+
+    # The same with a real finger, while the box still has the focus and Enter
+    # still waits. Nothing here blurs the box, because a finger that scrolls
+    # doesn't either.
+    if not view.touch or view.browser != "chrome":
+        return
+    on_screen = "(e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.bottom > 0 && b.top < innerHeight }"
+    # Shorter than the half second that makes a touch a long press.
+    brief = 150
+
+    for part in ("title", "section"):
+        for fails in (False, True):
+            page, field, rows, title, target, spot = pressing(part, words if fails else late)
+            what = f"a finger held on a {part} while the model {'failed' if fails else 'arrived'}"
+            name = title.inner_text()
+            hand = Hand(page)
+            began = page.evaluate("performance.now()")
+            hand.down(0, *spot)
+            arrive(fails, brief)
+            check(target.is_visible() and closest().count() == 0, f"{what}: results replaced the index")
+            hand.up(0)
+            what += f" ({page.evaluate('performance.now()') - began:.0f} ms)"
+            if part == "section":
+                article = page.locator("aside article")
+                article.wait_for()
+                check(article.get_attribute("aria-label").startswith(name), f"{what}: opened {article.get_attribute('aria-label')!r}, not {name!r}")
+                check(article.evaluate("(e) => e === document.activeElement"), f"{what}: the section has no focus")
+                page.wait_for_timeout(1000)
+                check(article.evaluate(on_screen), f"{what}: the section is off the screen")
+                page.get_by_label("Close this section").tap()
+            else:
+                page.wait_for_timeout(500)
+            check(title.get_attribute("aria-expanded") == "true", f"{what}: the title is folded")
+            check(target.evaluate("(e) => e === document.activeElement"), f"{what}: the {part} lost the focus")
+            check(target.evaluate(on_screen), f"{what}: the {part} is off the screen")
+            check(field.input_value() == "" and closest().count() == 0, f"{what}: the search came back")
+            check(page.url.endswith("/lab/latent"), f"{what} went to {page.url}")
+            view.close()
+
+    # Touching the index is a newer choice than that Enter, even when the touch
+    # turns into a scroll or is taken away. It mustn't open a post, but the
+    # search is still there and shows its results.
+    for how in ("scroll, then the model", "the model, then a scroll", "the model, then a cancel"):
+        page, field, rows, title, target, spot = pressing("title", late)
+        hand = Hand(page)
+        top = page.evaluate("scrollY")
+        hand.down(0, *spot)
+        if how == "scroll, then the model":
+            hand.move({0: (0, -120)})
+            check(page.evaluate("scrollY") > top, f"{how}: the finger didn't scroll the page")
+            arrive()
+        else:
+            arrive(wait=brief)
+            check(closest().count() == 0 and page.url.endswith("/lab/latent"), f"{how}: the page changed under a finger")
+            if how == "the model, then a scroll":
+                hand.move({0: (0, -120)})
+            else:
+                hand.cdp.send("Input.dispatchTouchEvent", {"type": "touchCancel", "touchPoints": []})
+        if how != "the model, then a cancel":
+            hand.up(0)
+        page.wait_for_timeout(1000)
+        stayed = page.url.endswith("/lab/latent")
+        check(stayed, f"{how}: the waiting Enter went to {page.url}")
+        if stayed:
+            closest().wait_for()
+            check(field.input_value() == late, f"{how}: the search is {field.input_value()!r}")
+            check(rows.count() == 6, f"{how}: the search has {rows.count()} results")
+            check(page.get_by_label("Close this section").count() == 0, f"{how}: a section opened")
         view.close()
 
 
