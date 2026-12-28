@@ -12,9 +12,9 @@ const root = join(import.meta.dirname, "..");
 const read = (path) => readFileSync(join(root, path), "utf8");
 const HOW = "See tests/browser/README.md, under Adding a figure.";
 
-// Directives in prose.tsx that aren't figures. A new one that is neither here
+// Components in prose.tsx that aren't figures. A new one that is neither here
 // nor made by figureBlock() fails below, so a figure can't skip its checks.
-const plain = ["code-tabs", "compare", "disclosure"];
+const plain = ["code-tabs", "compare", "disclosure", "math-display"];
 
 /** The directives in prose.tsx, each figure with its views, and the rest. */
 function registered(source) {

@@ -206,7 +206,10 @@ test("XGBoost keeps the original derivation and notebook with five interactive f
 		["figure-1", "figure-2", "figure-3", "figure-4", "figure-5"],
 	);
 	assert.equal(html.match(/Loading interactive figure/g)?.length, 6);
-	assert.equal(html.match(/class="katex-display"/g)?.length, 25);
+	assert.equal(
+		html.match(/class="sideways-scroll [^"]*katex-display"/g)?.length,
+		25,
+	);
 	assert.match(html, /math-indicator/);
 	assert.match(html, /xgboost\.ipynb/);
 	assert.doesNotMatch(html, /:::xgboost|katex-error/);
@@ -230,7 +233,10 @@ test("Linear Regression keeps its derivation, code and notebook with five intera
 		["figure-1", "figure-2", "figure-3", "figure-4", "figure-5"],
 	);
 	assert.equal(html.match(/Loading interactive figure/g)?.length, 6);
-	assert.equal(html.match(/class="katex-display"/g)?.length, 13);
+	assert.equal(
+		html.match(/class="sideways-scroll [^"]*katex-display"/g)?.length,
+		13,
+	);
 	assert.doesNotMatch(html, /:::linear|katex-error/);
 	assert.match(html, /linear-regression\.ipynb/);
 	// Each figure follows the sentence that introduces it.
