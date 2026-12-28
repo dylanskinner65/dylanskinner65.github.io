@@ -20,6 +20,7 @@ interface MarkdownPageProps {
 	backLink?: string;
 	backLabel?: string;
 	beforeArticle?: ReactNode;
+	readNext?: ReactNode;
 }
 
 export function MarkdownPage({
@@ -31,6 +32,7 @@ export function MarkdownPage({
 	backLink,
 	backLabel,
 	beforeArticle,
+	readNext,
 }: MarkdownPageProps) {
 	useDocumentMeta({
 		title: `${item.title} | Dylan Skinner`,
@@ -55,6 +57,7 @@ export function MarkdownPage({
 			backLink={backLink}
 			returnRow={item.slug}
 			backLabel={backLabel}
+			readNext={readNext}
 		>
 			{(beforeArticle || contentError) && (
 				<div className="mx-auto max-w-[64ch] space-y-8">

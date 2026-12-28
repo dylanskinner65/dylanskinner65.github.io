@@ -37,7 +37,14 @@ export interface RowEntry {
  * container empty at first, so as search results change the page would get
  * shorter for a moment and lose its scroll.
  */
-export function RowList({ entries }: { entries: RowEntry[] }) {
+export function RowList({
+	entries,
+	titleAs: Title = "h2",
+}: {
+	entries: RowEntry[];
+	/** `h3` when the list sits under a heading of its own. */
+	titleAs?: "h2" | "h3";
+}) {
 	const location = useLocation();
 	const navigation = useNavigationType();
 	const previous = useRef(location);
@@ -76,9 +83,9 @@ export function RowList({ entries }: { entries: RowEntry[] }) {
 						)}
 					>
 						<div className="flex flex-col gap-1 sm:@md/rows:flex-row sm:@md/rows:items-baseline sm:@md/rows:justify-between sm:@md/rows:gap-4">
-							<h2 className="min-w-0 wrap-break-word font-serif text-xl italic leading-snug group-hover:text-primary sm:text-2xl">
+							<Title className="min-w-0 wrap-break-word font-serif text-xl italic leading-snug group-hover:text-primary sm:text-2xl">
 								<MarkdownText content={e.title} />
-							</h2>
+							</Title>
 							<time className="shrink-0 font-mono text-xs text-muted-foreground tabular-nums">
 								{e.date}
 							</time>

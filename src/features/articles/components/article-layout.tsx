@@ -18,6 +18,8 @@ interface BlogPostLayoutProps {
 	backLink?: string;
 	returnRow: string;
 	backLabel?: string;
+	/** Where to go from here, above the return link. */
+	readNext?: ReactNode;
 }
 
 export function BlogPostLayout({
@@ -31,6 +33,7 @@ export function BlogPostLayout({
 	backLink = "/blog",
 	returnRow,
 	backLabel = "Back to Blog",
+	readNext,
 }: BlogPostLayoutProps) {
 	return (
 		<article className="mx-auto max-w-4xl space-y-10 pb-24 text-base leading-relaxed md:text-lg md:leading-relaxed">
@@ -64,8 +67,14 @@ export function BlogPostLayout({
 
 			<div className="space-y-8">{children}</div>
 
-			<footer className="mx-auto max-w-[64ch] space-y-6">
+			<footer className="@container/rows mx-auto max-w-[64ch] space-y-6">
 				<Separator />
+				{readNext && (
+					<>
+						{readNext}
+						<Separator />
+					</>
+				)}
 				<Button asChild variant="ghost" className="-ml-3">
 					<Link to={backLink} state={{ returnRow }}>
 						<ArrowLeft />

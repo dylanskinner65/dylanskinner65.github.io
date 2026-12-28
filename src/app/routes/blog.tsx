@@ -1,5 +1,5 @@
 import { useSearchParams } from "react-router-dom";
-import { BlogIllustration } from "@/features/articles/components/blog-illustration";
+import { RowIllustration } from "@/features/articles/components/blog-illustration";
 import { useDocumentMeta } from "@/hooks/use-document-meta";
 import { blogPages } from "@/lib/content";
 import { fmtDate } from "@/lib/format";
@@ -27,13 +27,7 @@ export function Blog() {
 					title: post.title,
 					description: post.description,
 					date: fmtDate(post.date),
-					illustration: post.illustrated && (
-						<BlogIllustration
-							slug={post.slug}
-							topic={post.topic?.index}
-							className="w-14 sm:w-16 lg:w-18 group-hover:[--illustration-paper:color-mix(in_srgb,var(--muted)_60%,var(--background))]"
-						/>
-					),
+					illustration: post.illustrated && <RowIllustration post={post} />,
 				}))}
 			/>
 			<Pager page={page} pages={blogPages.pages} />
