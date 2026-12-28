@@ -22,6 +22,9 @@ interface ReplayProps {
 	onSelectPlay: (index: number) => void;
 }
 
+// Without a selected play, the steps start before the first one.
+const NONE = -1;
+
 function ShotDetail({ shot }: { shot: Shot }) {
 	const { side, point, distance, outcome, play } = shot;
 	if (!point || !side) return null;
@@ -228,7 +231,9 @@ function ReplaySteps({ game, plays, index, onSelectPlay }: ReplayProps) {
 						{ranked && position >= 0 ? label : "Biggest swings"}
 					</option>
 				)}
-				<option value="plays">{mode === "plays" ? label : "All plays"}</option>
+				<option value="plays">
+					{mode === "plays" && position >= 0 ? label : "All plays"}
+				</option>
 			</select>
 			{steps.length > 0 && (
 				<div className="order-first flex w-full flex-wrap gap-px @xs:gap-1 @3xl:order-none @3xl:w-auto @3xl:flex-1">
@@ -289,24 +294,39 @@ function ReplaySteps({ game, plays, index, onSelectPlay }: ReplayProps) {
 	);
 }
 
-export function Replay(props: ReplayProps) {
-	const { index, activeIndex, game, plays } = props;
+/** The steps stay in place, with their focus, while a requested play is
+ * missing. A correction can remove it and a later update can bring it back. */
+export function Replay({
+	index: pinned,
+	activeIndex: shown,
+	...rest
+}: Omit<ReplayProps, "index" | "activeIndex"> & {
+	index: number | null;
+	activeIndex: number | null;
+}) {
+	const index = pinned ?? NONE;
+	const activeIndex = shown ?? index;
+	const props = { ...rest, index, activeIndex };
+	const { game, plays } = rest;
 	const preview = activeIndex !== index;
-	const pinnedShot = preview ? shotForPlay(game, plays[index], index) : null;
+	const pinnedShot =
+		preview && pinned !== null ? shotForPlay(game, plays[index], index) : null;
 	return (
 		<section aria-label="Replay">
 			{/* The pinned play reserves the space while scrubbing. A shorter
 			    preview must not pull the chart out from under the pointer. */}
-			<div className="relative">
-				<div className={cn(preview && "invisible")}>
-					<ReplayPlay {...props} activeIndex={index} />
-				</div>
-				{preview && (
-					<div className="absolute inset-0 grid items-center overflow-auto">
-						<ReplayPlay {...props} compact={!pinnedShot?.point} />
+			{pinned !== null && (
+				<div className="relative">
+					<div className={cn(preview && "invisible")}>
+						<ReplayPlay {...props} activeIndex={index} />
 					</div>
-				)}
-			</div>
+					{preview && (
+						<div className="absolute inset-0 grid items-center overflow-auto">
+							<ReplayPlay {...props} compact={!pinnedShot?.point} />
+						</div>
+					)}
+				</div>
+			)}
 			<ReplaySteps {...props} />
 		</section>
 	);

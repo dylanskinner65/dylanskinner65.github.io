@@ -532,17 +532,18 @@ test("the timeline includes extra periods and marks an overtime winner without f
 	assert.equal(timeline(so).periods.at(-1).label, "SO");
 });
 
-test("all views honor explicit moments and only Replay defaults to the first goal", () => {
+test("all views honor explicit moments and only an unrequested Replay defaults to the first goal", () => {
 	const { trajectory } = detail();
 	const goal = trajectory[3];
 	assert.equal(momentIndex(trajectory.slice(0, 3), null, "replay"), 0);
 	assert.equal(momentIndex([], 448, "replay"), null);
 	for (const view of ["timeline", "shots", "replay"]) {
 		assert.equal(momentIndex(trajectory, trajectory[1].eventId, view), 1);
-		assert.equal(
-			momentIndex(trajectory, 9999, view),
-			view === "replay" ? 3 : null,
-		);
+		for (const missing of [9999, "e", "9999"])
+			assert.equal(momentIndex(trajectory, missing, view), null);
+		// A correction removes the play, then a later update restores it.
+		assert.equal(momentIndex(trajectory.toSpliced(3, 1), 448, view), null);
+		assert.equal(momentIndex(trajectory, 448, view), 3);
 		assert.equal(
 			momentIndex(trajectory, null, view),
 			view === "replay" ? 3 : null,
