@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import selected from "@/content/selected-writing.json";
 import { BlogIllustration } from "@/features/articles/components/blog-illustration";
 import { TopicDot } from "@/features/latent/components/topic-dot";
+import { TopicLabel } from "@/features/latent/components/topic-label";
 import { getAllPosts, getPostBySlug } from "@/lib/content";
 import { fmtDate } from "@/lib/format";
 import { MarkdownText } from "@/registry/markdown-text";
@@ -63,15 +64,7 @@ export function Writing({
 									className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 rounded-md py-4 outline-none focus-visible:ring-2 focus-visible:ring-ring @md:gap-x-6 @md:py-5"
 								>
 									<div>
-										{topic && (
-											<div className="mb-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-												<TopicDot topic={topic.index} />
-												<span>
-													{topic.label.charAt(0).toUpperCase() +
-														topic.label.slice(1)}
-												</span>
-											</div>
-										)}
+										{topic && <TopicLabel topic={topic} className="mb-1" />}
 										<h3 className="text-2xl leading-tight text-balance italic group-hover:text-primary @md:text-3xl">
 											{title}
 										</h3>
@@ -108,22 +101,21 @@ export function Writing({
 								>
 									<Link
 										to={`/blog/${slug}`}
-										className="flex min-h-12 items-baseline gap-3 rounded-md py-3 text-sm outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring @sm:text-base"
+										className="flex min-h-12 items-baseline gap-2.5 rounded-md py-3 text-sm outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring @sm:text-base"
 									>
-										<span className="flex min-w-0 items-baseline gap-2.5">
-											{topic && <TopicDot topic={topic.index} />}
+										{topic && <TopicDot topic={topic.index} />}
+										<span className="flex min-w-0 flex-1 flex-col gap-1 @md:flex-row @md:items-baseline @md:justify-between @md:gap-3">
 											<MarkdownText
 												className="min-w-0 break-words"
 												content={title}
 											/>
+											<time
+												dateTime={date}
+												className="shrink-0 font-mono text-xs text-muted-foreground"
+											>
+												{fmtDate(date)}
+											</time>
 										</span>
-										<time
-											dateTime={date}
-											title={fmtDate(date)}
-											className="ml-auto shrink-0 font-mono text-xs text-muted-foreground"
-										>
-											{fmtDate(date, { month: "short", day: "numeric" })}
-										</time>
 									</Link>
 								</Lights>
 							</li>

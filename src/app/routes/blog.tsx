@@ -1,5 +1,6 @@
 import { useSearchParams } from "react-router-dom";
 import { RowIllustration } from "@/features/articles/components/blog-illustration";
+import { TopicLabel } from "@/features/latent/components/topic-label";
 import { useDocumentMeta } from "@/hooks/use-document-meta";
 import { blogPages } from "@/lib/content";
 import { fmtDate } from "@/lib/format";
@@ -27,6 +28,7 @@ export function Blog() {
 					title: post.title,
 					description: post.description,
 					date: fmtDate(post.date),
+					topic: post.topic && <TopicLabel topic={post.topic} />,
 					illustration: post.illustrated && <RowIllustration post={post} />,
 				}))}
 			/>

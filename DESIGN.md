@@ -236,11 +236,12 @@ System components live in two places: `src/components/ui/` (shadcn primitives wi
 ### Rows
 The house list format (Latest, Writing, Projects, Talks, Work):
 - `RowList` in `src/registry/row-list.tsx`.
-- Serif italic title, with a mono date on the right.
+- Serif italic title, with a mono date on the right. The date shows its year.
+- On the blog list, the post's topic in Pencil above the title, with its dot (`TopicLabel` in `src/features/latent/components/`), as in Selected writing on the home page. The name comes from the map's data, never a guess, and a post that isn't on the map has none. It is plain text, not a tag or a filter.
 - A description in Pencil, capped at 64ch and never cut off.
 - An optional second line with a result tag and plain meta text (venue, category, kind).
 - An optional drawing beside the title.
-- With large text the list's own width decides what fits: under 28rem the date goes below the title and the description runs the full width, and under 16rem the drawing goes below the date. Long words wrap. The page's outer element needs `@container/rows` for this.
+- With large text the list's own width decides what fits: under 28rem the date goes below the title and the description runs the full width, and under 16rem the drawing goes below the date. Long words wrap. The page's outer element needs `@container/rows` for this. Recently published on the home page is a shorter list with no descriptions. Its date also goes below the title under 28rem.
 
 Hovering a row tints it with Wash and lights the related dots on the map. These replace card grids for lists.
 
