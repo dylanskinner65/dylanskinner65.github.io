@@ -1,17 +1,11 @@
 import { memo, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
-import { useTheme } from "@/components/theme-provider";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-	oneDark,
-	oneLight,
-	SyntaxHighlighter,
-} from "@/lib/syntax-highlighting";
+import { Code } from "@/registry/code";
 import { CopyButton } from "@/registry/copy-button";
 import { docstringLines, FoldedDocstring } from "@/registry/docstring";
 import { renderNotebook } from "@/registry/notebook";
-import { green } from "@/registry/visualization/colors";
 
 interface CodeBlock {
 	lang: string;
@@ -129,53 +123,15 @@ const TabbedCode = memo(function TabbedCode({
 					/>
 				</div>
 				{blocks.map((block) => (
-					<TabsContent key={block.lang} value={block.lang}>
-						<SyntaxHighlighter
+					// The panel only holds code, which is a tab stop if it scrolls.
+					<TabsContent key={block.lang} value={block.lang} tabIndex={undefined}>
+						<Code
 							language={block.lang}
 							renderer={renderer(block.code.trim())}
-							wrapLongLines={wrap}
-							lineProps={
-								wrap
-									? {
-											style: {
-												display: "block",
-												paddingInlineStart: "2ch",
-												textIndent: "-2ch",
-												overflowWrap: "anywhere",
-											},
-										}
-									: undefined
-							}
-							style={{
-								...(resolvedTheme === "dark" ? oneDark : oneLight),
-								comment: {
-									fontStyle: "italic",
-									color: "var(--muted-foreground)",
-								},
-								// One Light’s green has only 3.2:1 contrast on the code card.
-								...(resolvedTheme === "light" && {
-									string: { color: green },
-									builtin: { color: green },
-								}),
-								number: { color: "var(--accent-foreground)" },
-								boolean: { color: "var(--accent-foreground)" },
-							}}
-							customStyle={{
-								padding: wrap ? "1rem" : "1.5rem",
-								background: "transparent",
-								fontSize: "0.85rem",
-								lineHeight: "1.7",
-								margin: 0,
-								overflowX: "auto",
-								maxWidth: "100%",
-							}}
-							codeTagProps={{
-								className: `language-${block.lang}`,
-								style: { background: "transparent" },
-							}}
+							wrap={wrap}
 						>
 							{block.code.trim()}
-						</SyntaxHighlighter>
+						</Code>
 					</TabsContent>
 				))}
 			</Tabs>

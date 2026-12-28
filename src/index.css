@@ -206,6 +206,7 @@ body {
 
 /* KaTeX: maths takes the text colour; display equations are centred and scroll sideways on phones */
 .katex-display {
+	/* Prose adds SidewaysScroll. This keeps any other renderer inside the page. */
 	@apply my-12 py-4 w-full overflow-x-auto overflow-y-hidden text-center;
 	display: block !important;
 }
@@ -265,6 +266,34 @@ body {
 
 .overflow-x-auto::-webkit-scrollbar-thumb:hover {
 	background: var(--primary);
+}
+
+/* Wide maths and code (src/registry/sideways-scroll.tsx). Phones and Macs hide
+   the scrollbar, so a bar marks each edge with more behind it. It stays in the
+   bottom padding, where it can't lower the contrast of the text. */
+.sideways-scroll {
+	--cue: 3rem 3px no-repeat;
+	--cue-end:
+		linear-gradient(to left, var(--muted-foreground) 60%, transparent) right
+		bottom / var(--cue);
+	--cue-start:
+		linear-gradient(to right, var(--muted-foreground) 60%, transparent) left
+		bottom / var(--cue);
+	overflow-x: auto;
+	overflow-y: hidden;
+}
+.sideways-scroll[data-more] {
+	scrollbar-width: thin;
+	scrollbar-color: var(--muted-foreground) transparent;
+}
+.sideways-scroll[data-more="end"] {
+	background: var(--cue-end);
+}
+.sideways-scroll[data-more="start"] {
+	background: var(--cue-start);
+}
+.sideways-scroll[data-more="both"] {
+	background: var(--cue-end), var(--cue-start);
 }
 
 /* No orphaned last words; headings break evenly */
