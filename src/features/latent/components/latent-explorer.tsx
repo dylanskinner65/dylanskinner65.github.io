@@ -164,7 +164,6 @@ export function LatentExplorer({
 	const listRef = useRef<HTMLDivElement>(null);
 	const indexRef = useRef<HTMLDivElement>(null);
 	const refocus = useRef(false);
-	const afterPress = useAfterPress(indexRef);
 
 	const [query, setQuery] = useState("");
 	const [engine, setEngine] = useState<LatentSearch | null>(null);
@@ -191,6 +190,10 @@ export function LatentExplorer({
 	);
 	// Enter pressed before there was anything to open.
 	const [waiting, setWaiting] = useState(false);
+	// Touching the index is a newer choice than that Enter. A finger that only
+	// scrolls doesn't take the focus from the search box, which would cancel it.
+	const forgetEnter = useCallback(() => setWaiting(false), []);
+	const afterPress = useAfterPress(indexRef, forgetEnter);
 
 	// The search model is ~4 MB, so fetch it only once someone types. After a
 	// failure, the next new search tries again.

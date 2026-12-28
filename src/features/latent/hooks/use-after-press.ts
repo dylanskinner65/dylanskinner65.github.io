@@ -7,9 +7,13 @@ const CLICK_WAIT = 300;
  * Returns a function that runs a task at once, or when the press now under way
  * inside `area` is over. A press is only a click once it is let go, and there
  * is no click if the button under it has been replaced by then. A press that
- * turns into a scroll, a drag or a menu ends without one.
+ * turns into a scroll, a drag or a menu ends without one. `onPress` runs as any
+ * press starts, and mustn't change between renders.
  */
-export function useAfterPress(area: RefObject<HTMLElement | null>) {
+export function useAfterPress(
+	area: RefObject<HTMLElement | null>,
+	onPress: () => void,
+) {
 	/** The pointer or key that is down. */
 	const press = useRef<number | string | null>(null);
 	const held = useRef<(() => void) | null>(null);
@@ -26,6 +30,7 @@ export function useAfterPress(area: RefObject<HTMLElement | null>) {
 			if (!(target instanceof Node) || !area.current?.contains(target)) return;
 			window.clearTimeout(timer);
 			press.current = by;
+			onPress();
 		}
 		function finish() {
 			window.clearTimeout(timer);
@@ -63,7 +68,7 @@ export function useAfterPress(area: RefObject<HTMLElement | null>) {
 			held.current = null;
 			listeners.abort();
 		};
-	}, [area]);
+	}, [area, onPress]);
 
 	return useCallback((task: () => void) => {
 		if (press.current === null) task();
