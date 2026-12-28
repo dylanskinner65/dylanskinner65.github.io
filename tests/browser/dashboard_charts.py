@@ -10,8 +10,8 @@ It builds the site against a made-up API host, serves the build, and answers
 every API call from dashboard_fixture.py, so it needs no keys and writes
 nothing. It covers completed, overtime, live and scheduled games, links to
 plays the feed is missing, forecasts, the shot map, the schedule, calibration,
-the homepage map, the lab, the header's menu and the command palette, in Chrome
-and WebKit, on desktop, on phones and zoomed.
+the homepage map, its search, the lab, the header's menu and the command
+palette, in Chrome and WebKit, on desktop, on phones and zoomed.
 
   --browser chrome     run one browser
   --url URL            use a server for a build with the same API host
@@ -32,7 +32,7 @@ from pathlib import Path
 
 import dashboard_fixture as fx
 from figures import Checks, Hand, launch, ready, report, steady, stopped, workers
-from playwright.sync_api import TimeoutError, sync_playwright
+from playwright.sync_api import Error, TimeoutError, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
 PORT = 5655
@@ -575,6 +575,497 @@ def maps(view):
             if opened := page.url != start or page.get_by_label("Close this section").count() > 0:
                 break
         check(opened, f"no dot on {url} opened")
+        view.close()
+
+
+# Adds up movement that no key or click caused, as Chrome reports it.
+SHIFTS = """() => {
+  window.shifted = 0;
+  new PerformanceObserver((list) => list.getEntries().forEach((e) => { if (!e.hadRecentInput) window.shifted += e.value }))
+    .observe({ type: 'layout-shift' });
+}"""
+
+
+def map_search(view):
+    """The map's search box, with its 4 MB model held back, let through or lost."""
+    check = view.check
+    view.browser_zoom()
+    held, lost = [], False
+    view.context.route("**/latent/search-model.bin", lambda r: r.abort() if lost else held.append(r))
+
+    def start(url):
+        held.clear()
+        page = view.open(url, lambda p: p.get_by_label("Search the map"))
+        page.locator("canvas").first.wait_for()
+        rows = page.locator("main a[data-slot=item]" if url == "/" else "aside li button")
+        return page, page.get_by_label("Search the map"), rows
+
+    def model_requests():
+        return [u for u in view.scripts if "/latent/search-" in u]
+
+    def there(page, target, what):
+        try:
+            page.wait_for_url(f"**{target}")
+        except Error:
+            pass
+        check(page.url.endswith(target), f"{what} went to {page.url}, not {target}")
+        page.locator(".prose p").first.wait_for()
+        _, _, section = target.partition("#")
+        if not section:
+            page.wait_for_timeout(300)
+            check(page.evaluate("scrollY") == 0, f"{what} opened a post {page.evaluate('scrollY')}px down")
+            return
+        # A figure that loads above the heading moves it, until the page catches up.
+        try:
+            page.wait_for_function(
+                """(id) => {
+                  const e = document.activeElement, box = e.getBoundingClientRect();
+                  return e.id === id && box.top >= 0 && box.bottom <= innerHeight;
+                }""",
+                arg=section,
+            )
+        except Error:
+            pass
+        page.wait_for_timeout(1000)
+        seen = page.evaluate(
+            """() => {
+              const e = document.activeElement, box = e.getBoundingClientRect();
+              return { id: e.id, tag: e.tagName, on: box.width > 0 && box.top >= 0 && box.bottom <= innerHeight };
+            }"""
+        )
+        check(seen["id"] == section and seen["tag"] in ("H1", "H2", "H3", "H4"), f"{what} focused {seen}, not the heading {section}")
+        check(seen["on"], f"{what} left the heading {section} off the screen")
+
+    page, field, rows = start("/")
+    if not view.touch:
+        field.hover()
+    field.focus()
+    page.wait_for_timeout(300)
+    check(not model_requests(), f"the search model loaded before any typing: {model_requests()}")
+
+    # Titles answer while the model is on its way, and stay put when it lands.
+    chips = page.get_by_label("Highlight a topic")
+    results = page.locator("main [data-slot=card]", has=page.locator("a[data-slot=item]")).first
+    field.press_sequentially("regression")
+    results.wait_for()
+    check("Linear Regression" in rows.first.inner_text(), f"the first title is {rows.first.inner_text()!r}")
+    check(len(model_requests()) == 3, f"typing asked for {model_requests()}")
+    before = results.locator("a").count()
+    row = results.locator("a").first
+    row.focus()
+    page.wait_for_timeout(700)
+    page.evaluate(SHIFTS)
+    view.shoot(page, "search-titles")
+    places = [e.bounding_box() for e in (field, chips, results, row)]
+    for route in held:
+        route.continue_()
+    page.wait_for_function("(n) => document.querySelectorAll('main [data-slot=card] a[data-slot=item]').length > n", arg=before)
+    view.settle()
+    page.wait_for_timeout(200)
+    check(places == [e.bounding_box() for e in (field, chips, results, row)], "results from the model moved the search")
+    check(row.evaluate("(e) => e === document.activeElement"), "results from the model took the focus off a title")
+    check("Linear Regression" in row.inner_text(), "results from the model replaced the first title")
+    check(results.locator("a").count() == 6, f"the model left {results.locator('a').count()} results")
+    if view.browser == "chrome":
+        check(page.evaluate("shifted") < 0.01, f"results from the model shifted the page by {page.evaluate('shifted')}")
+    view.shoot(page, "search-ready")
+    field.fill("zzqxv")
+    page.get_by_text("nothing close").wait_for()
+    view.shoot(page, "search-none")
+    check(results.count() == 0, "nonsense has results")
+    field.fill("knots")
+    top = rows.first.get_attribute("href")
+    field.press("Enter")
+    there(page, top, "Enter on a ready search")
+    view.close()
+
+    # Enter opens the row on the screen without waiting for the model.
+    page, field, rows = start("/")
+    field.press_sequentially("regression")
+    field.press("Enter")
+    there(page, "/blog/linear-regression#section-what-is-regression", "Enter while the model loads")
+    view.close()
+
+    # With no title to open, Enter waits, unless the words change.
+    page, field, rows = start("/")
+    field.press_sequentially("bellman equation value functio")
+    field.press("Enter")
+    page.get_by_text("opening the best match").wait_for()
+    field.press_sequentially("n")
+    page.get_by_text("loading model").wait_for()
+    field.press("Enter")
+    for route in held:
+        route.continue_()
+    there(page, "/blog/mdp-bo#section-the-bellman-equation", "Enter before there was a match")
+    view.close()
+
+    # A short name opens the same post now as it will once the model is here.
+    for late in (False, True):
+        page, field, rows = start("/")
+        field.press_sequentially("RL")
+        rows.first.wait_for()
+        if late:
+            for route in held:
+                route.continue_()
+            page.wait_for_function("document.querySelectorAll('main [data-slot=card] a[data-slot=item]').length === 6")
+        field.press("Enter")
+        there(page, "/blog/mdp-bo#section-what-is-reinforcement-learning", f"Enter on RL {'after' if late else 'before'} the model")
+        view.close()
+
+    lost = True
+    page, field, rows = start("/")
+    field.press_sequentially("how does xgboost work")
+    page.get_by_text("title matches only").wait_for()
+    check("XGBoost" in rows.first.inner_text(), f"without the model the first title is {rows.first.inner_text()!r}")
+    view.shoot(page, "search-lost")
+    field.press("Enter")
+    there(page, "/blog/xgboost", "Enter without the model")
+    view.close()
+
+    # A result that names a section opens there, and a post's own title opens the
+    # post at its start, whether the model is on its way, here or lost.
+    named = (
+        ("The Process", "§ The Process", "/blog/prime-spiral#section-the-process"),
+        ("Linear Regression", None, "/blog/linear-regression"),
+    )
+    for state in ("loading", "ready", "lost"):
+        lost = state == "lost"
+        for words, label, target in named:
+            for how in ("Enter", "a click"):
+                page, field, rows = start("/")
+                field.press_sequentially(words)
+                rows.first.wait_for()
+                if state == "ready":
+                    for route in held:
+                        route.continue_()
+                    page.wait_for_function("document.querySelectorAll('main [data-slot=card] a[data-slot=item]').length === 6")
+                elif lost:
+                    page.get_by_text("title matches only").wait_for()
+                what = f"{how} on {words!r} with the model {state}"
+                text = " ".join(rows.first.inner_text().split())
+                check(label in text if label else "§" not in text, f"{what}: the first row says {text!r}")
+                if how == "Enter":
+                    field.press("Enter")
+                elif view.touch:
+                    rows.first.tap()
+                else:
+                    rows.first.click()
+                there(page, target, what)
+                view.close()
+
+    lost = False
+    # In the lab, Enter and the preview's link agree on where a result leads.
+    read = "aside article a"
+    for words, label, target in named:
+        for how in ("Enter", "the preview"):
+            page, field, rows = start("/lab/latent")
+            field.press_sequentially(words)
+            rows.first.wait_for()
+            what = f"{how} on {words!r} in the lab"
+            text = rows.first.inner_text()
+            check(("The Process" in text) if label else ("Introduction" not in text), f"{what}: the first row says {text!r}")
+            if how == "Enter":
+                field.press("Enter")
+            else:
+                rows.first.click()
+                page.locator(read).wait_for()
+                check(page.url.endswith("/lab/latent"), f"{what} went to {page.url}")
+                check(page.locator("aside article").evaluate("(e) => e === document.activeElement"), f"{what} isn't focused")
+                check(page.locator("aside article").get_by_text("§").count() == (1 if label else 0), f"{what} names the wrong place")
+                page.locator(read).click()
+            there(page, target, what)
+            view.close()
+
+    # Choosing that same section in the index, or a neighbour, opens the section
+    # even after a result that led to the start of the post.
+    page, field, rows = start("/lab/latent")
+    field.press_sequentially("Linear Regression")
+    rows.first.wait_for()
+    rows.first.click()
+    neighbour = page.locator("aside section li button").first
+    name = neighbour.locator("span.block").last.inner_text()
+    neighbour.click()
+    page.wait_for_function("(old) => !document.querySelector('aside article h2').textContent.includes(old)", arg="Linear Regression")
+    href = page.locator(read).get_attribute("href")
+    check(("#section-" in href) == ("·" in name), f"the neighbour {name!r} leads to {href}")
+    page.get_by_label("Close this section").click()
+    field.fill("")
+    page.locator("aside [data-slot=accordion-trigger]", has_text=re.compile("^Linear Regression$")).click()
+    page.locator("aside [data-slot=accordion-content] button", has_text="Introduction").first.click()
+    page.locator(read).click()
+    there(page, "/blog/linear-regression#section-introduction", "a section chosen in the lab's index")
+    view.close()
+
+
+    page, field, rows = start("/lab/latent")
+    field.press_sequentially("regression")
+    rows.first.wait_for()
+    check("Linear Regression" in rows.first.inner_text(), f"the lab's first title is {rows.first.inner_text()!r}")
+    before = rows.count()
+    view.shoot(page, "lab-titles")
+    rows.first.focus()
+    for route in held:
+        route.continue_()
+    page.wait_for_function("(n) => document.querySelectorAll('aside li button').length > n", arg=before)
+    check(rows.first.evaluate("(e) => e === document.activeElement"), "in the lab, the model took the focus off a title")
+    check(rows.count() == 6, f"the lab has {rows.count()} results")
+    view.shoot(page, "lab-ready")
+    view.close()
+
+    # Reading the lab's index is a newer choice than a search still loading, so
+    # late results must not take the index, the section or the focus away.
+    late = "bellman equation value function"
+    for keyboard in (False, True):
+        page, field, rows = start("/lab/latent")
+        field.press_sequentially(late)
+        field.press("Enter")
+        page.get_by_text("opening the best match").wait_for()
+        title = page.locator("aside [data-slot=accordion-trigger]").first
+
+        def use(target):
+            if keyboard:
+                target.focus()
+                page.keyboard.press("Enter")
+            else:
+                # On the words, not beside them. Safari drops a click when the
+                # text under it is replaced before the button comes up.
+                target.click(position={"x": 12, "y": 18})
+
+        use(title)
+        check(field.input_value() == "", "opening a title in the lab left the search waiting")
+        section = page.locator("aside [data-slot=accordion-content] button").first
+        use(section)
+        close = page.get_by_label("Close this section")
+        close.wait_for()
+        for route in held:
+            route.continue_()
+        page.wait_for_timeout(1500)
+        check(page.url.endswith("/lab/latent"), f"a search given up went to {page.url}")
+        check(close.is_visible(), "late results closed the section")
+        check(page.locator("aside article").evaluate("(e) => e === document.activeElement"), "late results took the focus off the section")
+        close.click()
+        check(title.get_attribute("aria-expanded") == "true", "closing the section folded its title")
+        check(section.evaluate("(e) => e === document.activeElement"), "closing the section lost its place in the index")
+        # The model did arrive, and still answers the next search.
+        field.fill(late)
+        page.get_by_text("Closest to").wait_for()
+        check(rows.count() == 6, f"the next lab search has {rows.count()} results")
+        view.close()
+
+    # Only passing through the index is not a choice. The results take its
+    # place, and the focus goes to the first of them.
+    for words, fails in ((late, False), ("how does xgboost work", True)):
+        page, field, rows = start("/lab/latent")
+        field.press_sequentially(words)
+        page.locator("aside [data-slot=accordion-trigger]").first.focus()
+        for route in held:
+            route.abort() if fails else route.continue_()
+        page.get_by_text("Closest to").wait_for()
+        what = f"{'title matches' if fails else 'results'} that replaced the index"
+        check(field.input_value() == words, f"{what} cleared the search")
+        check(rows.first.evaluate("(e) => e === document.activeElement"), f"{what} dropped the focus")
+        view.close()
+
+    def arrive(fails=False, wait=600):
+        """Lets the model through, or loses it, and gives the page time to use it."""
+        for _ in range(250):
+            if held:
+                break
+            page.wait_for_timeout(20)
+        with page.expect_event("requestfailed" if fails else "requestfinished", lambda r: "search-model.bin" in r.url):
+            for route in held:
+                route.abort() if fails else route.continue_()
+        page.wait_for_timeout(wait)
+
+    # Enter waits for whatever the search settles on, even without the model.
+    words = "how does xgboost work"
+    for url in ("/", "/lab/latent"):
+        page, field, rows = start(url)
+        field.press_sequentially(words)
+        field.press("Enter")
+        page.get_by_text("opening the best match").wait_for()
+        arrive(fails=True)
+        there(page, "/blog/xgboost", f"Enter on {url} before the model failed")
+        view.close()
+    # Changing the words, clearing them or leaving the box takes that Enter back.
+    for how, cancel in (
+        ("typing", lambda: field.press_sequentially("s")),
+        ("Escape", lambda: field.press("Escape")),
+        ("leaving", lambda: field.blur()),
+    ):
+        page, field, rows = start("/")
+        before = page.url
+        field.press_sequentially(words)
+        field.press("Enter")
+        page.get_by_text("opening the best match").wait_for()
+        cancel()
+        page.get_by_text("opening the best match").wait_for(state="detached")
+        arrive(fails=True)
+        check(page.url == before, f"{how} didn't take Enter back, which went to {page.url}")
+        if how != "Escape":
+            page.get_by_text("title matches only").wait_for()
+            check("XGBoost" in rows.first.inner_text(), f"{how} left {rows.first.inner_text()!r} first")
+        view.close()
+
+    # The model can land, or fail, between a press on the index and its release.
+    # The press still does what it would have done, and the focus follows it.
+    closest = lambda: page.get_by_text("Closest to")
+
+    def pressing(part, words):
+        """The lab with a search waiting, and where to press on part of its index."""
+        page, field, rows = start("/lab/latent")
+        title = page.locator("aside [data-slot=accordion-trigger]").first
+        section = page.locator("aside [data-slot=accordion-content] button").first
+        if part == "section":
+            title.click()
+            section.wait_for()
+            page.wait_for_timeout(400)
+        # All at once. Half of these words would match a title and hide the index.
+        field.fill(words)
+        field.press("Enter")
+        page.get_by_text("opening the best match").wait_for()
+        target = section if part == "section" else title
+        target.scroll_into_view_if_needed()
+        view.settle()
+        box = target.bounding_box()
+        return page, field, rows, title, target, (box["x"] + 12, box["y"] + 18)
+
+    for part in ("title", "section"):
+        for how in ("mouse", "Space"):
+            for fails in (False, True):
+                page, field, rows, title, target, spot = pressing(part, words if fails else late)
+                what = f"{how} held on a {part} while the model {'failed' if fails else 'arrived'}"
+                if how == "mouse":
+                    page.mouse.move(*spot)
+                    page.mouse.down()
+                else:
+                    target.focus()
+                    page.keyboard.down("Space")
+                arrive(fails)
+                check(target.is_visible() and closest().count() == 0, f"{what}: results replaced the index")
+                page.mouse.up() if how == "mouse" else page.keyboard.up("Space")
+                if part == "section":
+                    page.get_by_label("Close this section").wait_for()
+                    check(page.locator("aside article").evaluate("(e) => e === document.activeElement"), f"{what}: the section has no focus")
+                    page.wait_for_timeout(500)
+                    page.get_by_label("Close this section").click()
+                else:
+                    page.wait_for_timeout(500)
+                check(target.evaluate("(e) => e === document.activeElement"), f"{what}: the {part} lost the focus")
+                check(title.get_attribute("aria-expanded") == "true", f"{what}: the title is folded")
+                check(field.input_value() == "" and closest().count() == 0, f"{what}: the search came back")
+                check(page.url.endswith("/lab/latent"), f"{what} went to {page.url}")
+                view.close()
+
+    # A press that never becomes a click chooses nothing, so the search goes on.
+    ends = ["dragged off", "canceled", "right button"]
+    if view.touch and view.browser == "chrome":
+        ends.append("scrolled")
+    for end in ends:
+        page, field, rows, title, target, spot = pressing("title", late)
+        # So that the Enter still waiting doesn't open a post.
+        field.blur()
+        if end == "dragged off":
+            page.mouse.move(*spot)
+            page.mouse.down()
+            arrive()
+            check(closest().count() == 0, "results replaced the index under a press")
+            page.mouse.move(1, 1)
+            page.mouse.up()
+        elif end == "canceled":
+            pointer = {"pointerId": 7, "isPrimary": True, "button": 0, "bubbles": True}
+            target.dispatch_event("pointerdown", pointer)
+            arrive()
+            check(closest().count() == 0, "results replaced the index under a finger")
+            target.dispatch_event("pointercancel", pointer)
+        elif end == "right button":
+            page.mouse.move(*spot)
+            page.mouse.down(button="right")
+            arrive()
+        else:
+            hand = Hand(page)
+            hand.down(0, *spot)
+            hand.move({0: (0, -120)})
+            arrive()
+        closest().wait_for()
+        check(field.input_value() == late, f"a press that was {end} cleared the search")
+        check(rows.count() == 6, f"a press that was {end} left {rows.count()} results")
+        if end == "right button":
+            page.mouse.up(button="right")
+        elif end == "scrolled":
+            hand.up(0)
+        page.wait_for_timeout(400)
+        check(page.url.endswith("/lab/latent"), f"a press that was {end} went to {page.url}")
+        check(closest().count() == 1 and page.get_by_label("Close this section").count() == 0, f"a press that was {end} chose something")
+        view.close()
+
+    # The same with a real finger, while the box still has the focus and Enter
+    # still waits. Nothing here blurs the box, because a finger that scrolls
+    # doesn't either.
+    if not view.touch or view.browser != "chrome":
+        return
+    on_screen = "(e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.bottom > 0 && b.top < innerHeight }"
+    # Shorter than the half second that makes a touch a long press.
+    brief = 150
+
+    for part in ("title", "section"):
+        for fails in (False, True):
+            page, field, rows, title, target, spot = pressing(part, words if fails else late)
+            what = f"a finger held on a {part} while the model {'failed' if fails else 'arrived'}"
+            name = title.inner_text()
+            hand = Hand(page)
+            began = page.evaluate("performance.now()")
+            hand.down(0, *spot)
+            arrive(fails, brief)
+            check(target.is_visible() and closest().count() == 0, f"{what}: results replaced the index")
+            hand.up(0)
+            what += f" ({page.evaluate('performance.now()') - began:.0f} ms)"
+            if part == "section":
+                article = page.locator("aside article")
+                article.wait_for()
+                check(article.get_attribute("aria-label").startswith(name), f"{what}: opened {article.get_attribute('aria-label')!r}, not {name!r}")
+                check(article.evaluate("(e) => e === document.activeElement"), f"{what}: the section has no focus")
+                page.wait_for_timeout(1000)
+                check(article.evaluate(on_screen), f"{what}: the section is off the screen")
+                page.get_by_label("Close this section").tap()
+            else:
+                page.wait_for_timeout(500)
+            check(title.get_attribute("aria-expanded") == "true", f"{what}: the title is folded")
+            check(target.evaluate("(e) => e === document.activeElement"), f"{what}: the {part} lost the focus")
+            check(target.evaluate(on_screen), f"{what}: the {part} is off the screen")
+            check(field.input_value() == "" and closest().count() == 0, f"{what}: the search came back")
+            check(page.url.endswith("/lab/latent"), f"{what} went to {page.url}")
+            view.close()
+
+    # Touching the index is a newer choice than that Enter, even when the touch
+    # turns into a scroll or is taken away. It mustn't open a post, but the
+    # search is still there and shows its results.
+    for how in ("scroll, then the model", "the model, then a scroll", "the model, then a cancel"):
+        page, field, rows, title, target, spot = pressing("title", late)
+        hand = Hand(page)
+        top = page.evaluate("scrollY")
+        hand.down(0, *spot)
+        if how == "scroll, then the model":
+            hand.move({0: (0, -120)})
+            check(page.evaluate("scrollY") > top, f"{how}: the finger didn't scroll the page")
+            arrive()
+        else:
+            arrive(wait=brief)
+            check(closest().count() == 0 and page.url.endswith("/lab/latent"), f"{how}: the page changed under a finger")
+            if how == "the model, then a scroll":
+                hand.move({0: (0, -120)})
+            else:
+                hand.cdp.send("Input.dispatchTouchEvent", {"type": "touchCancel", "touchPoints": []})
+        if how != "the model, then a cancel":
+            hand.up(0)
+        page.wait_for_timeout(1000)
+        stayed = page.url.endswith("/lab/latent")
+        check(stayed, f"{how}: the waiting Enter went to {page.url}")
+        if stayed:
+            closest().wait_for()
+            check(field.input_value() == late, f"{how}: the search is {field.input_value()!r}")
+            check(rows.count() == 6, f"{how}: the search has {rows.count()} results")
+            check(page.get_by_label("Close this section").count() == 0, f"{how}: a section opened")
         view.close()
 
 
@@ -1131,7 +1622,7 @@ def commands(view):
     view.close()
 
 
-GROUPS = (probability, moments, forecasts, shots, schedule, performance, maps, menu, commands)
+GROUPS = (probability, moments, forecasts, shots, schedule, performance, maps, map_search, menu, commands)
 
 
 def run(job):

@@ -1,5 +1,6 @@
 import { ArrowRight, RotateCcw, Search, X } from "lucide-react";
 import {
+	memo,
 	type ReactNode,
 	useCallback,
 	useEffect,
@@ -40,6 +41,14 @@ import {
 import { LatentSpace } from "@/features/latent/components/latent-space";
 import { TopicDot } from "@/features/latent/components/topic-dot";
 import { TopicIndex } from "@/features/latent/components/topic-index";
+import { useAfterPress } from "@/features/latent/hooks/use-after-press";
+import {
+	hrefFor,
+	mergeResults,
+	sectionHref,
+	type TitleMatch,
+	titleMatcher,
+} from "@/features/latent/utils/title-match";
 import { fmtDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { MarkdownText } from "@/registry/markdown-text";
@@ -63,6 +72,12 @@ function highlightFor(result: SearchResult): Float32Array {
 			Math.max(0, (scores[i] - (top - LIGHT_BAND)) / (LIGHT_BAND / 2)),
 		);
 	return w;
+}
+
+/** The same light for title matches, until the model can score every section. */
+function highlightTitles(layout: LatentLayout, hits: TitleMatch[]) {
+	const docs = new Set(hits.map((h) => h.doc));
+	return Float32Array.from(layout.chunks, (c) => (docs.has(c.doc) ? 1 : 0));
 }
 
 /** Layout and t-SNE trajectory, loaded once per session. */
@@ -138,42 +153,95 @@ export function LatentExplorer({
 	const replayRef = useRef<HTMLButtonElement>(null);
 	const [replayKey, setReplayKey] = useState(0);
 	const [selected, setSelected] = useState<number | null>(null);
+	// Whether the reader chose that section, or a result that names only a post.
+	const [bySection, setBySection] = useState(true);
+	const select = useCallback((chunk: number, section = true) => {
+		setSelected(chunk);
+		setBySection(section);
+	}, []);
 	const paneRef = useRef<HTMLElement>(null);
 	const returnTo = useRef<HTMLButtonElement | null>(null);
+	const listRef = useRef<HTMLDivElement>(null);
+	const indexRef = useRef<HTMLDivElement>(null);
+	const refocus = useRef(false);
 
 	const [query, setQuery] = useState("");
 	const [engine, setEngine] = useState<LatentSearch | null>(null);
 	const [engineState, setEngineState] = useState<
 		"idle" | "loading" | "ready" | "failed"
 	>("idle");
-	const [searchTerm, setSearchTerm] = useState("");
-	const result = useMemo(
-		() => (searchTerm && engine ? engine.search(searchTerm, 6) : null),
-		[searchTerm, engine],
+	const term = query.trim();
+	const matchTitles = useMemo(
+		() => (layout ? titleMatcher(layout) : null),
+		[layout],
 	);
+	const titles = useMemo(
+		() =>
+			term && matchTitles ? matchTitles(term, engineState === "failed") : [],
+		[term, matchTitles, engineState],
+	);
+	const result = useMemo(
+		() => (term && engine ? engine.search(term) : null),
+		[term, engine],
+	);
+	const hits = useMemo(
+		() => mergeResults(titles, result?.docs, engineState === "failed"),
+		[titles, result, engineState],
+	);
+	// Enter pressed before there was anything to open.
+	const [waiting, setWaiting] = useState(false);
+	// Touching the index is a newer choice than that Enter. A finger that only
+	// scrolls doesn't take the focus from the search box, which would cancel it.
+	const forgetEnter = useCallback(() => setWaiting(false), []);
+	const afterPress = useAfterPress(indexRef, forgetEnter);
 
-	// the search model is ~4 MB, so fetch it only once someone starts to search
-	const wakeSearch = useCallback(() => {
-		if (engineState !== "idle") return;
+	// The search model is ~4 MB, so fetch it only once someone types. After a
+	// failure, the next new search tries again.
+	function search(next: string) {
+		setQuery(next);
+		setWaiting(false);
+		if (!next.trim()) return;
+		if (engineState !== "idle" && (engineState !== "failed" || term)) return;
 		setEngineState("loading");
+		const settle = (state: "ready" | "failed") => {
+			// Someone who tabbed on from the search box may be in the index
+			// that the results replace.
+			refocus.current = Boolean(
+				indexRef.current?.contains(document.activeElement),
+			);
+			setEngineState(state);
+		};
 		loadSearch()
-			.then((s) => {
-				setEngine(s);
-				setEngineState("ready");
-			})
-			.catch(() => setEngineState("failed"));
+			// Results replace the index, so let a press on it become a click first.
+			.then(
+				(s) =>
+					afterPress(() => {
+						setEngine(s);
+						settle("ready");
+					}),
+				() => afterPress(() => settle("failed")),
+			);
+	}
+
+	useLayoutEffect(() => {
+		if (!refocus.current || engineState === "loading") return;
+		refocus.current = false;
+		// Still there if the search found nothing, or was cleared.
+		if (indexRef.current) return;
+		listRef.current?.querySelector("button")?.focus();
 	}, [engineState]);
 
+	// Opening something in the index is a newer choice than a search still
+	// waiting for the model, whose results would replace the index.
+	function browseIndex() {
+		if (term && engineState === "loading") search("");
+	}
+
 	useEffect(() => {
-		if (!engine) return;
-		const q = query.trim();
-		if (!q) {
-			setSearchTerm("");
-			return;
-		}
-		const t = window.setTimeout(() => setSearchTerm(q), 90);
-		return () => window.clearTimeout(t);
-	}, [engine, query]);
+		if (!waiting || !layout || engineState === "loading") return;
+		setWaiting(false);
+		if (hits.length) navigate(hrefFor(layout, hits[0]));
+	}, [waiting, layout, engineState, hits, navigate]);
 
 	const neighbours = useMemo(() => {
 		const m = new Map<number, number[]>();
@@ -191,22 +259,28 @@ export function LatentExplorer({
 			w[selected] = 1;
 			return w;
 		}
-		return result ? highlightFor(result) : null;
-	}, [panel, selected, layout, neighbours, result]);
+		if (result) return highlightFor(result);
+		return layout && hits.length ? highlightTitles(layout, hits) : null;
+	}, [panel, selected, layout, neighbours, result, hits]);
 
 	const onUnsupported = useCallback(() => setUnsupported(true), []);
 	const open = useCallback(
 		(chunk: number) => {
 			if (!layout) return;
-			if (panel || inline) setSelected(chunk);
-			else navigate(layout.docs[layout.chunks[chunk].doc].href);
+			setWaiting(false);
+			if (panel || inline) select(chunk);
+			else navigate(sectionHref(layout, chunk));
 		},
-		[layout, navigate, panel, inline],
+		[layout, navigate, panel, inline, select],
 	);
 
-	function openFromList(chunk: number, button: HTMLButtonElement) {
+	function openFromList(
+		chunk: number,
+		button: HTMLButtonElement,
+		section?: boolean,
+	) {
 		returnTo.current = button;
-		setSelected(chunk);
+		select(chunk, section);
 	}
 
 	// Keep the source list mounted so Close can restore the exact row and
@@ -267,29 +341,33 @@ export function LatentExplorer({
 		/>
 	);
 
-	const searchStatus =
-		engineState === "loading" ? (
-			<>
-				<Spinner />
-				loading model…
-			</>
-		) : engineState === "failed" ? (
+	const listed = !panel && hits.length > 0;
+	const searchStatus = !term ? null : engineState === "loading" ? (
+		<>
+			<Spinner />
+			{waiting
+				? "opening the best match…"
+				: hits.length
+					? "finding related sections…"
+					: "loading model…"}
+		</>
+	) : engineState === "failed" ? (
+		hits.length ? (
+			"showing title matches only"
+		) : (
 			"search didn’t load, pick a topic below"
-		) : engineState === "ready" &&
-			searchTerm &&
-			searchTerm === query.trim() &&
-			!result ? (
-			"nothing close, try “PPO” or “knots”"
-		) : null;
+		)
+	) : !hits.length ? (
+		"nothing close, try “PPO” or “knots”"
+	) : null;
 
 	const searchField = layout && (
 		<form
 			className={cn("pointer-events-auto w-full", !inline && "max-w-md")}
 			onSubmit={(e) => {
 				e.preventDefault();
-				const q = query.trim();
-				const top = q && engine ? engine.search(q, 1)?.docs[0] : null;
-				if (top) navigate(layout.docs[top.doc].href);
+				if (hits.length) navigate(hrefFor(layout, hits[0]));
+				else if (term && engineState === "loading") setWaiting(true);
 			}}
 		>
 			<InputGroup
@@ -307,17 +385,15 @@ export function LatentExplorer({
 				<InputGroupInput
 					type="search"
 					value={query}
-					onFocus={wakeSearch}
-					onPointerEnter={wakeSearch}
 					onChange={(e) => {
-						wakeSearch();
-						setQuery(e.target.value);
+						search(e.target.value);
 						returnTo.current = null;
 						setSelected(null);
 					}}
 					onKeyDown={(e) => {
-						if (e.key === "Escape") setQuery("");
+						if (e.key === "Escape") search("");
 					}}
+					onBlur={() => setWaiting(false)}
 					placeholder={
 						inline
 							? "Search by meaning"
@@ -327,19 +403,41 @@ export function LatentExplorer({
 				/>
 				{!inline && (
 					<InputGroupAddon align="inline-end" className="text-xs">
-						{searchStatus}
+						<span role="status" className="flex items-center gap-2">
+							{!listed && searchStatus}
+						</span>
 					</InputGroupAddon>
 				)}
 			</InputGroup>
-			{inline && (
-				<div
-					role="status"
-					className="flex items-center gap-1.5 text-sm text-muted-foreground not-empty:mt-2"
-				>
-					{searchStatus}
-				</div>
-			)}
 		</form>
+	);
+
+	const status = (
+		<p
+			role="status"
+			className="flex items-center gap-1.5 text-sm text-muted-foreground"
+		>
+			{searchStatus}
+		</p>
+	);
+
+	const results = layout && (
+		<Card size="flush" className="pointer-events-auto min-h-60 py-1">
+			<ItemGroup>
+				{hits.map((hit, rank) => (
+					<ResultRow
+						key={hit.doc}
+						layout={layout}
+						doc={hit.doc}
+						chunk={hit.chunk}
+						section={hit.section}
+						first={rank === 0}
+					/>
+				))}
+			</ItemGroup>
+			{/* No height once it is empty, so that new rows push nothing down. */}
+			<div className={cn("px-3", searchStatus && "py-1.5")}>{status}</div>
+		</Card>
 	);
 
 	const replay = (
@@ -395,39 +493,44 @@ export function LatentExplorer({
 								<SelectedSection
 									layout={layout}
 									chunk={selected}
+									section={bySection}
 									neighbours={nearestElsewhere(layout, selected, neighbours)}
-									onSelect={setSelected}
+									onSelect={select}
 									onClose={() => setSelected(null)}
 								/>
 							</div>
 						)}
 						<div
-							key={result ? `results-${searchTerm}` : "index"}
+							ref={listRef}
+							key={hits.length ? `results-${term}` : "index"}
 							hidden={selected !== null}
-							className="min-h-0 flex-1 overflow-y-auto lg:pr-1"
+							className="min-h-96 flex-1 overflow-y-auto lg:min-h-0 lg:pr-1"
 						>
-							{result ? (
-								<PaneSection label={`Closest to “${searchTerm}”`}>
+							{hits.length ? (
+								<PaneSection label={`Closest to “${term}”`}>
 									<ChunkRows
 										layout={layout}
-										chunks={result.docs.map((h) => h.chunk)}
+										rows={hits}
 										onSelect={openFromList}
 									/>
 								</PaneSection>
 							) : (
-								<TopicIndex
-									layout={layout}
-									topic={topic}
-									onSelect={openFromList}
-									onTopic={
-										unsupported
-											? undefined
-											: (t) => {
-													setQuery("");
-													setTopic(t);
-												}
-									}
-								/>
+								<div ref={indexRef}>
+									<TopicIndex
+										layout={layout}
+										topic={topic}
+										onBrowse={browseIndex}
+										onSelect={openFromList}
+										onTopic={
+											unsupported
+												? undefined
+												: (t) => {
+														search("");
+														setTopic(t);
+													}
+										}
+									/>
+								</div>
 							)}
 						</div>
 					</aside>
@@ -466,9 +569,10 @@ export function LatentExplorer({
 								<SelectedSection
 									layout={layout}
 									chunk={selected}
+									section={bySection}
 									heading="h3"
 									neighbours={[]}
-									onSelect={setSelected}
+									onSelect={select}
 									onClose={() => {
 										setSelected(null);
 										replayRef.current?.focus();
@@ -508,51 +612,23 @@ export function LatentExplorer({
 								: cn("flex flex-col gap-2", contentClassName)
 						}
 					>
-						{inline && searchField}
-						{result && (
-							<Card size="flush" className="pointer-events-auto max-w-md py-1">
-								<ItemGroup>
-									{result.docs.map((hit, rank) => {
-										const doc = layout.docs[hit.doc];
-										const heading = layout.chunks[hit.chunk].heading;
-										return (
-											<Item
-												key={hit.doc}
-												asChild
-												size="sm"
-												className={cn(
-													"flex-nowrap rounded-none px-3 py-1.5",
-													rank === 0 && "bg-muted/60",
-												)}
-											>
-												<RouterLink to={doc.href}>
-													<ItemMedia>
-														<TopicDot topic={doc.topic} />
-													</ItemMedia>
-													<ItemContent className="min-w-0">
-														<ItemTitle className="block w-full truncate font-normal">
-															<MarkdownText content={doc.title} />
-														</ItemTitle>
-													</ItemContent>
-													<ItemActions className="max-w-[45%] truncate text-xs text-muted-foreground">
-														<span className="truncate">
-															{heading ? (
-																<>
-																	§ <MarkdownText content={heading} />
-																</>
-															) : (
-																doc.kind
-															)}
-														</span>
-													</ItemActions>
-												</RouterLink>
-											</Item>
-										);
-									})}
-								</ItemGroup>
-							</Card>
-						)}
-						{!inline && searchField}
+						{/* Results sit apart from the controls, at their full height
+						    from the first one, so that later ones move nothing. */}
+						<div className="relative">
+							{searchField}
+							{inline
+								? term && (
+										<div className="mt-3 min-h-60">
+											{listed && results}
+											{!listed && status}
+										</div>
+									)
+								: listed && (
+										<div className="absolute bottom-full mb-2 w-full max-w-md">
+											{results}
+										</div>
+									)}
+						</div>
 						<div className="pointer-events-auto flex flex-wrap items-center gap-1.5">
 							<ToggleGroup
 								type="single"
@@ -562,7 +638,7 @@ export function LatentExplorer({
 								aria-label="Highlight a topic"
 								value={topic === null ? "" : String(topic)}
 								onValueChange={(v) => {
-									setQuery("");
+									search("");
 									setSelected(null);
 									setTopic(v === "" ? null : Number(v));
 								}}
@@ -591,6 +667,58 @@ export function LatentExplorer({
 		</div>
 	);
 }
+
+/** Kept between keystrokes, as parsing the maths in a title is slow. */
+const ResultRow = memo(function ResultRow({
+	layout,
+	doc: index,
+	chunk,
+	section,
+	first,
+}: {
+	layout: LatentLayout;
+	doc: number;
+	chunk: number;
+	/** Whether to name the section and open there, not at the post's start. */
+	section: boolean;
+	/** The one Enter opens. */
+	first: boolean;
+}) {
+	const doc = layout.docs[index];
+	const heading = section && layout.chunks[chunk].heading;
+	return (
+		<Item
+			asChild
+			size="sm"
+			className={cn(
+				"flex-nowrap rounded-none px-3 py-1.5",
+				first && "bg-muted/60",
+			)}
+		>
+			<RouterLink to={hrefFor(layout, { doc: index, chunk, section })}>
+				<ItemMedia>
+					<TopicDot topic={doc.topic} />
+				</ItemMedia>
+				<ItemContent className="min-w-0">
+					<ItemTitle className="block w-full truncate font-normal">
+						<MarkdownText content={doc.title} />
+					</ItemTitle>
+				</ItemContent>
+				<ItemActions className="max-w-[45%] truncate text-xs text-muted-foreground">
+					<span className="truncate">
+						{heading ? (
+							<>
+								§ <MarkdownText content={heading} />
+							</>
+						) : (
+							doc.kind
+						)}
+					</span>
+				</ItemActions>
+			</RouterLink>
+		</Item>
+	);
+});
 
 /** Neighbours of a section in other posts, one (the closest-listed) per post. */
 function nearestElsewhere(
@@ -628,23 +756,27 @@ function PaneSection({
 /** Sections as rows: topic dot, title, then the section heading in Pencil. */
 function ChunkRows({
 	layout,
-	chunks,
+	rows,
 	onSelect,
 }: {
 	layout: LatentLayout;
-	chunks: number[];
-	onSelect: (chunk: number, button: HTMLButtonElement) => void;
+	rows: Pick<TitleMatch, "chunk" | "section">[];
+	onSelect: (
+		chunk: number,
+		button: HTMLButtonElement,
+		section: boolean,
+	) => void;
 }) {
 	return (
 		<ul className="divide-y border-y">
-			{chunks.map((c) => {
+			{rows.map(({ chunk: c, section }) => {
 				const chunk = layout.chunks[c];
 				const doc = layout.docs[chunk.doc];
 				return (
 					<li key={c}>
 						<button
 							type="button"
-							onClick={(event) => onSelect(c, event.currentTarget)}
+							onClick={(event) => onSelect(c, event.currentTarget, section)}
 							className="-mx-2 flex w-[calc(100%+1rem)] items-baseline gap-2.5 rounded-md px-2 py-2 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
 						>
 							<TopicDot topic={doc.topic} className="translate-y-[-1px]" />
@@ -654,7 +786,7 @@ function ChunkRows({
 								</span>
 								<span className="block text-xs text-muted-foreground">
 									{KIND[doc.kind]}
-									{chunk.heading && (
+									{section && chunk.heading && (
 										<>
 											{" · "}
 											<MarkdownText content={chunk.heading} />
@@ -675,6 +807,7 @@ function SelectedSection({
 	heading: Heading = "h2",
 	layout,
 	chunk,
+	section,
 	neighbours,
 	onSelect,
 	onClose,
@@ -682,18 +815,21 @@ function SelectedSection({
 	heading?: "h2" | "h3";
 	layout: LatentLayout;
 	chunk: number;
+	/** Whether to name the section and open there, not at the post's start. */
+	section: boolean;
 	neighbours: number[];
 	onSelect: (chunk: number) => void;
 	onClose: () => void;
 }) {
 	const c = layout.chunks[chunk];
 	const doc = layout.docs[c.doc];
+	const name = section && c.heading;
 	return (
 		<div className="space-y-6">
 			<article
 				className="space-y-3 focus:not-focus-visible:outline-none"
 				tabIndex={-1}
-				aria-label={[doc.title, c.heading].filter(Boolean).join(" · ")}
+				aria-label={[doc.title, name].filter(Boolean).join(" · ")}
 			>
 				<div className="flex items-start justify-between gap-3">
 					<p className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -714,16 +850,16 @@ function SelectedSection({
 				<Heading className="font-serif text-2xl italic leading-tight text-balance">
 					<MarkdownText content={doc.title} />
 				</Heading>
-				{c.heading && (
+				{name && (
 					<p className="text-sm text-muted-foreground">
-						§ <MarkdownText content={c.heading} />
+						§ <MarkdownText content={name} />
 					</p>
 				)}
 				<p className="text-base leading-relaxed">
 					<MarkdownText content={c.snippet} />
 				</p>
 				<Button asChild variant="outline" size="sm">
-					<RouterLink to={doc.href}>
+					<RouterLink to={hrefFor(layout, { doc: c.doc, chunk, section })}>
 						Read the {KIND[doc.kind].toLowerCase()}
 						<ArrowRight />
 					</RouterLink>
@@ -731,7 +867,11 @@ function SelectedSection({
 			</article>
 			{neighbours.length > 0 && (
 				<PaneSection label="Nearest on the map">
-					<ChunkRows layout={layout} chunks={neighbours} onSelect={onSelect} />
+					<ChunkRows
+						layout={layout}
+						rows={neighbours.map((n) => ({ chunk: n, section: true }))}
+						onSelect={(n) => onSelect(n)}
+					/>
 				</PaneSection>
 			)}
 		</div>

@@ -38,6 +38,7 @@ import type { KdeView } from "@/registry/kde/kde";
 import type { LinearView } from "@/registry/linear/linear";
 import type { MleView } from "@/registry/mle/mle";
 import type { OptimizationView } from "@/registry/optimization/optimization";
+import { rehypeHeadingIds } from "@/registry/rehype-heading-ids";
 import { rehypeDisplayMath, rehypeMath } from "@/registry/rehype-math";
 import type { SelectionView } from "@/registry/selection/selection";
 import { SidewaysScroll } from "@/registry/sideways-scroll";
@@ -601,9 +602,21 @@ const markdownComponents: Components & {
 			/>
 		);
 	},
-	h2: ({ children }) => <h2 className="mt-6 text-3xl italic">{children}</h2>,
-	h3: ({ children }) => <h3 className="mt-4 text-2xl italic">{children}</h3>,
-	h4: ({ children }) => <h4 className="mt-3 text-xl italic">{children}</h4>,
+	h2: ({ children, id }) => (
+		<h2 id={id} className="mt-6 text-3xl italic">
+			{children}
+		</h2>
+	),
+	h3: ({ children, id }) => (
+		<h3 id={id} className="mt-4 text-2xl italic">
+			{children}
+		</h3>
+	),
+	h4: ({ children, id }) => (
+		<h4 id={id} className="mt-3 text-xl italic">
+			{children}
+		</h4>
+	),
 	h5: ({ children }) => <h5 className="mt-2 font-medium">{children}</h5>,
 	figure: ({ children }) => (
 		<figure className="mx-auto w-full max-w-3xl space-y-4">{children}</figure>
@@ -783,7 +796,12 @@ export const Prose = memo(function Prose({ content }: { content: string }) {
 					remarkDirective,
 					remarkDirectiveTransformer,
 				]}
-				rehypePlugins={[rehypeRaw, rehypeMath, rehypeDisplayMath]}
+				rehypePlugins={[
+					rehypeRaw,
+					rehypeHeadingIds,
+					rehypeMath,
+					rehypeDisplayMath,
+				]}
 				components={markdownComponents}
 			>
 				{content}
