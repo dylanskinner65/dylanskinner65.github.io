@@ -814,9 +814,10 @@ FOCUSED = """() => {
 }"""
 
 
-# Viewport width and root font size. The last three are normal, and keep the
-# drawing beside its title and the pager and the footer's links on one line.
-REFLOW = ((320, 24), (320, 32), (360, 24), (320, 16), (768, 16), (1280, 16))
+# Viewport width and root font size. At 768 and 896px, large text also makes the
+# desktop's side padding large, so a wide screen has a narrow list. Normal text
+# keeps each drawing beside its title, and the pager and footer links on one line.
+REFLOW = ((320, 24), (320, 32), (360, 24), (768, 32), (896, 32), (320, 16), (640, 16), (768, 16), (1280, 16))
 # Body clips what runs off the side, so scrollWidth misses it. Measure the boxes
 # and the painted words instead. Hidden words have no place on the screen.
 BOUNDS = """() => {
@@ -833,43 +834,59 @@ BOUNDS = """() => {
   const name = (el) => el.textContent.trim().slice(0, 50);
   const middle = (el) => { const b = el.getBoundingClientRect(); return b.y + b.height / 2 };
   const level = (all) => Math.max(...all.map(middle)) - Math.min(...all.map(middle)) < 2;
-  const pager = [...document.querySelector('nav[aria-label=Pagination]').children];
-  const links = [...document.querySelectorAll('footer a')];
-  const rows = [...document.querySelectorAll('main li')].map((row) => ({
+  // Whether any painted word or box of one meets one of the other.
+  const meet = (some, others) => some.some((a) => others.some((b) =>
+    a.right > b.left + 0.5 && a.left < b.right - 0.5 && a.bottom > b.top + 0.5 && a.top < b.bottom - 0.5));
+  const box = (el) => el.getBoundingClientRect();
+  const pager = [...document.querySelector('nav[aria-label=Pagination]')?.children ?? []];
+  const links = [...document.querySelectorAll('footer a')], note = document.querySelector('footer p');
+  // Search also lists its suggestions, which have no title.
+  const rows = [...document.querySelectorAll('main li:has(h2)')].map((row) => ({
     title: row.querySelector('h2'), date: row.querySelector('time'), art: row.querySelector('svg[viewBox="0 0 88 72"]'),
+    about: row.querySelector('p'), extra: [...row.querySelectorAll('p + div > *')],
   }));
+  const texts = rows.flatMap((row) => [row.title, row.date, row.about, ...row.extra]);
   const drawn = rows.filter((row) => row.art);
-  const parts = [...pager, ...links, ...rows.flatMap((row) => [row.title, row.date, row.art])].filter(Boolean);
+  const parts = [...pager, note, ...links, ...texts, ...drawn.map((row) => row.art)];
   return {
     over: document.documentElement.scrollWidth - innerWidth,
     outside: parts.filter((el) => [el.getBoundingClientRect(), ...words(el)].some((b) => b.left < -0.5 || b.right > innerWidth + 0.5))
       .map((el) => name(el) || 'a drawing'),
-    covered: drawn.filter(({ title, date, art }) => {
-      const a = art.getBoundingClientRect();
-      return [title, date].flatMap(words).some((b) =>
-        b.right > a.left + 0.5 && b.left < a.right - 0.5 && b.bottom > a.top + 0.5 && b.top < a.bottom - 0.5);
-    }).map((row) => name(row.title)),
-    drawn: drawn.length,
+    // Words wider than the column they were given.
+    spilt: [note, ...links, ...texts].filter((el) => words(el).some((b) => b.left < box(el).left - 0.5 || b.right > box(el).right + 0.5)).map(name),
+    covered: drawn.filter(({ title, date, about, extra, art }) => meet([title, date, about, ...extra].flatMap(words), [box(art)]))
+      .map((row) => name(row.title)),
+    dated: rows.filter(({ title, date }) => meet(words(title), words(date))).map((row) => name(row.title)),
+    // Beside means right of the title and on one of its lines.
+    datedBeside: rows.filter(({ title, date }) => box(date).left >= box(title).right - 0.5 && box(date).top < box(title).bottom).length,
+    footerMeets: links.filter((link, i) => meet([box(link)], [...words(note), ...links.slice(i + 1).map(box)])).map(name),
+    rows: rows.length, drawn: drawn.length,
     beside: drawn.filter(({ title, art }) => {
       const a = art.getBoundingClientRect(), b = title.parentElement.getBoundingClientRect();
       return a.left >= b.right && a.top < b.bottom && a.bottom > b.top;
     }).length,
     pager: pager.map(name), links: links.map(name),
-    counterLines: new Set(words(pager[1]).map((b) => Math.round(b.top))).size,
+    counterLines: pager.length ? new Set(words(pager[1]).map((b) => Math.round(b.top))).size : 1,
     // Reading order: each part is right of the last one or on a later line.
     ordered: [pager, links].every((all) => all.slice(1).every((el, i) => {
       const a = all[i].getBoundingClientRect(), b = el.getBoundingClientRect();
       return b.left >= a.right || b.top >= a.bottom;
     })),
-    level: level(pager) && level(links),
+    level: (!pager.length || level(pager)) && level(links),
   };
 }"""
 
 
 def reflow(view):
-    """The blog list, its pager and the footer fit the screen at any text size."""
+    """The lists, the pager and the footer fit the screen at any text size."""
     check, page = view.check, view.page
-    for number, url in ((1, "/blog"), (2, "/blog?page=2")):
+    page.goto(view.base + "/blog")
+    count = page.get_by_role("navigation", name="Pagination").locator("[aria-live]").text_content()
+    last = int(count.split("/")[1])
+    blog = {f"/blog?page={number}" if number > 1 else "/blog": number for number in (1, 2, last)}
+    # The other lists have no drawings, and may have no pager.
+    for url in (*blog, "/projects", "/talks", "/search?q=learning"):
+        number = blog.get(url)
         page.goto(view.base + url)
         page.locator("main li h2").first.wait_for()
         steady(page)
@@ -884,18 +901,30 @@ def reflow(view):
             now = page.evaluate(BOUNDS)
             check(now["over"] <= 0, f"the page is {now['over']}px too wide {at}")
             check(not now["outside"], f"{now['outside']} leave the screen {at}")
-            check(now["drawn"], f"no row has a drawing {at}")
+            check(now["rows"], f"the list is empty {at}")
+            check(not now["spilt"], f"{now['spilt']} are wider than their columns {at}")
+            check(not now["dated"], f"the date covers {now['dated']} {at}")
+            check(not now["footerMeets"], f"{now['footerMeets']} cover other words in the footer {at}")
+            if number:
+                check(now["drawn"], f"no row has a drawing {at}")
             check(not now["covered"], f"the drawing covers {now['covered']} {at}")
             check(now["counterLines"] == 1, f"the page count is on {now['counterLines']} lines {at}")
-            check(re.fullmatch(rf"Previous page\|{number} / \d+\|Next page", "|".join(now["pager"])), f"the pager reads {now['pager']} {at}")
+            if number:
+                check("|".join(now["pager"]) == f"Previous page|{number} / {last}|Next page", f"the pager reads {now['pager']} {at}")
             check(now["links"] == ["Github", "LinkedIn", "Contact"], f"the footer links are {now['links']} {at}")
             check(now["ordered"], f"the pager or the footer is out of order {at}")
             if text == 16:
                 check(now["beside"] == now["drawn"], f"only {now['beside']} of {now['drawn']} drawings are beside their titles {at}")
                 check(now["level"], f"the pager or the footer's links wrap {at}")
+                beside = now["rows"] if width >= 640 else 0
+                check(now["datedBeside"] == beside, f"{now['datedBeside']} of {now['rows']} dates are beside their titles, not {beside}, {at}")
             if view.shots:
-                for part, target in (("row", page.locator("main li").first), ("pager", page.get_by_role("navigation", name="Pagination")), ("footer", page.locator("footer"))):
-                    view.shoot(target, f"reflow-{part}-{number}-{width}-{text}px")
+                place = re.sub(r"\W+", "-", url.strip("/"))
+                parts = [("row", page.locator("main li:has(h2)").first), ("footer", page.locator("footer"))]
+                if now["pager"]:
+                    parts.append(("pager", page.get_by_role("navigation", name="Pagination")))
+                for part, target in parts:
+                    view.shoot(target, f"reflow-{part}-{place}-{width}-{text}px")
 
 
 def menu(view):

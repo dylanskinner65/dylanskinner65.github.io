@@ -58,8 +58,9 @@ export function RowList({ entries }: { entries: RowEntry[] }) {
 		// biome-ignore lint/a11y/noRedundantRoles: Preserve list announcements in Safari when bullets are hidden.
 		<ul role="list" className="divide-y">
 			{entries.map((e, i) => (
-				// Large text leaves no room for art beside a title, so it goes below.
-				<li key={e.key} className={e.illustration ? "@container" : undefined}>
+				// The row's own width decides what sits side by side, since large text
+				// can leave little room on a wide screen.
+				<li key={e.key} className="@container">
 					<RouterLink
 						ref={i === 0 ? firstRow : undefined}
 						to={e.to}
@@ -71,8 +72,8 @@ export function RowList({ entries }: { entries: RowEntry[] }) {
 								: "block",
 						)}
 					>
-						<div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-							<h2 className="font-serif text-xl italic leading-snug group-hover:text-primary sm:text-2xl">
+						<div className="flex flex-col gap-1 sm:@md:flex-row sm:@md:items-baseline sm:@md:justify-between sm:@md:gap-4">
+							<h2 className="min-w-0 wrap-break-word font-serif text-xl italic leading-snug group-hover:text-primary sm:text-2xl">
 								<MarkdownText content={e.title} />
 							</h2>
 							<time className="shrink-0 font-mono text-xs text-muted-foreground tabular-nums">
@@ -80,16 +81,20 @@ export function RowList({ entries }: { entries: RowEntry[] }) {
 							</time>
 						</div>
 						{e.illustration && (
-							<div className="mt-2 self-center @3xs:mt-0 sm:row-span-2">
+							<div className="mt-2 self-center @3xs:mt-0 sm:@md:row-span-2">
 								{e.illustration}
 							</div>
 						)}
-						<p className="mt-1.5 max-w-[64ch] text-base leading-relaxed text-muted-foreground max-sm:col-span-full">
+						<p className="col-span-full mt-1.5 max-w-[64ch] wrap-break-word text-base leading-relaxed text-muted-foreground sm:@md:col-auto">
 							<MarkdownText content={e.description} />
 						</p>
 						{(e.meta || e.result) && (
-							<div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted-foreground max-sm:col-span-full">
-								{e.result && <Badge variant="result">{e.result}</Badge>}
+							<div className="col-span-full mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted-foreground sm:@md:col-auto">
+								{e.result && (
+									<Badge variant="result" className="shrink whitespace-normal">
+										{e.result}
+									</Badge>
+								)}
 								{e.meta && <span>{e.meta}</span>}
 							</div>
 						)}
