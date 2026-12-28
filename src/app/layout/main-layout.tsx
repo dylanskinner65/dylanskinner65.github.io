@@ -230,12 +230,12 @@ export function MainLayout() {
 				</Suspense>
 			</main>
 
-			<footer className="border-t">
-				<div className="mx-auto flex w-full max-w-7xl flex-col items-center justify-between gap-6 px-4 py-12 sm:px-16 md:flex-row md:px-24">
+			<footer className="@container border-t">
+				<div className="mx-auto flex w-full max-w-7xl flex-col items-center justify-between gap-6 px-4 py-12 sm:px-16 md:px-24 md:@2xl:flex-row">
 					<p className="text-sm text-muted-foreground">
 						Dylan Skinner, 2026. The map is rebuilt every time I publish.
 					</p>
-					<div className="flex gap-2">
+					<div className="flex max-w-full shrink-0 flex-wrap justify-center gap-2">
 						{FOOTER.map((l) => (
 							<Button key={l.href} asChild variant="muted-link" size="sm">
 								<a

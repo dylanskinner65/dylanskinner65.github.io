@@ -17,7 +17,7 @@ export function Blog() {
 	const page = blogPages.pageNumber(params.get("page"));
 
 	return (
-		<div className="space-y-10">
+		<div className="@container/rows space-y-10">
 			<PageHeader eyebrow={`${blogPages.total} posts`} title="My Blog." />
 			<RowList
 				entries={blogPages.items(page).map((post) => ({

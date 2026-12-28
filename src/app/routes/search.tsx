@@ -73,7 +73,7 @@ export function Search() {
 	const statusRef = useRef<HTMLDivElement>(null);
 
 	return (
-		<div className="space-y-6">
+		<div className="@container/rows space-y-6">
 			<PageHeader title="Search">
 				<InputGroup className="mt-6 h-12 max-w-2xl">
 					<InputGroupAddon>

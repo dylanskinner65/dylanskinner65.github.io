@@ -16,7 +16,7 @@ export function Talks() {
 	);
 
 	return (
-		<div className="space-y-10">
+		<div className="@container/rows space-y-10">
 			<PageHeader eyebrow={`${talks.length} talks`} title="Talks." />
 			<RowList
 				entries={talks.map((talk) => ({
