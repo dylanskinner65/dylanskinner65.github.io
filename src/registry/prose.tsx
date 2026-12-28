@@ -746,10 +746,9 @@ const markdownComponents: Components & {
  * the :::code-tabs and :::compare directives. Styling follows DESIGN.md
  * (upright body text, maths in the text colour).
  *
- * Every link to a section or figure changes the address,
- * which renders the page again, and the jump waits for that. Turning a long
- * post's Markdown, maths and code into elements takes long enough to notice, so
- * only do it again for different text.
+ * Every link to a section or figure changes the address, which renders the page
+ * again, and the jump waits for that. Turning a long post's Markdown and maths
+ * into elements takes long enough to notice, so only do it for different text.
  */
 export const Prose = memo(function Prose({ content }: { content: string }) {
 	const hasAnova = content.includes(":::anova");

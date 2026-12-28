@@ -1,4 +1,4 @@
-import { memo, useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -58,50 +58,30 @@ export function CodeTabs({
 		[setSearchParams, paramKey],
 	);
 
+	// Code draws again for a new function, so keep these between renders.
+	const renderers = useMemo(
+		() =>
+			blocks.map(({ code }) => {
+				if (notebook) return renderNotebook;
+				const lines = foldDocstring && docstringLines(code.trim());
+				return lines
+					? (rows: Parameters<typeof renderNotebook>[0]) => (
+							<FoldedDocstring {...rows} {...lines} />
+						)
+					: undefined;
+			}),
+		[blocks, notebook, foldDocstring],
+	);
+
 	if (!activeBlock) return null;
 
 	return (
-		<TabbedCode
-			blocks={blocks}
-			activeBlock={activeBlock}
-			onSelect={selectLang}
-			wrap={wrap}
-			notebook={notebook}
-			foldDocstring={foldDocstring}
-		/>
-	);
-}
-
-/**
- * Kept apart from the address, which changes with every link to a section.
- * Highlighting all the code in a post again would hold up the jump.
- */
-const TabbedCode = memo(function TabbedCode({
-	blocks,
-	activeBlock,
-	onSelect,
-	wrap,
-	notebook,
-	foldDocstring,
-}: Required<Omit<CodeTabsProps, "paramKey">> & {
-	activeBlock: CodeBlock;
-	onSelect: (lang: string) => void;
-}) {
-	const { resolvedTheme } = useTheme();
-
-	const renderer = (code: string) => {
-		if (notebook) return renderNotebook;
-		const lines = foldDocstring && docstringLines(code);
-		return lines
-			? (rows: Parameters<typeof renderNotebook>[0]) => (
-					<FoldedDocstring {...rows} {...lines} />
-				)
-			: undefined;
-	};
-
-	return (
 		<Card size="flush" className="not-prose my-12">
-			<Tabs value={activeBlock.lang} onValueChange={onSelect} className="gap-0">
+			<Tabs
+				value={activeBlock.lang}
+				onValueChange={selectLang}
+				className="gap-0"
+			>
 				<div className="flex items-center justify-between gap-2 border-b bg-muted/50 p-1.5">
 					<TabsList className="bg-transparent">
 						{blocks.map((block) => (
@@ -122,14 +102,10 @@ const TabbedCode = memo(function TabbedCode({
 						}
 					/>
 				</div>
-				{blocks.map((block) => (
+				{blocks.map((block, i) => (
 					// The panel only holds code, which is a tab stop if it scrolls.
 					<TabsContent key={block.lang} value={block.lang} tabIndex={undefined}>
-						<Code
-							language={block.lang}
-							renderer={renderer(block.code.trim())}
-							wrap={wrap}
-						>
+						<Code language={block.lang} renderer={renderers[i]} wrap={wrap}>
 							{block.code.trim()}
 						</Code>
 					</TabsContent>
@@ -137,4 +113,4 @@ const TabbedCode = memo(function TabbedCode({
 			</Tabs>
 		</Card>
 	);
-});
+}

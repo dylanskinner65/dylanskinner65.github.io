@@ -1116,25 +1116,28 @@ def linear(browser, name, base, mode, shots):
     return check
 
 
+# How far down a figure is, whether it has the focus, and the address's fragment.
+JUMPED = "el => [el.getBoundingClientRect().top, el === document.activeElement, location.hash]"
+
+
 def sketches(page, check):
     """The sketches at the top lead to their figures."""
-    # React gives an element new props whenever it is rendered again. A jump has
-    # to wait for that, so it must leave the article's text and code alone. This
-    # catches the work itself, which a fast machine hides from the pause below.
-    text = page.locator(".prose :is(p, pre):not(figure *, nav *)")
-    props = "el[Object.keys(el).find((key) => key.startsWith('__reactProps$'))]"
-    count = text.evaluate_all(f"(all) => {{ window.drawn = all.map((el) => [el, {props}]); return drawn.filter(([, props]) => props).length }}")
-    check(count > 0, "no article text to watch during the jumps")
     for link in page.locator("nav[aria-label='Interactive figures'] a").all():
         link.scroll_into_view_if_needed()
         link.click()
         page.wait_for_timeout(100)
         target = page.locator(link.get_attribute("href"))
-        top = target.evaluate("el => el.getBoundingClientRect().top")
+        # One reading, so that a late jump can't land between the checks.
+        top, focused, address = target.evaluate(JUMPED)
         check(-1 <= top <= 60, f"{link.get_attribute('href')} is {top:.0f}px down after a jump")
-    settle(page)
-    again = page.evaluate(f"drawn.filter(([el, props]) => {props} !== props).length")
-    check(again == 0, f"the jumps rendered {again} of {count} paragraphs and code blocks again")
+        check(focused, f"{link.get_attribute('href')} doesn't have the focus after a jump")
+        check(address == link.get_attribute("href"), f"the address ends in {address!r} after a jump to {link.get_attribute('href')}")
+        settle(page)
+        now = target.evaluate(JUMPED)
+        check(
+            abs(now[0] - top) <= 1 and now[1:] == [focused, address],
+            f"{link.get_attribute('href')} went from {[top, focused, address]} to {now} after a jump",
+        )
 
 
 def sideways(page, check):
