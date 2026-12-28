@@ -270,3 +270,32 @@ test("reloading a different day's mobile schedule keeps a direct return to the p
 	assert.equal(route().view, "shots");
 	assert.equal(route().scheduleDate, "2026-12-11");
 });
+
+test("a play the feed can't match keeps its link through views, dates, games and Back", async (t) => {
+	tabStorage(t);
+	for (const [query, id] of [
+		["e9999", 9999],
+		["bogus", "bogus"],
+		["e", "e"],
+	]) {
+		const { router, route, links, follow } = fixture(
+			t,
+			`/live-nhl/game/11/wsh-van?t=${query}&view=replay`,
+		);
+		assert.equal(route().eventId, id);
+		for (const view of ["timeline", "shots", "replay"])
+			assert.equal(
+				new URLSearchParams(
+					links().gameTarget(a, view, route().eventId).search,
+				).get("t"),
+				query,
+			);
+		await follow(links().scheduleLink("2026-12-08"));
+		assert.equal(route().eventId, id);
+		await follow(links().gameLink(b));
+		assert.equal(route().eventId, null);
+		await router.navigate(-1);
+		assert.equal(route().eventId, id);
+	}
+	assert.equal(fixture(t, "/live-nhl/game/11?t=").route().eventId, null);
+});
