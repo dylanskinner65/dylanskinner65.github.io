@@ -866,6 +866,139 @@ def map_search(view):
         check(rows.first.evaluate("(e) => e === document.activeElement"), f"{what} dropped the focus")
         view.close()
 
+    def arrive(fails=False):
+        """Lets the model through, or loses it, and gives the page time to use it."""
+        for _ in range(250):
+            if held:
+                break
+            page.wait_for_timeout(20)
+        with page.expect_event("requestfailed" if fails else "requestfinished", lambda r: "search-model.bin" in r.url):
+            for route in held:
+                route.abort() if fails else route.continue_()
+        page.wait_for_timeout(600)
+
+    # Enter waits for whatever the search settles on, even without the model.
+    words = "how does xgboost work"
+    for url in ("/", "/lab/latent"):
+        page, field, rows = start(url)
+        field.press_sequentially(words)
+        field.press("Enter")
+        page.get_by_text("opening the best match").wait_for()
+        arrive(fails=True)
+        there(page, "/blog/xgboost", f"Enter on {url} before the model failed")
+        view.close()
+    # Changing the words, clearing them or leaving the box takes that Enter back.
+    for how, cancel in (
+        ("typing", lambda: field.press_sequentially("s")),
+        ("Escape", lambda: field.press("Escape")),
+        ("leaving", lambda: field.blur()),
+    ):
+        page, field, rows = start("/")
+        before = page.url
+        field.press_sequentially(words)
+        field.press("Enter")
+        page.get_by_text("opening the best match").wait_for()
+        cancel()
+        page.get_by_text("opening the best match").wait_for(state="detached")
+        arrive(fails=True)
+        check(page.url == before, f"{how} didn't take Enter back, which went to {page.url}")
+        if how != "Escape":
+            page.get_by_text("title matches only").wait_for()
+            check("XGBoost" in rows.first.inner_text(), f"{how} left {rows.first.inner_text()!r} first")
+        view.close()
+
+    # The model can land, or fail, between a press on the index and its release.
+    # The press still does what it would have done, and the focus follows it.
+    closest = lambda: page.get_by_text("Closest to")
+
+    def pressing(part, words):
+        """The lab with a search waiting, and where to press on part of its index."""
+        page, field, rows = start("/lab/latent")
+        title = page.locator("aside [data-slot=accordion-trigger]").first
+        section = page.locator("aside [data-slot=accordion-content] button").first
+        if part == "section":
+            title.click()
+            section.wait_for()
+            page.wait_for_timeout(400)
+        # All at once. Half of these words would match a title and hide the index.
+        field.fill(words)
+        field.press("Enter")
+        page.get_by_text("opening the best match").wait_for()
+        target = section if part == "section" else title
+        target.scroll_into_view_if_needed()
+        view.settle()
+        box = target.bounding_box()
+        return page, field, rows, title, target, (box["x"] + 12, box["y"] + 18)
+
+    for part in ("title", "section"):
+        for how in ("mouse", "Space"):
+            for fails in (False, True):
+                page, field, rows, title, target, spot = pressing(part, words if fails else late)
+                what = f"{how} held on a {part} while the model {'failed' if fails else 'arrived'}"
+                if how == "mouse":
+                    page.mouse.move(*spot)
+                    page.mouse.down()
+                else:
+                    target.focus()
+                    page.keyboard.down("Space")
+                arrive(fails)
+                check(target.is_visible() and closest().count() == 0, f"{what}: results replaced the index")
+                page.mouse.up() if how == "mouse" else page.keyboard.up("Space")
+                if part == "section":
+                    page.get_by_label("Close this section").wait_for()
+                    check(page.locator("aside article").evaluate("(e) => e === document.activeElement"), f"{what}: the section has no focus")
+                    page.wait_for_timeout(500)
+                    page.get_by_label("Close this section").click()
+                else:
+                    page.wait_for_timeout(500)
+                check(target.evaluate("(e) => e === document.activeElement"), f"{what}: the {part} lost the focus")
+                check(title.get_attribute("aria-expanded") == "true", f"{what}: the title is folded")
+                check(field.input_value() == "" and closest().count() == 0, f"{what}: the search came back")
+                check(page.url.endswith("/lab/latent"), f"{what} went to {page.url}")
+                view.close()
+
+    # A press that never becomes a click chooses nothing, so the search goes on.
+    ends = ["dragged off", "canceled", "right button"]
+    if view.touch and view.browser == "chrome":
+        ends.append("scrolled")
+    for end in ends:
+        page, field, rows, title, target, spot = pressing("title", late)
+        # So that the Enter still waiting doesn't open a post.
+        field.blur()
+        if end == "dragged off":
+            page.mouse.move(*spot)
+            page.mouse.down()
+            arrive()
+            check(closest().count() == 0, "results replaced the index under a press")
+            page.mouse.move(1, 1)
+            page.mouse.up()
+        elif end == "canceled":
+            pointer = {"pointerId": 7, "isPrimary": True, "button": 0, "bubbles": True}
+            target.dispatch_event("pointerdown", pointer)
+            arrive()
+            check(closest().count() == 0, "results replaced the index under a finger")
+            target.dispatch_event("pointercancel", pointer)
+        elif end == "right button":
+            page.mouse.move(*spot)
+            page.mouse.down(button="right")
+            arrive()
+        else:
+            hand = Hand(page)
+            hand.down(0, *spot)
+            hand.move({0: (0, -120)})
+            arrive()
+        closest().wait_for()
+        check(field.input_value() == late, f"a press that was {end} cleared the search")
+        check(rows.count() == 6, f"a press that was {end} left {rows.count()} results")
+        if end == "right button":
+            page.mouse.up(button="right")
+        elif end == "scrolled":
+            hand.up(0)
+        page.wait_for_timeout(400)
+        check(page.url.endswith("/lab/latent"), f"a press that was {end} went to {page.url}")
+        check(closest().count() == 1 and page.get_by_label("Close this section").count() == 0, f"a press that was {end} chose something")
+        view.close()
+
 
 def moments(view):
     """A link to a play the feed doesn't have never opens another play."""

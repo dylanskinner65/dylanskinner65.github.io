@@ -41,6 +41,7 @@ import {
 import { LatentSpace } from "@/features/latent/components/latent-space";
 import { TopicDot } from "@/features/latent/components/topic-dot";
 import { TopicIndex } from "@/features/latent/components/topic-index";
+import { useAfterPress } from "@/features/latent/hooks/use-after-press";
 import {
 	hrefFor,
 	mergeResults,
@@ -163,6 +164,7 @@ export function LatentExplorer({
 	const listRef = useRef<HTMLDivElement>(null);
 	const indexRef = useRef<HTMLDivElement>(null);
 	const refocus = useRef(false);
+	const afterPress = useAfterPress(indexRef);
 
 	const [query, setQuery] = useState("");
 	const [engine, setEngine] = useState<LatentSearch | null>(null);
@@ -207,11 +209,15 @@ export function LatentExplorer({
 			setEngineState(state);
 		};
 		loadSearch()
-			.then((s) => {
-				setEngine(s);
-				settle("ready");
-			})
-			.catch(() => settle("failed"));
+			// Results replace the index, so let a press on it become a click first.
+			.then(
+				(s) =>
+					afterPress(() => {
+						setEngine(s);
+						settle("ready");
+					}),
+				() => afterPress(() => settle("failed")),
+			);
 	}
 
 	useLayoutEffect(() => {
@@ -231,8 +237,7 @@ export function LatentExplorer({
 	useEffect(() => {
 		if (!waiting || !layout || engineState === "loading") return;
 		setWaiting(false);
-		if (engineState === "ready" && hits.length)
-			navigate(hrefFor(layout, hits[0]));
+		if (hits.length) navigate(hrefFor(layout, hits[0]));
 	}, [waiting, layout, engineState, hits, navigate]);
 
 	const neighbours = useMemo(() => {
