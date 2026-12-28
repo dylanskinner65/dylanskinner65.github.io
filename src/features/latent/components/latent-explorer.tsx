@@ -10,6 +10,7 @@ import {
 	useState,
 } from "react";
 import { Link as RouterLink, useNavigate } from "react-router-dom";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyDescription } from "@/components/ui/empty";
@@ -43,6 +44,19 @@ import { TopicDot } from "@/features/latent/components/topic-dot";
 import { TopicIndex } from "@/features/latent/components/topic-index";
 import { useAfterPress } from "@/features/latent/hooks/use-after-press";
 import {
+	type Arrival,
+	useLabEntry,
+} from "@/features/latent/hooks/use-lab-entry";
+import {
+	EMPTY,
+	entryState,
+	findSection,
+	labPath,
+	SEARCH_BOX,
+	searchLink,
+	sectionLink,
+} from "@/features/latent/utils/lab-entry";
+import {
 	hrefFor,
 	mergeResults,
 	sectionHref,
@@ -51,6 +65,7 @@ import {
 } from "@/features/latent/utils/title-match";
 import { fmtDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { CopyButton } from "@/registry/copy-button";
 import { MarkdownText } from "@/registry/markdown-text";
 
 // Sections scoring within this much of the best match light up on the map.
@@ -79,6 +94,29 @@ function highlightTitles(layout: LatentLayout, hits: TitleMatch[]) {
 	const docs = new Set(hits.map((h) => h.doc));
 	return Float32Array.from(layout.chunks, (c) => (docs.has(c.doc) ? 1 : 0));
 }
+
+/** Focuses a control the reader left, scrolling only if it is out of view. */
+function returnTo(control: HTMLElement, list: HTMLElement | null) {
+	control.focus({ preventScroll: true });
+	if (list?.contains(control)) {
+		const row = control.getBoundingClientRect();
+		const box = list.getBoundingClientRect();
+		if (row.top < box.top || row.bottom > box.bottom)
+			list.scrollTop += row.top - box.top - (box.height - row.height) / 2;
+	}
+	// ReadingPosition puts the page's own scroll back before the next frame.
+	requestAnimationFrame(() => {
+		const { top, bottom } = control.getBoundingClientRect();
+		if (bottom > 0 && top < window.innerHeight) return;
+		// It may also have found a link the reader followed later.
+		if (document.activeElement?.matches("a[href]")) return;
+		control.focus({ preventScroll: true });
+		control.scrollIntoView({ block: "center", behavior: "instant" });
+	});
+}
+
+/** Input that means the reader has moved on from a page still loading. */
+const INPUT = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
 
 /** Layout and t-SNE trajectory, loaded once per session. */
 export function useLatentLayout() {
@@ -149,23 +187,32 @@ export function LatentExplorer({
 		return () => large.removeEventListener("change", sync);
 	}, [panel]);
 	const [unsupported, setUnsupported] = useState(false);
-	const [topic, setTopic] = useState<number | null>(null);
+	const {
+		entry,
+		arrival,
+		keep,
+		note,
+		open: openEntry,
+		close,
+	} = useLabEntry(panel);
+	const { query } = entry;
+	const topicAt = layout?.topics.findIndex((t) => t.id === entry.topic) ?? -1;
+	const topic = topicAt < 0 ? null : topicAt;
+	const place = useMemo(
+		() => (layout && entry.section ? findSection(layout, entry.section) : null),
+		[layout, entry.section],
+	);
+	const selected = place?.chunk ?? null;
+	// A link or a history entry can outlive the section it names.
+	const missing = panel && place !== null && selected === null;
 	const replayRef = useRef<HTMLButtonElement>(null);
 	const [replayKey, setReplayKey] = useState(0);
-	const [selected, setSelected] = useState<number | null>(null);
-	// Whether the reader chose that section, or a result that names only a post.
-	const [bySection, setBySection] = useState(true);
-	const select = useCallback((chunk: number, section = true) => {
-		setSelected(chunk);
-		setBySection(section);
-	}, []);
 	const paneRef = useRef<HTMLElement>(null);
-	const returnTo = useRef<HTMLButtonElement | null>(null);
+	const inputRef = useRef<HTMLInputElement>(null);
 	const listRef = useRef<HTMLDivElement>(null);
 	const indexRef = useRef<HTMLDivElement>(null);
 	const refocus = useRef(false);
 
-	const [query, setQuery] = useState("");
 	const [engine, setEngine] = useState<LatentSearch | null>(null);
 	const [engineState, setEngineState] = useState<
 		"idle" | "loading" | "ready" | "failed"
@@ -188,20 +235,26 @@ export function LatentExplorer({
 		() => mergeResults(titles, result?.docs, engineState === "failed"),
 		[titles, result, engineState],
 	);
-	// Enter pressed before there was anything to open.
-	const [waiting, setWaiting] = useState(false);
+	// Enter pressed before there was anything to open. It belongs to the entry
+	// it was pressed in, so Back takes it back.
+	const [waitingIn, setWaitingIn] = useState<Arrival | null>(null);
+	const waiting = waitingIn === arrival;
 	// Touching the index is a newer choice than that Enter. A finger that only
 	// scrolls doesn't take the focus from the search box, which would cancel it.
-	const forgetEnter = useCallback(() => setWaiting(false), []);
+	const forgetEnter = useCallback(() => setWaitingIn(null), []);
 	const afterPress = useAfterPress(indexRef, forgetEnter);
 
-	// The search model is ~4 MB, so fetch it only once someone types. After a
-	// failure, the next new search tries again.
-	function search(next: string) {
-		setQuery(next);
-		setWaiting(false);
-		if (!next.trim()) return;
-		if (engineState !== "idle" && (engineState !== "failed" || term)) return;
+	function search(next: string, change: Partial<typeof entry> = {}) {
+		keep({ query: next, shared: false, focus: null, ...change });
+		setWaitingIn(null);
+		// After a failure, the next new search tries again.
+		if (next.trim() && (engineState === "idle" || !term)) loadModel();
+	}
+
+	// The search model is ~4 MB, so fetch it only once someone types, or comes
+	// back to a search.
+	function loadModel() {
+		if (engineState === "loading" || engineState === "ready") return;
 		setEngineState("loading");
 		const settle = (state: "ready" | "failed") => {
 			// Someone who tabbed on from the search box may be in the index
@@ -223,12 +276,17 @@ export function LatentExplorer({
 			);
 	}
 
+	// biome-ignore lint/correctness/useExhaustiveDependencies: once per arrival
+	useEffect(() => {
+		if (term) loadModel();
+	}, [arrival]);
+
 	useLayoutEffect(() => {
 		if (!refocus.current || engineState === "loading") return;
 		refocus.current = false;
 		// Still there if the search found nothing, or was cleared.
 		if (indexRef.current) return;
-		listRef.current?.querySelector("button")?.focus();
+		listRef.current?.querySelector<HTMLElement>("li button")?.focus();
 	}, [engineState]);
 
 	// Opening something in the index is a newer choice than a search still
@@ -237,11 +295,18 @@ export function LatentExplorer({
 		if (term && engineState === "loading") search("");
 	}
 
+	/** Leaves for a post from the search box, which Back returns to. */
+	function openPost(href: string) {
+		note({ focus: SEARCH_BOX });
+		navigate(href);
+	}
+
+	// biome-ignore lint/correctness/useExhaustiveDependencies: openPost only reads refs
 	useEffect(() => {
 		if (!waiting || !layout || engineState === "loading") return;
-		setWaiting(false);
-		if (hits.length) navigate(hrefFor(layout, hits[0]));
-	}, [waiting, layout, engineState, hits, navigate]);
+		setWaitingIn(null);
+		if (hits.length) openPost(hrefFor(layout, hits[0]));
+	}, [waiting, layout, engineState, hits]);
 
 	const neighbours = useMemo(() => {
 		const m = new Map<number, number[]>();
@@ -264,47 +329,155 @@ export function LatentExplorer({
 	}, [panel, selected, layout, neighbours, result, hits]);
 
 	const onUnsupported = useCallback(() => setUnsupported(true), []);
-	const open = useCallback(
-		(chunk: number) => {
-			if (!layout) return;
-			setWaiting(false);
-			if (panel || inline) select(chunk);
-			else navigate(sectionHref(layout, chunk));
-		},
-		[layout, navigate, panel, inline, select],
-	);
-
-	function openFromList(
-		chunk: number,
-		button: HTMLButtonElement,
-		section?: boolean,
-	) {
-		returnTo.current = button;
-		select(chunk, section);
+	// The map reads this through a ref, so it can be new on every render.
+	function open(chunk: number) {
+		if (!layout) return;
+		setWaitingIn(null);
+		if (panel) openSection(chunk);
+		else if (inline) keep({ section: layout.chunks[chunk].id, named: true });
+		else navigate(sectionHref(layout, chunk));
 	}
 
-	// Keep the source list mounted so Close can restore the exact row and
-	// expanded document, even after following several neighbouring sections.
+	function openSection(chunk: number, section = true, fromList = false) {
+		if (!layout) return;
+		const { id } = layout.chunks[chunk];
+		openEntry(selected !== null, id, section, fromList ? id : null);
+	}
+	const openFromList = (chunk: number, section?: boolean) =>
+		openSection(chunk, section, true);
+
+	const rowOf = useCallback(
+		(id: string) =>
+			[
+				...(listRef.current?.querySelectorAll<HTMLElement>("[data-section]") ??
+					[]),
+			].find((row) => row.dataset.section === id),
+		[],
+	);
+
+	/** The last arrival whose focus is settled. */
+	const settled = useRef<Arrival | null>(null);
+	const wasOpen = useRef(false);
+
+	// Someone who scrolls or types while the page loads has moved on.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: note only reads refs
+	useEffect(() => {
+		const settle = () => {
+			settled.current = arrival;
+		};
+		const options = { capture: true, passive: true };
+		for (const type of INPUT) window.addEventListener(type, settle, options);
+		// ReadingPosition returns to a link that was followed, so forget the row.
+		// This also saves a word typed just before the click.
+		const follow = ({ target }: MouseEvent) => {
+			if (target instanceof Element && target.closest("a[href]"))
+				note({ focus: null });
+		};
+		window.addEventListener("click", follow, true);
+		return () => {
+			window.removeEventListener("click", follow, true);
+			for (const type of INPUT)
+				window.removeEventListener(type, settle, options);
+		};
+	}, [arrival]);
+
+	// A reload returns to the row that has the focus now, not to an earlier one.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: note only reads refs
+	useEffect(() => {
+		if (!panel || !layout || selected !== null) return;
+		const leave = () => {
+			const row = document.activeElement;
+			const id = row instanceof HTMLElement && row.dataset.section;
+			const box = row?.getBoundingClientRect();
+			const seen = box && box.bottom > 0 && box.top < window.innerHeight;
+			if (settled.current === arrival)
+				note({ focus: id && seen && rowOf(id) ? id : null });
+		};
+		window.addEventListener("pagehide", leave);
+		return () => window.removeEventListener("pagehide", leave);
+	}, [panel, layout, selected, arrival, rowOf]);
+
+	// Puts the focus where each arrival leads: the section that was opened, the
+	// row it was opened from, or the search box. A link followed from here, such
+	// as "Read the post", is ReadingPosition's to find.
 	useLayoutEffect(() => {
+		if (!layout) return;
+		const opened = selected !== null;
+		const closed = wasOpen.current && !opened;
+		wasOpen.current = opened;
+		if (settled.current === arrival) return;
+		const { by, saved, focus } = arrival;
 		const pane = paneRef.current;
-		if (!pane) return;
-		if (selected !== null) {
-			pane.querySelector("article")?.focus({ preventScroll: true });
-			if (!window.matchMedia("(min-width: 64rem)").matches) {
+		const input = inputRef.current;
+		const active = document.activeElement;
+		if (panel && pane && (opened || missing)) {
+			settled.current = arrival;
+			const returning = saved && by === "POP";
+			// A shared link shows its section, unless the reader has moved on.
+			const busy = returning
+				? pane.contains(active) && active !== input
+				: !saved && (active !== document.body || window.scrollY > 0);
+			if (busy) return;
+			pane
+				.querySelector<HTMLElement>("[data-arrive]")
+				?.focus({ preventScroll: true });
+			if (!returning && !window.matchMedia("(min-width: 64rem)").matches)
 				pane.scrollIntoView({
-					behavior: window.matchMedia("(prefers-reduced-motion: reduce)")
-						.matches
-						? "auto"
-						: "smooth",
+					behavior:
+						!saved ||
+						window.matchMedia("(prefers-reduced-motion: reduce)").matches
+							? "auto"
+							: "smooth",
 				});
-			}
-		} else if (document.activeElement !== pane.querySelector("input")) {
-			const source = returnTo.current;
-			if (source?.isConnected) source.focus();
-			else pane.focus({ preventScroll: true });
-			returnTo.current = null;
+			return;
 		}
-	}, [selected]);
+		if (focus) {
+			const target = focus === SEARCH_BOX ? input : rowOf(focus);
+			// The row may be one of the results the model has yet to add.
+			const searching = engineState === "idle" || engineState === "loading";
+			// Until then the index is there, which the results are about to replace.
+			const early = !target || (target !== input && !hits.length);
+			if (early && term && searching) return;
+			settled.current = arrival;
+			if (target) returnTo(target, listRef.current);
+			else pane?.focus({ preventScroll: true });
+			return;
+		}
+		settled.current = arrival;
+		if (closed && saved && active !== input)
+			pane?.focus({ preventScroll: true });
+	}, [
+		layout,
+		arrival,
+		panel,
+		selected,
+		missing,
+		term,
+		hits,
+		engineState,
+		rowOf,
+	]);
+
+	// The topic goes in the address and the search doesn't, so a link opened in a
+	// new tab leaves the search behind.
+	const toLab = (
+		<Button
+			asChild
+			variant="link"
+			size="sm"
+			className={cn(
+				"pointer-events-auto px-0 has-[>svg]:px-0",
+				inline && "min-h-11",
+			)}
+		>
+			<RouterLink
+				to={labPath({ ...EMPTY, topic: entry.topic })}
+				state={entryState({ ...EMPTY, topic: entry.topic, query })}
+			>
+				Open the full map <ArrowRight aria-hidden="true" />
+			</RouterLink>
+		</Button>
+	);
 
 	if (error)
 		return (
@@ -321,6 +494,7 @@ export function LatentExplorer({
 		return (
 			<>
 				{inline && children}
+				{toLab}
 				<LatentFallbackList layout={layout} />
 			</>
 		);
@@ -366,8 +540,8 @@ export function LatentExplorer({
 			className={cn("pointer-events-auto w-full", !inline && "max-w-md")}
 			onSubmit={(e) => {
 				e.preventDefault();
-				if (hits.length) navigate(hrefFor(layout, hits[0]));
-				else if (term && engineState === "loading") setWaiting(true);
+				if (hits.length) openPost(hrefFor(layout, hits[0]));
+				else if (term && engineState === "loading") setWaitingIn(arrival);
 			}}
 		>
 			<InputGroup
@@ -383,17 +557,16 @@ export function LatentExplorer({
 					)}
 				</InputGroupAddon>
 				<InputGroupInput
+					ref={inputRef}
 					type="search"
 					value={query}
-					onChange={(e) => {
-						search(e.target.value);
-						returnTo.current = null;
-						setSelected(null);
-					}}
+					onChange={(e) =>
+						search(e.target.value, { section: null, pushed: false })
+					}
 					onKeyDown={(e) => {
 						if (e.key === "Escape") search("");
 					}}
-					onBlur={() => setWaiting(false)}
+					onBlur={() => setWaitingIn(null)}
 					placeholder={
 						inline
 							? "Search by meaning"
@@ -449,7 +622,7 @@ export function LatentExplorer({
 			className={inline ? "-mr-2 min-h-11" : undefined}
 			disabled={!layout}
 			onClick={() => {
-				if (inline) setSelected(null);
+				if (inline) keep({ section: null });
 				setReplayKey((k) => k + 1);
 			}}
 		>
@@ -493,10 +666,11 @@ export function LatentExplorer({
 								<SelectedSection
 									layout={layout}
 									chunk={selected}
-									section={bySection}
+									section={entry.named}
 									neighbours={nearestElsewhere(layout, selected, neighbours)}
-									onSelect={select}
-									onClose={() => setSelected(null)}
+									onSelect={(chunk) => openSection(chunk)}
+									onClose={close}
+									share
 								/>
 							</div>
 						)}
@@ -506,8 +680,21 @@ export function LatentExplorer({
 							hidden={selected !== null}
 							className="min-h-96 flex-1 overflow-y-auto lg:min-h-0 lg:pr-1"
 						>
+							{missing && (
+								<MissingSection layout={layout} doc={place?.doc ?? null} />
+							)}
 							{hits.length ? (
-								<PaneSection label={`Closest to “${term}”`}>
+								<PaneSection
+									label={`Closest to “${term}”`}
+									action={
+										<CopyButton
+											key={term}
+											text={window.location.origin + searchLink(term)}
+											label="Copy link"
+											size="sm"
+										/>
+									}
+								>
 									<ChunkRows
 										layout={layout}
 										rows={hits}
@@ -519,15 +706,19 @@ export function LatentExplorer({
 									<TopicIndex
 										layout={layout}
 										topic={topic}
+										expanded={entry.expanded}
+										onExpand={(expanded) => keep({ expanded })}
 										onBrowse={browseIndex}
-										onSelect={openFromList}
+										onSelect={(chunk) => openFromList(chunk)}
 										onTopic={
 											unsupported
 												? undefined
-												: (t) => {
-														search("");
-														setTopic(t);
-													}
+												: (t) =>
+														search("", {
+															topic: t === null ? null : layout.topics[t].id,
+															section: null,
+															pushed: false,
+														})
 										}
 									/>
 								</div>
@@ -550,9 +741,6 @@ export function LatentExplorer({
 							</h2>
 							{replay}
 						</div>
-						<RouterLink to="/lab/latent" className="sr-only focus:not-sr-only">
-							Browse all sections by topic
-						</RouterLink>
 						<div className="relative aspect-[10/7] w-full max-h-96">
 							{map ?? (
 								<div
@@ -564,17 +752,18 @@ export function LatentExplorer({
 								</div>
 							)}
 						</div>
+						{toLab}
 						{selected !== null && layout ? (
 							<div className="rounded-lg border bg-card p-4 wrap-anywhere">
 								<SelectedSection
 									layout={layout}
 									chunk={selected}
-									section={bySection}
+									section={entry.named}
 									heading="h3"
 									neighbours={[]}
-									onSelect={select}
+									onSelect={open}
 									onClose={() => {
-										setSelected(null);
+										keep({ section: null });
 										replayRef.current?.focus();
 									}}
 								/>
@@ -638,9 +827,10 @@ export function LatentExplorer({
 								aria-label="Highlight a topic"
 								value={topic === null ? "" : String(topic)}
 								onValueChange={(v) => {
-									search("");
-									setSelected(null);
-									setTopic(v === "" ? null : Number(v));
+									search("", {
+										topic: v === "" ? null : layout.topics[Number(v)].id,
+										section: null,
+									});
 								}}
 								className="flex-wrap"
 							>
@@ -660,6 +850,7 @@ export function LatentExplorer({
 								))}
 							</ToggleGroup>
 							{!inline && replay}
+							{!inline && toLab}
 						</div>
 					</div>
 				</div>
@@ -740,14 +931,27 @@ function nearestElsewhere(
 
 function PaneSection({
 	label,
+	action,
 	children,
 }: {
 	label: ReactNode;
+	/** A button beside the label. */
+	action?: ReactNode;
 	children: ReactNode;
 }) {
+	const heading = (
+		<h2 className="min-w-0 font-serif text-lg italic wrap-anywhere">{label}</h2>
+	);
 	return (
 		<section className="space-y-2">
-			<h2 className="font-serif text-lg italic">{label}</h2>
+			{action ? (
+				<div className="flex items-center justify-between gap-2">
+					{heading}
+					{action}
+				</div>
+			) : (
+				heading
+			)}
 			{children}
 		</section>
 	);
@@ -761,11 +965,7 @@ function ChunkRows({
 }: {
 	layout: LatentLayout;
 	rows: Pick<TitleMatch, "chunk" | "section">[];
-	onSelect: (
-		chunk: number,
-		button: HTMLButtonElement,
-		section: boolean,
-	) => void;
+	onSelect: (chunk: number, section: boolean) => void;
 }) {
 	return (
 		<ul className="divide-y border-y">
@@ -776,7 +976,8 @@ function ChunkRows({
 					<li key={c}>
 						<button
 							type="button"
-							onClick={(event) => onSelect(c, event.currentTarget, section)}
+							data-section={chunk.id}
+							onClick={() => onSelect(c, section)}
 							className="-mx-2 flex w-[calc(100%+1rem)] items-baseline gap-2.5 rounded-md px-2 py-2 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
 						>
 							<TopicDot topic={doc.topic} className="translate-y-[-1px]" />
@@ -802,6 +1003,49 @@ function ChunkRows({
 	);
 }
 
+/** In place of a section that a link or a history entry still names. */
+function MissingSection({
+	layout,
+	doc: index,
+}: {
+	layout: LatentLayout;
+	/** The post it came from, if that is still here. */
+	doc: number | null;
+}) {
+	const doc = index === null ? null : layout.docs[index];
+	return (
+		<Alert
+			role="group"
+			aria-label="That section isn’t on the current map."
+			data-arrive
+			tabIndex={-1}
+			className="mb-5"
+		>
+			<AlertTitle className="line-clamp-none">
+				That section isn’t on the current map.
+			</AlertTitle>
+			<AlertDescription>
+				{doc ? (
+					<>
+						<p>
+							It may have been renamed or rewritten. The{" "}
+							{KIND[doc.kind].toLowerCase()} it came from is still here.
+						</p>
+						<RouterLink
+							to={doc.href}
+							className="py-2 text-primary hover:underline"
+						>
+							<MarkdownText content={doc.title} />
+						</RouterLink>
+					</>
+				) : (
+					<p>It may have been renamed or removed.</p>
+				)}
+			</AlertDescription>
+		</Alert>
+	);
+}
+
 /** One section, read in place, with its nearest neighbours on the map. */
 function SelectedSection({
 	heading: Heading = "h2",
@@ -811,6 +1055,7 @@ function SelectedSection({
 	neighbours,
 	onSelect,
 	onClose,
+	share = false,
 }: {
 	heading?: "h2" | "h3";
 	layout: LatentLayout;
@@ -820,6 +1065,8 @@ function SelectedSection({
 	neighbours: number[];
 	onSelect: (chunk: number) => void;
 	onClose: () => void;
+	/** Whether to offer a link to this section on the map. */
+	share?: boolean;
 }) {
 	const c = layout.chunks[chunk];
 	const doc = layout.docs[c.doc];
@@ -828,6 +1075,7 @@ function SelectedSection({
 		<div className="space-y-6">
 			<article
 				className="space-y-3 focus:not-focus-visible:outline-none"
+				data-arrive
 				tabIndex={-1}
 				aria-label={[doc.title, name].filter(Boolean).join(" · ")}
 			>
@@ -858,12 +1106,21 @@ function SelectedSection({
 				<p className="text-base leading-relaxed">
 					<MarkdownText content={c.snippet} />
 				</p>
-				<Button asChild variant="outline" size="sm">
-					<RouterLink to={hrefFor(layout, { doc: c.doc, chunk, section })}>
-						Read the {KIND[doc.kind].toLowerCase()}
-						<ArrowRight />
-					</RouterLink>
-				</Button>
+				<div className="flex flex-wrap items-center gap-2">
+					<Button asChild variant="outline" size="sm">
+						<RouterLink to={hrefFor(layout, { doc: c.doc, chunk, section })}>
+							Read the {KIND[doc.kind].toLowerCase()}
+							<ArrowRight />
+						</RouterLink>
+					</Button>
+					{share && (
+						<CopyButton
+							text={window.location.origin + sectionLink(c.id)}
+							label="Copy link to section"
+							size="sm"
+						/>
+					)}
+				</div>
 			</article>
 			{neighbours.length > 0 && (
 				<PaneSection label="Nearest on the map">

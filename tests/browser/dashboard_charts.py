@@ -769,7 +769,7 @@ def map_search(view):
             else:
                 rows.first.click()
                 page.locator(read).wait_for()
-                check(page.url.endswith("/lab/latent"), f"{what} went to {page.url}")
+                check(re.search(r"/lab/latent\?section=[^&]+$", page.url), f"{what} went to {page.url}")
                 check(page.locator("aside article").evaluate("(e) => e === document.activeElement"), f"{what} isn't focused")
                 check(page.locator("aside article").get_by_text("§").count() == (1 if label else 0), f"{what} names the wrong place")
                 page.locator(read).click()
@@ -840,7 +840,7 @@ def map_search(view):
         for route in held:
             route.continue_()
         page.wait_for_timeout(1500)
-        check(page.url.endswith("/lab/latent"), f"a search given up went to {page.url}")
+        check(re.search(r"/lab/latent\?section=[^&]+$", page.url), f"a search given up went to {page.url}")
         check(close.is_visible(), "late results closed the section")
         check(page.locator("aside article").evaluate("(e) => e === document.activeElement"), "late results took the focus off the section")
         close.click()
