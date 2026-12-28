@@ -50,8 +50,10 @@ export function SidewaysScroll({
 		if (!ref.current) return;
 		const observer = new ResizeObserver(measure);
 		observer.observe(ref.current);
-		// So can a font that arrives late.
+		// So can a font that arrives late. WebKit can leave out this event, so
+		// also wait for the fonts that the first measurement asked for.
 		document.fonts.addEventListener("loadingdone", measure);
+		void document.fonts.ready.then(measure);
 		return () => {
 			observer.disconnect();
 			document.fonts.removeEventListener("loadingdone", measure);
