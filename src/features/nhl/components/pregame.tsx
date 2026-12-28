@@ -3,6 +3,7 @@ import { Card } from "@/components/ui/card";
 import {
 	Chances,
 	ForecastHistory,
+	ModelKey,
 	Provenance,
 } from "@/features/nhl/components/forecast-history";
 import { PregameComparison } from "@/features/nhl/components/scoreboard";
@@ -237,6 +238,7 @@ export function Pregame({
 							}
 						/>
 						<Provenance model={estimate} className="mt-2" />
+						<ModelKey rows={[]} estimate={estimate} />
 					</>
 				)
 			)}

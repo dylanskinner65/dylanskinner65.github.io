@@ -191,6 +191,50 @@ test("lines and comparisons never cross to another or an unrecorded model", () =
 	assert.equal(comparisonStart(week, week.length - 1), week.length - 2);
 });
 
+test("a new start breaks the line and the comparison without naming a new model", () => {
+	const at = (day, scheduled_start, model_version = "a") => ({
+		...row(day),
+		scheduled_start,
+		model_version,
+	});
+	const rows = dailyForecasts(
+		[
+			// The same instant, written with three offsets.
+			at(1, "2026-12-08T02:00:00Z"),
+			at(2, "2026-12-08T02:00:00+00:00"),
+			at(3, "2026-12-07T21:00:00-05:00"),
+			// Rescheduled by a day, then back by a different model.
+			at(4, "2026-12-09T02:00:00Z"),
+			at(5, "2026-12-08T21:00:00-05:00"),
+			at(6, "2026-12-08T02:00:00Z", "b"),
+			at(7, "2026-12-08T02:00:00Z", "b"),
+		],
+		id,
+	);
+	const { points, segments } = forecastPlot(rows);
+	assert.deepEqual(
+		segments.map((s) => s.length),
+		[3, 2, 2],
+	);
+	const where = (key) => points.flatMap((p, i) => (p[key] ? [i] : []));
+	assert.deepEqual(where("moved"), [3, 5]);
+	assert.deepEqual(where("changed"), [5]);
+	assert.deepEqual(where("split"), [5]);
+	assert.deepEqual(where("gap"), []);
+	assert.deepEqual(
+		rows.map((_, i) => comparisonStart(rows, i)),
+		[0, 0, 0, 3, 3, 5, 5],
+	);
+	// The model is one run through its reschedule.
+	assert.deepEqual(
+		forecastModels(rows).runs.map((r) => [r.version, r.last.slice(-2)]),
+		[
+			["a", "05"],
+			["b", "07"],
+		],
+	);
+});
+
 test("a forecast's time has a date and zone, and its link the exact version", () => {
 	const shown = (at) => recordedTime(at)?.text.replace(/\s/g, " ");
 	assert.equal(shown("2026-12-08T10:36:12Z"), "Dec 8, 2026, 5:36 AM ET");
@@ -488,6 +532,10 @@ test("a postponed game's old estimates cannot reappear in the headline or market
 		);
 	}
 	assert.match(render([moved]), /Dec 1 forecast/);
+	// The newest forecast's old start is a warning, once, above the chart.
+	const [above, below] = render([moved]).split("Daily forecast</h2>");
+	assert.match(above, /The Dec 1 forecast used a different start time/);
+	assert.doesNotMatch(below, /different start time/);
 
 	// The headline and the daily forecast can come from different models, so
 	// each names its own time, version and report.
@@ -510,8 +558,8 @@ test("a postponed game's old estimates cannot reappear in the headline or market
 		/Estimate generated Dec 14, 2026, 10:30 AM ET ?Model v1\+form1stale/,
 	);
 	assert.match(
-		text(both),
-		/Forecast generated Dec 14, 2026, 7:00 AM ET ?Model v1\+form1Check/,
+		both.replace(/<(?!\/code)[^>]+>/g, "").replace(/\s+/g, " "),
+		/Forecast generated Dec 14, 2026, 7:00 AM ET ?Model v1\+form1</,
 	);
 	assert.match(
 		both,
@@ -521,10 +569,12 @@ test("a postponed game's old estimates cannot reappear in the headline or market
 		both,
 		/href="[^"]*forecast_version=v1%2Bform1#before-puck-drop"/,
 	);
+	// The tracker's link stays when it is the only forecast.
+	assert.match(render([], tracker), /checkpoint=pregame"/);
 	// A row with no version has nothing to link to.
 	const bare = render([{ ...morning, model_version: null }], null);
 	assert.match(text(bare), /Model version not recorded/);
-	assert.match(text(bare), /Can’t be matched to a track record/);
+	assert.match(text(bare), /No track record without a model version/);
 	assert.doesNotMatch(bare, /live-nhl\/performance/);
 });
 

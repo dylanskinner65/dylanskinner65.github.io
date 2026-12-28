@@ -73,12 +73,12 @@ function Results({ rows }: { rows: PerformanceRow[] }) {
 				<EmptyHeader>
 					<EmptyTitle>
 						{unscored
-							? "No scored games for this version"
+							? "No checkpoint results for this version"
 							: "Selection unavailable"}
 					</EmptyTitle>
 					<EmptyDescription className="wrap-anywhere">
 						{unscored
-							? `The published checkpoint results don’t include ${version}. Results refresh nightly as games finish.`
+							? `This report has no published results for ${version}. The game-day report below counts games separately.`
 							: "This link includes a version, month or checkpoint outside the published results."}
 					</EmptyDescription>
 				</EmptyHeader>
@@ -168,9 +168,9 @@ function Results({ rows }: { rows: PerformanceRow[] }) {
 				<Empty>
 					<EmptyHeader>
 						<EmptyTitle>No eligible games</EmptyTitle>
-						<EmptyDescription>
-							No verified predictions match this selection. Try another
-							checkpoint, month or model version.
+						<EmptyDescription className="wrap-anywhere">
+							No verified predictions from {version} match this checkpoint and
+							month. Try another checkpoint, month or model version.
 						</EmptyDescription>
 					</EmptyHeader>
 					{firstAvailable && (
@@ -215,6 +215,8 @@ function CheckpointReport({
 	query: UseQueryResult<PerformanceRow[]>;
 }) {
 	const { data, isPending, isError, refetch, isFetching, error } = query;
+	const [params] = useSearchParams();
+	const asked = params.get("version")?.trim();
 	if (isPending)
 		return (
 			<div className="space-y-4" aria-busy="true">
@@ -262,8 +264,10 @@ function CheckpointReport({
 				) : (
 					<Empty>
 						<EmptyHeader>
-							<EmptyTitle>No verified results yet</EmptyTitle>
+							<EmptyTitle>No checkpoint results yet</EmptyTitle>
 							<EmptyDescription>
+								{asked &&
+									`This report has nothing for ${asked} or any other version. `}
 								Results appear after the nightly update finds a finished game
 								with a verified live prediction.
 							</EmptyDescription>

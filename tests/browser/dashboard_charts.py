@@ -429,8 +429,10 @@ def forecasts(view):
     # Reading through the forecasts must not move the chart under the pointer.
     top = lambda: round(chart.el.bounding_box()["y"] - region.bounding_box()["y"])
     level = top()
-    key = region.get_by_role("list", name="Models behind these forecasts").locator("code").all_inner_texts()
+    key = region.get_by_role("list", name="Track record by model").locator("code").all_inner_texts()
     check(key == [old, new], f"the key names {key}")
+    check(not [u for u in view.scripts if fx.HOST in u and "performance" in u], "the game page loads every model's scores")
+    follow_preview(view, chart, region)
     chart.press("ArrowLeft")
     check("Starting point new model" in said(), f"the first forecast by a new model says {said()}")
     check(top() == level, f"the chart moves by {top() - level}px at a new model")
@@ -459,23 +461,64 @@ def forecasts(view):
     view.labels(chart.el.locator("svg"), "all forecasts")
     chart.press("ArrowLeft")
     view.shoot(region, "forecast-all")
+    marks = [t for t in chart.el.locator("svg text").all_text_contents() if t.startswith("New")]
+    check(marks == ["New start time", "New model"], f"the chart marks {marks}")
     level = top()
+    chart.press("Home")
+    for _ in range(2):
+        chart.press("ArrowRight")
+    check("Starting point new start time" in said(), f"the first forecast after a reschedule says {said()}")
+    check("new start time" in chart.el.get_attribute("aria-valuetext"), "the slider doesn't say the start changed")
+    check(top() == level, f"the chart moves by {top() - level}px at a reschedule")
+    view.shoot(region, "forecast-reschedule")
     chart.press("Home")
     check(top() == level, f"the chart moves by {top() - level}px without a version")
     check("No comparison" in said() and "Model version not recorded" in said(), f"a forecast with no version says {said()}")
-    check(region.get_by_role("link").count() == 0, "a forecast with no version links to scores")
     track_record(view, chart, region)
     view.close()
 
 
-def track_record(view, chart, region):
-    """Each forecast leads to its own model's scores, or to none."""
+def links(region):
+    """Where each model link is, and where it goes."""
+    return region.get_by_role("link").evaluate_all("(all) => all.map((a) => [a.textContent, a.href, a.getBoundingClientRect().x, a.getBoundingClientRect().y + scrollY])")
+
+
+def follow_preview(view, chart, region):
+    """A mouse only previews, so no link may follow it to another model."""
+    if view.touch:
+        return
     check, page = view.check, view.page
-    reports = [u for u in view.scripts if "performance" in u.rsplit("/", 1)[-1]]
-    check(not [u for u in reports if fx.HOST in u], "the game page loads every model's scores")
-    for key, version, scored in (("ArrowRight", "example", True), ("End", fx.UNSCORED, False)):
-        chart.press(key)
-        link = region.get_by_role("link", name="track record")
+    x, y = chart.at(0.67)
+    before = links(region)
+    chart.move(x, y)
+    preview = chart.el.get_attribute("aria-valuetext")
+    check("Dec 6" in preview and "model example," in preview + ",", f"hovering the last forecast by the old model shows {preview}")
+    check(links(region) == before, f"a preview changes the links from {before} to {links(region)}")
+    # Go to its model's link as a hand would, leaving the chart on the way.
+    link = region.get_by_role("link", name="example track record", exact=True)
+    box = link.bounding_box()
+    page.mouse.move(box["x"] + 5, box["y"] + box["height"] / 2, steps=12)
+    view.settle()
+    check("Dec 8" in chart.el.get_attribute("aria-valuetext"), "a mouse pinned a forecast")
+    check(links(region) == before, "leaving the chart changes the links")
+    page.mouse.down()
+    page.mouse.up()
+    page.wait_for_url("**/live-nhl/performance?*")
+    chosen = page.get_by_label("Forecast model version")
+    chosen.wait_for()
+    check(chosen.input_value() == "example", f"a click after hovering example opened {chosen.input_value()}")
+    page.go_back()
+    chart.el.wait_for()
+    view.settle()
+
+
+def track_record(view, chart, region):
+    """Each model's link leads to its own scores, or says there are none."""
+    check, page = view.check, view.page
+    names = [text for text, *_ in links(region)]
+    check(names == ["example track record", f"{fx.UNSCORED} track record"], f"the links are {names}")
+    for version, scored in (("example", True), (fx.UNSCORED, False)):
+        link = region.get_by_role("link", name=f"{version} track record", exact=True)
         link.tap() if view.touch else link.click()
         page.wait_for_url("**/live-nhl/performance?*")
         report = page.get_by_role("region", name="Accuracy as game day approaches")
@@ -484,18 +527,66 @@ def track_record(view, chart, region):
         view.settle()
         check(chosen.input_value() == version, f"the report shows {chosen.input_value()}, not {version}")
         check(report.get_by_role("table").count() == (2 if scored else 0), f"{version} has {report.get_by_role('table').count()} tables")
-        empty = report.get_by_text(f"No scored games for {version} yet")
-        check(empty.count() == (not scored), f"the report is wrong about whether {version} has scores")
-        top = page.get_by_text("No scored games for this version")
-        check(top.count() == (not scored), f"the checkpoints are wrong about whether {version} has scores")
+        empty = report.get_by_text(f"This report has no results for {version}")
+        check(empty.count() == (not scored), f"the report is wrong about whether it has {version}")
+        top = page.get_by_text("No checkpoint results for this version")
+        check(top.count() == (not scored), f"the checkpoints are wrong about whether they have {version}")
         there = report.evaluate("(e) => [e.getBoundingClientRect().top, e.contains(document.activeElement)]")
         check(0 <= there[0] < page.viewport_size["height"] / 2 and there[1], f"the link leaves the report at {there}")
         view.shoot(report, f"track-record-{'scored' if scored else 'unscored'}")
         page.go_back()
         chart.el.wait_for()
         view.settle()
-        if scored:
-            page.get_by_role("button", name="Show all daily forecasts").click()
+
+
+def versions(view):
+    """Each report answers for itself, and the address keeps the choice."""
+    check, only = view.check, fx.CHECKPOINTS_ONLY
+    view.browser_zoom()
+    start = f"/live-nhl/performance?version={only}&forecast_version={only}&checkpoint=closing"
+    page = view.open(f"{start}#before-puck-drop", lambda p: p.get_by_label("Forecast model version"))
+    report = page.get_by_role("region", name="Accuracy as game day approaches")
+    chosen, checkpoint = report.get_by_label("Forecast model version"), page.locator("label", has_text="Checkpoint").locator("select").first
+    tables = lambda: [page.get_by_role("table").count() > report.get_by_role("table").count(), report.get_by_role("table").count() > 0]
+
+    def shows(version, scored, what):
+        page.wait_for_function("(v) => new URLSearchParams(location.search).get('forecast_version') === v", arg=version)
+        chosen.wait_for()
+        view.settle()
+        check(chosen.input_value() == version, f"{what} shows {chosen.input_value()}, not {version}")
+        check(tables() == [True, scored], f"{what} has tables {tables()}")
+        check(report.get_by_text(f"This report has no results for {version}").count() == (not scored), f"{what} is wrong about {version}")
+        check(f"version={only}&" in page.url and "checkpoint=closing" in page.url and page.url.endswith("#before-puck-drop"), f"{what} leaves {page.url}")
+        check(checkpoint.input_value() == "closing", f"{what} changes the checkpoint to {checkpoint.input_value()}")
+
+    shows(only, False, "the link")
+    check(page.get_by_text("No checkpoint results").count() == 0, "the checkpoints deny the scores they have")
+    view.shoot(report, "versions-checkpoints-only")
+    chosen.focus()
+    chosen.select_option("example")
+    shows("example", True, "a choice")
+    check(chosen.evaluate("(e) => e === document.activeElement"), "a choice loses the focus")
+    chosen.select_option(fx.DAILY_ONLY)
+    shows(fx.DAILY_ONLY, True, "a second choice")
+    page.reload()
+    shows(fx.DAILY_ONLY, True, "a reload")
+    page.go_back()
+    shows("example", True, "Back")
+    page.go_back()
+    shows(only, False, "Back again")
+    page.go_forward()
+    shows("example", True, "Forward")
+    view.close()
+
+    # The other way round.
+    page = view.open(f"/live-nhl/performance?version={fx.DAILY_ONLY}&forecast_version={fx.DAILY_ONLY}", lambda p: p.get_by_label("Forecast model version"))
+    empty = page.get_by_text(f"This report has no published results for {fx.DAILY_ONLY}")
+    check(empty.count() == 1, "the checkpoint report doesn't name the version it lacks")
+    report = page.get_by_role("region", name="Accuracy as game day approaches")
+    check(report.get_by_role("table").count() > 0 and report.get_by_text("no results").count() == 0, "the game-day report denies the scores it has")
+    if view.shots:
+        page.screenshot(path=f"{view.shots}/versions-daily-only-{view.mode}-{view.browser}.png")
+    view.close()
 
 
 def shots(view):
@@ -1674,7 +1765,7 @@ def commands(view):
     view.close()
 
 
-GROUPS = (probability, moments, forecasts, shots, schedule, performance, maps, map_search, menu, commands)
+GROUPS = (probability, moments, forecasts, shots, schedule, performance, versions, maps, map_search, menu, commands)
 
 
 def run(job):

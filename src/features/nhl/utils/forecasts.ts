@@ -151,12 +151,21 @@ function sameModel(a: DailyForecast, b: DailyForecast) {
 	return version !== null && version === knownVersion(b);
 }
 
-/** The first of the unbroken run by one model that ends at `index`, or null
- * if its version is missing. A change is only ever measured inside a run. */
+const sameStart = (a: DailyForecast, b: DailyForecast) =>
+	matchesStart(a, b.scheduled_start);
+
+/** The first of the unbroken run that ends at `index`, by one model for one
+ * start time, or null if its version is missing. A change is only ever
+ * measured inside a run. */
 export function comparisonStart(rows: DailyForecast[], index: number) {
 	if (!knownVersion(rows[index])) return null;
 	let start = index;
-	while (start > 0 && sameModel(rows[start - 1], rows[start])) start--;
+	while (
+		start > 0 &&
+		sameModel(rows[start - 1], rows[start]) &&
+		sameStart(rows[start - 1], rows[start])
+	)
+		start--;
 	return start;
 }
 
@@ -189,7 +198,7 @@ export function forecastModels(rows: DailyForecast[]) {
 }
 
 // Space observations by calendar day (including DST), and start a new line
-// after a gap or another model. The slider steps through observations only.
+// after a gap, another model or a reschedule. The slider steps through observations only.
 export function forecastPlot(rows: DailyForecast[]) {
 	const times = rows.map((row) => Date.parse(row.forecast_date));
 	const span = times[times.length - 1] - times[0];
@@ -214,10 +223,13 @@ export function forecastPlot(rows: DailyForecast[]) {
 			!!knownVersion(rows[i - 1]) &&
 			!!knownVersion(rows[i]) &&
 			!sameModel(rows[i - 1], rows[i]),
+		// A reschedule is its own kind of break, whoever made the forecasts.
+		moved: i > 0 && !sameStart(rows[i - 1], rows[i]),
 	}));
 	const segments: (typeof points)[] = [];
 	for (const point of points) {
-		if (!segments.length || point.gap || point.split) segments.push([]);
+		if (!segments.length || point.gap || point.split || point.moved)
+			segments.push([]);
 		segments[segments.length - 1].push(point);
 	}
 	return {
