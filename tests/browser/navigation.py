@@ -28,6 +28,7 @@ MODES = {
 }
 XGBOOST = "/blog/xgboost"
 CRITERIA = "/blog/aic-bic"
+LANGUAGES = "/blog/agents-are-just-a-while-loop"
 
 ACTIVE = """() => {
   const el = document.activeElement, { top, bottom } = el.getBoundingClientRect();
@@ -324,6 +325,40 @@ def figure(r):
     check(value(page.locator(href), name) == before, f"Forward changed {name}")
 
 
+def tabs(r):
+    """A code tab changes the address in place, and the theme still reaches the code."""
+    page, check = r.page, r.check
+    r.open(LANGUAGES, "[role=tab]")
+    group = page.locator("[data-slot=tabs]:has([role=tab] + [role=tab])").first
+    tab, code = group.get_by_role("tab"), group.locator("pre code")
+    first, second = code.inner_text(), tab.nth(1)
+    second.scroll_into_view_if_needed()
+    r.still()
+    y, length = page.evaluate("[scrollY, history.length]")
+    second.click()
+    page.wait_for_function("location.search.includes('lang')")
+    r.still()
+    check(second.get_attribute("aria-selected") == "true", "the second tab isn't selected")
+    other = code.inner_text()
+    check(other != first, "the second tab shows the first one's code")
+    now = page.evaluate("[scrollY, history.length]")
+    check(now == [y, length], f"a code tab went from {[y, length]} to {now} in scroll and history")
+
+    # The text of the code comes from the theme, not from a CSS variable.
+    ink = "el => getComputedStyle(el).color"
+    light = MODES[r.mode][2] == "light"
+    before = code.evaluate(ink)
+    page.emulate_media(color_scheme="dark" if light else "light")
+    page.wait_for_function(f"document.documentElement.dataset.theme === '{'dark' if light else 'light'}'")
+    settle(page)
+    check(code.evaluate(ink) != before, f"the code is still {before} in the other theme")
+    check(code.inner_text() == other, "the theme changed the code that is shown")
+    tab.first.click()
+    page.wait_for_function("!location.search.includes('lang')")
+    r.still()
+    check(code.inner_text() == first, "the first tab doesn't bring its code back")
+
+
 def search(r):
     """A search from deep in a post, and Back to a result."""
     page, check = r.page, r.check
@@ -570,7 +605,7 @@ def wider(r):
     page.set_viewport_size(size)
 
 
-TRIPS = (section, slow, figure, search, suggested, again, archive, latest, wider)
+TRIPS = (section, slow, figure, tabs, search, suggested, again, archive, latest, wider)
 
 
 def run(job):
