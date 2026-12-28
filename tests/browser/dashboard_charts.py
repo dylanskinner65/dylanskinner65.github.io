@@ -647,6 +647,19 @@ def map_search(view):
     there(page, "/blog/mdp-bo", "Enter before there was a match")
     view.close()
 
+    # A short name opens the same post now as it will once the model is here.
+    for late in (False, True):
+        page, field, rows = start("/")
+        field.press_sequentially("RL")
+        rows.first.wait_for()
+        if late:
+            for route in held:
+                route.continue_()
+            page.wait_for_function("document.querySelectorAll('main [data-slot=card] a[data-slot=item]').length === 6")
+        field.press("Enter")
+        there(page, "/blog/mdp-bo", f"Enter on RL {'after' if late else 'before'} the model")
+        view.close()
+
     lost = True
     page, field, rows = start("/")
     field.press_sequentially("how does xgboost work")
@@ -672,6 +685,58 @@ def map_search(view):
     check(rows.count() == 6, f"the lab has {rows.count()} results")
     view.shoot(page, "lab-ready")
     view.close()
+
+    # Reading the lab's index is a newer choice than a search still loading, so
+    # late results must not take the index, the section or the focus away.
+    late = "bellman equation value function"
+    for keyboard in (False, True):
+        page, field, rows = start("/lab/latent")
+        field.press_sequentially(late)
+        field.press("Enter")
+        page.get_by_text("opening the best match").wait_for()
+        title = page.locator("aside [data-slot=accordion-trigger]").first
+
+        def use(target):
+            if keyboard:
+                target.focus()
+                page.keyboard.press("Enter")
+            else:
+                target.click()
+
+        use(title)
+        check(field.input_value() == "", "opening a title in the lab left the search waiting")
+        section = page.locator("aside [data-slot=accordion-content] button").first
+        use(section)
+        close = page.get_by_label("Close this section")
+        close.wait_for()
+        for route in held:
+            route.continue_()
+        page.wait_for_timeout(1500)
+        check(page.url.endswith("/lab/latent"), f"a search given up went to {page.url}")
+        check(close.is_visible(), "late results closed the section")
+        check(page.locator("aside article").evaluate("(e) => e === document.activeElement"), "late results took the focus off the section")
+        close.click()
+        check(title.get_attribute("aria-expanded") == "true", "closing the section folded its title")
+        check(section.evaluate("(e) => e === document.activeElement"), "closing the section lost its place in the index")
+        # The model did arrive, and still answers the next search.
+        field.fill(late)
+        page.get_by_text("Closest to").wait_for()
+        check(rows.count() == 6, f"the next lab search has {rows.count()} results")
+        view.close()
+
+    # Only passing through the index is not a choice. The results take its
+    # place, and the focus goes to the first of them.
+    for words, fails in ((late, False), ("how does xgboost work", True)):
+        page, field, rows = start("/lab/latent")
+        field.press_sequentially(words)
+        page.locator("aside [data-slot=accordion-trigger]").first.focus()
+        for route in held:
+            route.abort() if fails else route.continue_()
+        page.get_by_text("Closest to").wait_for()
+        what = f"{'title matches' if fails else 'results'} that replaced the index"
+        check(field.input_value() == words, f"{what} cleared the search")
+        check(rows.first.evaluate("(e) => e === document.activeElement"), f"{what} dropped the focus")
+        view.close()
 
 
 GROUPS = (probability, forecasts, shots, performance, maps, map_search)

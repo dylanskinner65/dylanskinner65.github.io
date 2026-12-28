@@ -115,7 +115,7 @@ export const STOP_WORDS = new Set(
 	),
 );
 
-export function wordsOf(text: string) {
+function wordsOf(text: string) {
 	return new Set(normalize(text).match(/\b[a-z0-9]*[a-z][a-z0-9]*\b/g) ?? []);
 }
 

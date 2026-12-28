@@ -396,7 +396,7 @@ Before merging a figure, run `npm run test:figures`. For a change to the NHL cha
 - Topic-coloured dots on the page surface.
 - Light mode: smaller solid dots with no glow. Dark mode: soft glow.
 - A colour key always sits next to the map.
-- Search answers from titles and headings at once. The model that searches by meaning loads on the first typed character, never on hover or focus, and adds its results below. It must not move the controls or a result already on the screen.
+- Search answers from titles and headings at once. The model that searches by meaning loads on the first typed character, never on hover or focus, and adds its results below. It must not move the controls or a result already on the screen, nor replace the lab’s index once the reader has opened something in it.
 - This is a one-off and stays app code, not part of the registry.
 
 ## Do's and Don'ts

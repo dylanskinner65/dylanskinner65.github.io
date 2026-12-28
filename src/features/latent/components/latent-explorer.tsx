@@ -42,6 +42,7 @@ import { LatentSpace } from "@/features/latent/components/latent-space";
 import { TopicDot } from "@/features/latent/components/topic-dot";
 import { TopicIndex } from "@/features/latent/components/topic-index";
 import {
+	mergeResults,
 	type TitleMatch,
 	titleMatcher,
 } from "@/features/latent/utils/title-match";
@@ -52,10 +53,6 @@ import { MarkdownText } from "@/registry/markdown-text";
 // Sections scoring within this much of the best match light up on the map.
 const LIGHT_BAND = 0.1;
 const MAX_LIT = 30;
-
-const MAX_RESULTS = 6;
-// Title matches come first, and leave room for posts that only mean the same.
-const MAX_TITLES = 3;
 
 const KIND = { blog: "Post", projects: "Project", talks: "Talk" } as const;
 
@@ -155,6 +152,9 @@ export function LatentExplorer({
 	const [selected, setSelected] = useState<number | null>(null);
 	const paneRef = useRef<HTMLElement>(null);
 	const returnTo = useRef<HTMLButtonElement | null>(null);
+	const listRef = useRef<HTMLDivElement>(null);
+	const indexRef = useRef<HTMLDivElement>(null);
+	const refocus = useRef(false);
 
 	const [query, setQuery] = useState("");
 	const [engine, setEngine] = useState<LatentSearch | null>(null);
@@ -172,20 +172,13 @@ export function LatentExplorer({
 		[term, matchTitles, engineState],
 	);
 	const result = useMemo(
-		() => (term && engine ? engine.search(term, MAX_RESULTS) : null),
+		() => (term && engine ? engine.search(term) : null),
 		[term, engine],
 	);
-	// Title matches keep their places when the model's suggestions arrive, so
-	// neither the first result nor a focused one changes under the reader.
-	const hits = useMemo(() => {
-		const list = titles.slice(
-			0,
-			engineState === "failed" ? MAX_RESULTS : MAX_TITLES,
-		);
-		const seen = new Set(list.map((h) => h.doc));
-		for (const h of result?.docs ?? []) if (!seen.has(h.doc)) list.push(h);
-		return list.slice(0, MAX_RESULTS);
-	}, [titles, result, engineState]);
+	const hits = useMemo(
+		() => mergeResults(titles, result?.docs, engineState === "failed"),
+		[titles, result, engineState],
+	);
 	// Enter pressed before there was anything to open.
 	const [waiting, setWaiting] = useState(false);
 
@@ -197,12 +190,34 @@ export function LatentExplorer({
 		if (!next.trim()) return;
 		if (engineState !== "idle" && (engineState !== "failed" || term)) return;
 		setEngineState("loading");
+		const settle = (state: "ready" | "failed") => {
+			// Someone who tabbed on from the search box may be in the index
+			// that the results replace.
+			refocus.current = Boolean(
+				indexRef.current?.contains(document.activeElement),
+			);
+			setEngineState(state);
+		};
 		loadSearch()
 			.then((s) => {
 				setEngine(s);
-				setEngineState("ready");
+				settle("ready");
 			})
-			.catch(() => setEngineState("failed"));
+			.catch(() => settle("failed"));
+	}
+
+	useLayoutEffect(() => {
+		if (!refocus.current || engineState === "loading") return;
+		refocus.current = false;
+		// Still there if the search found nothing, or was cleared.
+		if (indexRef.current) return;
+		listRef.current?.querySelector("button")?.focus();
+	}, [engineState]);
+
+	// Opening something in the index is a newer choice than a search still
+	// waiting for the model, whose results would replace the index.
+	function browseIndex() {
+		if (term && engineState === "loading") search("");
 	}
 
 	useEffect(() => {
@@ -236,6 +251,7 @@ export function LatentExplorer({
 	const open = useCallback(
 		(chunk: number) => {
 			if (!layout) return;
+			setWaiting(false);
 			if (panel || inline) setSelected(chunk);
 			else navigate(layout.docs[layout.chunks[chunk].doc].href);
 		},
@@ -462,6 +478,7 @@ export function LatentExplorer({
 							</div>
 						)}
 						<div
+							ref={listRef}
 							key={hits.length ? `results-${term}` : "index"}
 							hidden={selected !== null}
 							className="min-h-96 flex-1 overflow-y-auto lg:min-h-0 lg:pr-1"
@@ -475,19 +492,22 @@ export function LatentExplorer({
 									/>
 								</PaneSection>
 							) : (
-								<TopicIndex
-									layout={layout}
-									topic={topic}
-									onSelect={openFromList}
-									onTopic={
-										unsupported
-											? undefined
-											: (t) => {
-													search("");
-													setTopic(t);
-												}
-									}
-								/>
+								<div ref={indexRef}>
+									<TopicIndex
+										layout={layout}
+										topic={topic}
+										onBrowse={browseIndex}
+										onSelect={openFromList}
+										onTopic={
+											unsupported
+												? undefined
+												: (t) => {
+														search("");
+														setTopic(t);
+													}
+										}
+									/>
+								</div>
 							)}
 						</div>
 					</aside>

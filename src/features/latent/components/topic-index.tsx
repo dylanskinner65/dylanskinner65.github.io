@@ -15,11 +15,14 @@ export function TopicIndex({
 	layout,
 	topic,
 	onTopic,
+	onBrowse,
 	onSelect,
 }: {
 	layout: LatentLayout;
 	topic: number | null;
 	onTopic?: (topic: number | null) => void;
+	/** Called when a title is expanded or folded, or a section is opened. */
+	onBrowse: () => void;
 	onSelect: (chunk: number, button: HTMLButtonElement) => void;
 }) {
 	const sections = layout.docs.map((): number[] => []);
@@ -61,7 +64,11 @@ export function TopicIndex({
 								t.label
 							)}
 						</h2>
-						<Accordion type="multiple" className="pl-4.5">
+						<Accordion
+							type="multiple"
+							className="pl-4.5"
+							onValueChange={onBrowse}
+						>
 							{docs.map((index) => {
 								const doc = layout.docs[index];
 								return (
@@ -75,9 +82,10 @@ export function TopicIndex({
 													<li key={layout.chunks[id].id}>
 														<button
 															type="button"
-															onClick={(event) =>
-																onSelect(id, event.currentTarget)
-															}
+															onClick={(event) => {
+																onBrowse();
+																onSelect(id, event.currentTarget);
+															}}
 															className="flex w-full items-baseline gap-2 rounded-md px-2 py-2 text-left hover:bg-accent focus-visible:ring-inset focus-visible:ring-2 focus-visible:ring-ring"
 														>
 															<span className="font-mono text-xs text-muted-foreground">
