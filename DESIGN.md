@@ -264,6 +264,8 @@ Hovering a row tints it with Wash and lights the related dots on the map. These 
 ### Navigation
 - Sentence-case Inter at 14px, Pencil at rest and Ink when hovered or active.
 - The search box with its keyboard shortcut ("⌘K" on Mac, "Ctrl K" elsewhere) and the theme toggle sit on the right.
+- That is the only site-wide shortcut. A single letter never runs a command, and the shortcut waits while a menu, sheet or dialog is open. Everything else is a named action in the command palette.
+- Palette titles write short maths as Unicode (`$L^1$` is "L¹") with `plainMath`, as the header can't load KaTeX.
 
 **Where a link leaves the reader.** Scroll and focus move together. If they don't, the next Tab or arrow key acts on something off screen. `src/app/reading-position.tsx` handles this for every page except Live NHL, which has its own rules, so don't call `scrollTo` or move focus in a page.
 - A new page, a new search and a new page of a list start at the top. So does choosing the current page or repeating a search from the search box.
@@ -440,7 +442,7 @@ Each part of the system is checked in the cheapest place that can see it. A dash
 
 - **Lint errors** fail `npm run lint` and the PR check. [`lint/design/README.md`](lint/design/README.md) lists every rule, where it runs and what it can't see.
 - **Lint warnings** are printed but don't fail anything. Each marks code that is sometimes right, so fix it or write an exception.
-- **Browser checks** run locally with `npm run test:figures`, `npm run test:dashboard` or `npm run test:navigation`. They open the showcase, every post with interactive figures, the Live NHL pages, the home page and the map lab. Look at every other page yourself. Use `--shots` to save screenshots for visual review.
+- **Browser checks** run locally with `npm run test:figures`, `npm run test:dashboard` or `npm run test:navigation`. They open the showcase, Search and the blog list, every post with interactive figures, the Live NHL pages, the home page, the map lab and the command palette. Look at every other page yourself. Use `--shots` to save screenshots for visual review.
 - **Node tests** (`tests/*.test.mjs`) also fail the PR check. They test the lint rules themselves, the models behind the figures and the markup of the shared controls.
 - **A person** decides the last column. Passing checks doesn't mean a figure is clear or its maths is right. Check a figure's numbers against a source other than its own code.
 
