@@ -179,6 +179,15 @@ test("the NHL pages never load KaTeX", () => {
 	);
 });
 
+test("the blog list doesn't load the 3D map for its topic dots", () => {
+	const files = reached(["src/app/routes/blog.tsx"]);
+	assert.ok(files.includes("src/features/latent/components/topic-dot.tsx"));
+	assert.deepEqual(
+		files.filter((f) => /from "three["/]/.test(readFileSync(f))),
+		[],
+	);
+});
+
 test("the writing map doesn't load the figure controls", () => {
 	assert.deepEqual(
 		reached(sources("src/features/latent")).filter((f) =>

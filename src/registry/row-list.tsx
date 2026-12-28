@@ -18,6 +18,8 @@ export interface RowEntry {
 	description: string;
 	/** Already formatted, e.g. "Jul 28, 2026". Below the title on phones. */
 	date: string;
+	/** What the entry is about, by name, above the title. */
+	topic?: ReactNode;
 	/** Decorative art beside the title on phones and the full row on desktop. */
 	illustration?: ReactNode;
 	/** Short context in sentence case: venue, or "Project". */
@@ -28,8 +30,8 @@ export interface RowEntry {
 }
 
 /**
- * The house list format (DESIGN.md "Rows") uses a serif title, a mono date,
- * a short description, then optional context and a result
+ * The house list format (DESIGN.md "Rows") uses an optional topic, a serif
+ * title, a mono date, a short description, then optional context and a result
  * tag. Used for posts, projects, talks and search results.
  *
  * The page's outer element needs `@container/rows`, since large text can leave
@@ -82,7 +84,10 @@ export function RowList({
 								: "block",
 						)}
 					>
-						<div className="flex flex-col gap-1 sm:@md/rows:flex-row sm:@md/rows:items-baseline sm:@md/rows:justify-between sm:@md/rows:gap-4">
+						<div className="flex flex-col gap-1 sm:@md/rows:grid sm:@md/rows:grid-cols-[minmax(0,1fr)_auto] sm:@md/rows:items-baseline sm:@md/rows:gap-x-4">
+							{e.topic && (
+								<div className="sm:@md/rows:col-span-full">{e.topic}</div>
+							)}
 							<Title className="min-w-0 wrap-break-word font-serif text-xl italic leading-snug group-hover:text-primary sm:text-2xl">
 								<MarkdownText content={e.title} />
 							</Title>
