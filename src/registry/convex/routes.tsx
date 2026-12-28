@@ -20,6 +20,7 @@ import { Options, Readouts, Slider } from "@/registry/visualization/controls";
 import { Legend } from "@/registry/visualization/legend";
 import { math } from "@/registry/visualization/math-text";
 import { Plot } from "@/registry/visualization/plot";
+import { snap } from "@/registry/visualization/scale";
 import { Equation, Workings } from "@/registry/visualization/workings";
 export function Delivery() {
 	const [k, via] = useState(1),
@@ -208,6 +209,7 @@ export function Network() {
 	);
 }
 const plans = [6, 7, 8, 9].map(upgrade);
+const capacityRange = { min: 6, max: 9, step: 1 };
 export function Capacity() {
 	const [cap, set] = useState(6),
 		[view, setView] = useState(0);
@@ -263,12 +265,13 @@ export function Capacity() {
 					label="Shipping costs fall from 98 to 96, then stay flat. Including upgrades the costs are 98, 97, 98 and 99."
 					x={{ domain: [5.9, 9.1], ticks: [6, 7, 8, 9] }}
 					y={{ domain: [95.6, 99.4], ticks: [96, 97, 98, 99] }}
-					pick={({ x }) => set(Math.round(x))}
+					pick={({ x }) => set(snap(x, capacityRange))}
 				>
 					{({ x, y, top, bottom }) => (
 						<>
 							<path
-								d={`M${x(cap)} ${top}setView${bottom}`}
+								data-capacity-guide=""
+								d={`M${x(cap)} ${top}V${bottom}`}
 								stroke={pencil}
 								strokeDasharray="3 4"
 							/>
@@ -323,9 +326,7 @@ export function Capacity() {
 				<Slider
 					label={math("Capacity of $B \\to C$")}
 					name="Capacity of BC"
-					min={6}
-					max={9}
-					step={1}
+					{...capacityRange}
 					value={cap}
 					onChange={set}
 					format={String}

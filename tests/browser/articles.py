@@ -1190,7 +1190,23 @@ def convex(browser, name, base, mode, shots):
     post.tap(post.button(8, "Buy another unit"))
     check("BC: 7" in post.label(8) and "BF: 0" in post.label(8), "upgrade did not reroute the shipment")
     post.tap(post.button(8, "Compare costs"))
+    guide = post.figure(8).locator("[data-capacity-guide]")
+    start = guide.evaluate("path => path.getBBox().x")
     post.slider(8, "Capacity of BC").press("ArrowRight")
+    check(guide.evaluate("""(path, start) => {
+        const {x, width, height} = path.getBBox()
+        return x > start && width === 0 && height > 0
+    }""", start), "the vertical cost guide should move with the capacity")
     check("unused" in post.caption(8) or "back where" in post.caption(8), "unexpected second upgrade")
+    box = drawing(post.page, 8)
+    mouse = post.page.mouse
+    mouse.move(box["x"] + box["w"] / 2, box["y"] + box["h"] / 2)
+    mouse.down()
+    for edge, limit, phrase in [(0, 6, "Would you pay"), (1, 9, "went unused")]:
+        x = box["x"] + edge * box["w"] + (10 if edge else -10)
+        mouse.move(x, box["y"] + box["h"] / 2, steps=4)
+        check(post.value(8, "Capacity of BC") == limit and phrase in post.caption(8),
+              f"dragging past the edge should stop at capacity {limit}")
+    mouse.up()
     check("Everything arrived for 102" in post.caption(1), "changing capacity changed the first delivery")
     return post.end()
