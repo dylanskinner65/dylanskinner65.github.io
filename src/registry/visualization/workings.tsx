@@ -1,5 +1,6 @@
 import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
+import { SidewaysScroll } from "@/registry/sideways-scroll";
 import { Tex } from "@/registry/tex";
 
 /** The arithmetic behind a figure, folded away. Pass it as `details`. */
@@ -28,8 +29,11 @@ export function Workings({
 /** A centered equation in the workings. It scrolls if a phone can't fit it. */
 export function Equation({ children }: { children: string }) {
 	return (
-		<div className="overflow-x-auto overflow-y-hidden py-1.5 text-center whitespace-nowrap text-foreground">
+		<SidewaysScroll
+			label="Equation"
+			className="py-1.5 text-center whitespace-nowrap text-foreground"
+		>
 			<Tex>{`\\displaystyle ${children}`}</Tex>
-		</div>
+		</SidewaysScroll>
 	);
 }

@@ -1,11 +1,6 @@
-import { useTheme } from "@/components/theme-provider";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import {
-	oneDark,
-	oneLight,
-	SyntaxHighlighter,
-} from "@/lib/syntax-highlighting";
 import { cn } from "@/lib/utils";
+import { Code } from "@/registry/code";
 
 export type CompareTone = "bad" | "good" | "neutral";
 export type CompareKind = "code" | "list";
@@ -48,7 +43,6 @@ const TONE: Record<
 };
 
 function ComparePanel({ label, tone, kind = "code", lang, code }: CompareSide) {
-	const { resolvedTheme } = useTheme();
 	const t = TONE[tone];
 
 	return (
@@ -78,29 +72,9 @@ function ComparePanel({ label, tone, kind = "code", lang, code }: CompareSide) {
 							))}
 					</ul>
 				) : (
-					<SyntaxHighlighter
-						language={lang}
-						style={resolvedTheme === "dark" ? oneDark : oneLight}
-						customStyle={{
-							padding: "1rem",
-							background: "transparent",
-							margin: 0,
-							fontSize: "0.75rem",
-							lineHeight: "1.7",
-							overflowX: "auto",
-							maxWidth: "100%",
-						}}
-						// The global bare-element `code` rule paints an opaque background
-						// that `not-prose` does not scope away; left alone, it stripes each
-						// wrapped line. className is restated because codeTagProps replaces
-						// the default `language-*` class.
-						codeTagProps={{
-							className: `language-${lang}`,
-							style: { background: "transparent" },
-						}}
-					>
+					<Code language={lang} label={label} size="sm">
 						{code}
-					</SyntaxHighlighter>
+					</Code>
 				)}
 			</CardContent>
 		</Card>

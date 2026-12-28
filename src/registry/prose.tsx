@@ -7,7 +7,6 @@ import remarkDirective from "remark-directive";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import { visit } from "unist-util-visit";
-import { useTheme } from "@/components/theme-provider";
 import { Card } from "@/components/ui/card";
 import {
 	Table,
@@ -17,16 +16,12 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
-import {
-	oneDark,
-	oneLight,
-	SyntaxHighlighter,
-} from "@/lib/syntax-highlighting";
 import { AnimatedImage } from "@/registry/animated-image";
 import type { AnovaView } from "@/registry/anova/anova";
 import { AnovaSession } from "@/registry/anova/session";
 import type { BoostingView } from "@/registry/boosting/boosting";
 import { BoostingSession } from "@/registry/boosting/session";
+import { Code } from "@/registry/code";
 import { CodeTabs } from "@/registry/code-tabs";
 import {
 	Compare,
@@ -43,8 +38,9 @@ import type { KdeView } from "@/registry/kde/kde";
 import type { LinearView } from "@/registry/linear/linear";
 import type { MleView } from "@/registry/mle/mle";
 import type { OptimizationView } from "@/registry/optimization/optimization";
-import { rehypeMath } from "@/registry/rehype-math";
+import { rehypeDisplayMath, rehypeMath } from "@/registry/rehype-math";
 import type { SelectionView } from "@/registry/selection/selection";
+import { SidewaysScroll } from "@/registry/sideways-scroll";
 import type { SpiralView } from "@/registry/spiral/spiral";
 import type { TreeView } from "@/registry/tree/tree";
 import type { XGBoostView } from "@/registry/xgboost/xgboost";
@@ -394,15 +390,10 @@ function Disclosure({ summary, children }: DisclosureProps) {
 function CopyCodeBlock({
 	language,
 	value,
-	...props
 }: {
 	language: string;
 	value: string;
-	[key: string]: any;
 }) {
-	const { resolvedTheme } = useTheme();
-	const syntaxTheme = resolvedTheme === "dark" ? oneDark : oneLight;
-
 	return (
 		<Card size="flush" className="not-prose my-12 w-full">
 			<div className="flex items-center justify-between border-b bg-muted/50 py-1.5 pr-1.5 pl-4">
@@ -411,30 +402,7 @@ function CopyCodeBlock({
 				</span>
 				<CopyButton text={value} />
 			</div>
-			<div className="w-full overflow-hidden">
-				<SyntaxHighlighter
-					language={language}
-					style={syntaxTheme}
-					customStyle={{
-						padding: "1.5rem",
-						background: "transparent",
-						margin: 0,
-						fontSize: "0.85rem",
-						lineHeight: "1.7",
-						overflowX: "auto",
-						maxWidth: "100%",
-					}}
-					// See Compare.tsx: the global `code` background would otherwise stripe
-					// each wrapped line. Invisible against this panel, but kept in sync.
-					codeTagProps={{
-						className: `language-${language}`,
-						style: { background: "transparent" },
-					}}
-					{...props}
-				>
-					{value}
-				</SyntaxHighlighter>
-			</div>
+			<Code language={language}>{value}</Code>
 		</Card>
 	);
 }
@@ -559,6 +527,7 @@ const markdownComponents: Components & {
 	disclosure: React.FC<DisclosureProps>;
 	"code-tabs": React.FC<CodeTabsDirectiveProps>;
 	compare: React.FC<CompareDirectiveProps>;
+	"math-display": React.FC<{ className?: string; children?: React.ReactNode }>;
 } = {
 	xgboost: XGBoostBlock,
 	boosting: BoostingBlock,
@@ -699,6 +668,11 @@ const markdownComponents: Components & {
 		</TableCell>
 	),
 	pre: MarkdownPre,
+	"math-display": ({ className, children }) => (
+		<SidewaysScroll as="span" label="Equation" className={className}>
+			{children}
+		</SidewaysScroll>
+	),
 	code: ({ className = "", children, node: _node, ...props }) => (
 		<code
 			className={`${className} px-1.5 py-0.5 rounded bg-muted text-primary font-semibold text-xs md:text-sm`}
@@ -813,7 +787,7 @@ export function Prose({ content }: { content: string }) {
 					remarkDirective,
 					remarkDirectiveTransformer,
 				]}
-				rehypePlugins={[rehypeRaw, rehypeMath]}
+				rehypePlugins={[rehypeRaw, rehypeMath, rehypeDisplayMath]}
 				components={markdownComponents}
 			>
 				{content}

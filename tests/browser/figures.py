@@ -5,8 +5,8 @@
 """Checks the shared figure components in real browsers, including when zoomed.
 
 Run with `npm run test:figures`. It starts a dev server, then checks
-/dev/visualization and every post in posts.json in Chrome and WebKit at desktop,
-phone and zoomed sizes. WebKit is the browser that once moved KaTeX labels away
+/dev/visualization, two posts without figures and every post in posts.json in
+Chrome and WebKit at desktop, phone and zoomed sizes. WebKit is the browser that once moved KaTeX labels away
 from their axes under zoom, so a run without it proves little. The posts that
 need no special handling here are in articles.py.
 
@@ -129,6 +129,39 @@ RECORD = """(() => {
 # Every figure, whether it has controls, and how it has been used.
 USED = """() => [...document.querySelectorAll('figure[id^=figure-]')]
   .map((figure) => [+figure.id.slice(7), !!figure.querySelector('button, input'), window.figureUse[figure.id] ?? []])"""
+
+
+# Wide maths and code. They are found by what they are, not by the class that
+# makes them scroll, so that losing the component fails instead of finding none.
+BLOCKS = "main :is(pre, .katex-display)"
+
+# Every block that hides something, as [its place in BLOCKS, its tag].
+WIDE = """(blocks) => [...document.querySelectorAll(blocks)]
+  .map((el, i) => [i, el.localName, el.checkVisibility() && el.scrollWidth > el.clientWidth + 1])
+  .filter(([, , wide]) => wide).map(([i, tag]) => [i, tag])"""
+
+# What is wrong with any block, or with the equations in a figure's workings.
+# One that hides something can be reached, and one that fits isn't a tab stop.
+SIDEWAYS = """(blocks) => [...document.querySelectorAll(`${blocks}, .sideways-scroll`)]
+  .filter((el) => el.checkVisibility())
+  .map((el, i) => {
+    const wide = el.scrollWidth > el.clientWidth + 1;
+    const about = `${i} ${el.localName} ${el.textContent.trim().slice(0, 20)}`;
+    if (el.closest('[role=tabpanel]')?.tabIndex >= 0) return `${about}: its tab panel is a second tab stop`;
+    if (!wide) return el.tabIndex >= 0 || el.dataset.more ? `${about}: a tab stop that fits` : null;
+    if (el.tabIndex !== 0) return `${about}: hides ${el.scrollWidth - el.clientWidth}px from the keyboard`;
+    if (!el.role || !/\\S, scrolls sideways$/.test(el.ariaLabel ?? '')) return `${about}: no spoken name`;
+    const style = getComputedStyle(el);
+    if (!el.dataset.more || style.backgroundImage === 'none') return `${about}: no cue at its edge`;
+    // The cue keeps to the padding, as paint behind the text lowers its contrast.
+    const tall = Math.max(...style.backgroundSize.split(',').map((size) => parseFloat(size.trim().split(' ')[1])));
+    if (!(tall <= parseFloat(style.paddingBottom))) return `${about}: its cue is behind the text`;
+    const before = document.activeElement;
+    el.focus({ preventScroll: true });
+    const focused = document.activeElement === el;
+    before === document.body ? el.blur() : before.focus({ preventScroll: true });
+    return focused ? null : `${about}: can't take the focus`;
+  }).filter(Boolean)"""
 
 
 class Checks:
@@ -1078,6 +1111,7 @@ def linear(browser, name, base, mode, shots):
 
     if not zoomed:
         sketches(page, check)
+    sideways(page, check)
     used(page, check, touch, POSTS["blog/linear-regression"]["figures"])
     return check
 
@@ -1091,6 +1125,95 @@ def sketches(page, check):
         target = page.locator(link.get_attribute("href"))
         top = target.evaluate("el => el.getBoundingClientRect().top")
         check(-1 <= top <= 60, f"{link.get_attribute('href')} is {top:.0f}px down after a jump")
+
+
+def sideways(page, check):
+    """Every wide equation and code block, end to end from the keyboard."""
+    settle(page)
+    bad = page.evaluate(SIDEWAYS, BLOCKS)
+    check(not bad, f"wide maths or code {bad}")
+    if bad:
+        return
+    for i, tag in page.evaluate(WIDE, BLOCKS):
+        box, what = page.locator(BLOCKS).nth(i), f"{tag} {i}"
+        focused = lambda: box.evaluate("el => el === document.activeElement")
+        # Shift+Tab then Tab, so that the browser and not a script puts it there.
+        box.focus()
+        page.keyboard.press("Shift+Tab")
+        check(not focused(), f"{what} traps Shift+Tab")
+        page.keyboard.press("Tab")
+        check(focused(), f"Tab doesn't reach {what}")
+        style, width = box.evaluate("el => [getComputedStyle(el).outlineStyle, parseFloat(getComputedStyle(el).outlineWidth)]")
+        # More when the page is shrunk, as a ring is at least a screen pixel.
+        check(style == "solid" and width >= 2, f"{what} focus ring is {style} {width}px")
+        # How far is left to go, from the scroll itself.
+        for key, left, cue in (
+            ("ArrowRight", "el => el.scrollWidth - el.clientWidth - el.scrollLeft", "start"),
+            ("ArrowLeft", "el => el.scrollLeft", "end"),
+        ):
+            for _ in range(80):
+                if box.evaluate(left) <= 1:
+                    break
+                page.keyboard.press(key)
+                page.wait_for_timeout(50)
+            settle(page)
+            check(box.evaluate(left) <= 1, f"{key} left {box.evaluate(left)}px of {what} hidden")
+            more = box.get_attribute("data-more")
+            check(more == cue, f"after {key}, {what} marks {more}, not {cue}")
+        page.keyboard.press("Tab")
+        check(not focused(), f"{what} traps Tab")
+
+
+def reading(browser, name, base, mode, shots):
+    """A post without figures, for its wide equation and plain code block."""
+    check = Checks(f"{name} {mode} reading", shots)
+    page = open_page(browser, f"{base}/blog/ppo", mode, check, "main pre")
+    width, touch, _, layout, zoom, _ = MODES[mode]
+    tags = page.locator(BLOCKS).evaluate_all("els => els.map((el) => el.localName)")
+    check(sorted(tags) == ["pre", "span"], f"found {tags}, not one equation and one code block")
+    sideways(page, check)
+    if layout is None and zoom == 1:
+        # Turning a phone, or resizing a window, adds and removes the tab stops.
+        for now in (width, 1280, 320):
+            page.set_viewport_size({"width": now, "height": 860})
+            settle(page)
+            wide = sorted(tag for _, tag in page.evaluate(WIDE, BLOCKS))
+            check(wide == (["pre", "span"] if now < 500 else []), f"{wide} hide something at {now}px")
+            bad = page.evaluate(SIDEWAYS, BLOCKS)
+            check(not bad, f"wide maths or code at {now}px {bad}")
+            over = page.evaluate("document.documentElement.scrollWidth - innerWidth")
+            check(over <= 0, f"page is {over}px too wide at {now}px")
+    if touch and name == "chrome":
+        box = page.locator("main .katex-display")
+        box.scroll_into_view_if_needed()
+        area = box.bounding_box()
+        page.context.new_cdp_session(page).send(
+            "Input.synthesizeScrollGesture",
+            {"x": area["x"] + area["width"] / 2, "y": area["y"] + area["height"] / 2, "xDistance": -400},
+        )
+        settle(page)
+        left = box.evaluate("el => el.scrollWidth - el.clientWidth - el.scrollLeft")
+        check(left <= 1, f"a finger left {left}px of the equation hidden")
+    if shots:
+        page.locator("main .katex-display").screenshot(path=str(Path(shots) / f"reading-{mode}-{name}.png"))
+    return check
+
+
+def comparison(browser, name, base, mode, shots):
+    """A post that compares code side by side. Each panel is named by its heading."""
+    check = Checks(f"{name} {mode} comparison", shots)
+    page = open_page(browser, f"{base}/blog/tools-as-ux-for-the-model", mode, check, "main pre")
+    sideways(page, check)
+    names = page.evaluate(
+        """() => [...document.querySelectorAll('main [data-slot=card-content] > pre')]
+          .filter((el) => el.scrollWidth > el.clientWidth + 1)
+          .map((el) => [el.closest('[data-slot=card]').querySelector('p').textContent, el.ariaLabel])"""
+    )
+    if mode == "small-phone":  # They all fit at 390px.
+        check(names, "no comparison is wide at 320px")
+    wrong = [pair for pair in names if pair[1] != f"{pair[0]}, scrolls sideways"]
+    check(not wrong, f"comparisons not named by their headings {wrong}")
+    return check
 
 
 def workers(most):
@@ -1182,7 +1305,7 @@ def main():
     checks = {"linear": linear} | {n: f for n, f in vars(articles).items() if getattr(f, "__module__", "") == "articles"}
     if unknown := [post["check"] for post in POSTS.values() if post["check"] not in checks]:
         parser.error(f"posts.json names checks that no post has: {unknown}")
-    pages = {"/dev/visualization": showcase} | {f"/{path}": checks[post["check"]] for path, post in POSTS.items()}
+    pages = {"/dev/visualization": showcase, "/blog/ppo": reading, "/blog/tools-as-ux-for-the-model": comparison} | {f"/{path}": checks[post["check"]] for path, post in POSTS.items()}
     pages = {path: page for path, page in pages.items() if args.page in (None, page.__name__)}
     if not pages:
         parser.error(f"no page is called {args.page}")
