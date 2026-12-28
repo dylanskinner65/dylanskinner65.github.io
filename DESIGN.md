@@ -244,6 +244,14 @@ The house list format (Latest, Writing, Projects, Talks, Work):
 
 Hovering a row tints it with Wash and lights the related dots on the map. These replace card grids for lists.
 
+### Read next
+The end of a post, when one other post clearly follows it:
+- `ReadNext` in `src/features/articles/`: a small italic serif heading in Pencil and one house row, between the two rules above Back to Blog. It is part of the page, not a card.
+- The row's description is a reason to read on. In one to three short sentences, say what the next post adds to this one. Don't repeat its own description.
+- One post at most, chosen by hand in `src/features/articles/read-next.ts`. Topics, dates and shared words never choose it.
+- Leave it out when nothing clearly comes next, or when the post's last section already links there. The post then ends with one rule and Back to Blog. A path ends rather than looping back.
+- `tests/read-next.test.mjs` checks that every step leads to another post that exists, that no path loops, and that the last section doesn't already link there. Whether the reason is true, and is worth reading, is for a person.
+
 ### Cards / Containers
 - **Use:** something you interact with or that frames live content (the map, the NHL scoreboard, a comparison figure). Lists are not cards.
 - **Corner Style:** 12px.

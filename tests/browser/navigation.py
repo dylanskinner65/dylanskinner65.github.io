@@ -550,6 +550,52 @@ def archive(r):
     check(now["href"] == href and now["seen"], f"the return link has focus on {now}")
 
 
+def following(r):
+    """The post suggested at the end of another, and the ways back from it."""
+    page, check = r.page, r.check
+    r.open("/blog/decision-trees", ".prose h3:has-text('Conclusion')")
+    suggested = page.get_by_role("navigation", name="Read next").get_by_role("link")
+    check(suggested.count() == 1, f"Read next has {suggested.count()} links")
+    href = suggested.get_attribute("href")
+    check(href == "/blog/random-forests", f"Decision Trees leads to {href}")
+    if not r.touch:
+        suggested.focus()
+        now = r.tab()
+        check("Back to Blog" in now["text"] and now["seen"], f"Tab after Read next went to {now}")
+        now = r.tab(back=True)
+        check(now["href"] == href and now["seen"], f"Shift+Tab to Read next went to {now}")
+    suggested.scroll_into_view_if_needed()
+    r.still()
+    r.shoot("end")
+    y = r.follow(suggested, "article h1:has-text('Random Forests')")
+    check(page.url == f"{r.base}{href}", f"Read next opened {page.url}")
+    check(page.evaluate("scrollY") == 0, "the next post doesn't open at its title")
+    r.back(".prose h3:has-text('Conclusion')")
+    r.returned(y, href, "Back")
+    r.follow(page.get_by_role("link", name="Back to Blog"), "main li a")
+    now = r.active()
+    check(now["href"] == "/blog/decision-trees" and now["seen"], f"the return link has focus on {now}")
+
+    # Large text can leave little room in the row on any screen.
+    size = page.viewport_size
+    r.open("/blog/linear-regression", ".prose h3:has-text('Conclusion')")
+    for width, text in ((320, 16), (320, 32), (768, 32), (1280, 16)):
+        page.set_viewport_size({"width": width, "height": 844})
+        page.evaluate("(px) => { document.documentElement.style.fontSize = px + 'px' }", text)
+        r.still()
+        outside = page.get_by_role("navigation", name="Read next").evaluate(
+            "nav => [...nav.querySelectorAll('h2, h3, time, p, svg')].filter((el) => {"
+            "  const range = document.createRange(); range.selectNodeContents(el);"
+            "  return [el.getBoundingClientRect(), ...range.getClientRects()].some((b) => b.width && (b.left < -0.5 || b.right > innerWidth + 0.5));"
+            "}).map((el) => el.tagName)"
+        )
+        check(not outside, f"{outside} in Read next leave the screen at {width}px with {text}px text")
+    page.set_viewport_size(size)
+
+    r.open("/blog/xgboost", EXAMPLE)
+    check(not page.get_by_role("navigation", name="Read next").count(), "XGBoost has no next step but shows one")
+
+
 def latest(r):
     """Back returns to where a list was last left, not to a row opened before."""
     page, check = r.page, r.check
@@ -605,7 +651,7 @@ def wider(r):
     page.set_viewport_size(size)
 
 
-TRIPS = (section, slow, figure, tabs, search, suggested, again, archive, latest, wider)
+TRIPS = (section, slow, figure, tabs, search, suggested, again, archive, following, latest, wider)
 
 
 def run(job):
