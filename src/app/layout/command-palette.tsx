@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/dialog";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { Spinner } from "@/components/ui/spinner";
+import { plainMath } from "@/lib/plain-math";
 
 const EMAIL = "DylanSkinner65@gmail.com";
 const RESUME = "/resume.pdf";
@@ -46,12 +47,11 @@ export function openCommandPalette(trigger: HTMLElement) {
 	window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: trigger }));
 }
 
-function isEditableElement(element: Element | null): boolean {
-	if (!element) return false;
-	if (element.tagName === "INPUT" || element.tagName === "TEXTAREA") {
-		return true;
-	}
-	return element instanceof HTMLElement && element.isContentEditable;
+/** A menu, sheet or other dialog keeps the keyboard until it closes. */
+function isLayerOpen() {
+	return document.querySelector(
+		"[role=dialog][data-state=open], [role=menu][data-state=open]",
+	);
 }
 
 function HitIcon({ kind }: { kind: "blog" | "projects" | "talks" }) {
@@ -83,20 +83,14 @@ export function CommandPalette() {
 			if (e.key === "k" && (e.metaKey || e.ctrlKey)) {
 				e.preventDefault();
 				if (open) close();
-				else {
+				else if (!isLayerOpen()) {
 					trigger.current =
 						document.activeElement instanceof HTMLElement
 							? document.activeElement
 							: null;
 					setOpen(true);
 				}
-				return;
 			}
-			if (open || e.metaKey || e.ctrlKey || e.altKey) return;
-			if (isEditableElement(document.activeElement)) return;
-			const key = e.key.toLowerCase();
-			if (key === "t") setTheme(resolvedTheme === "dark" ? "light" : "dark");
-			if (key === "e") navigator.clipboard.writeText(EMAIL);
 		};
 		document.addEventListener("keydown", down);
 		window.addEventListener(OPEN_EVENT, onOpen);
@@ -104,7 +98,7 @@ export function CommandPalette() {
 			document.removeEventListener("keydown", down);
 			window.removeEventListener(OPEN_EVENT, onOpen);
 		};
-	}, [close, open, resolvedTheme, setTheme]);
+	}, [close, open]);
 
 	// Reserve space for both groups when the page has many matches.
 	const visible = useMemo(
@@ -204,7 +198,7 @@ export function CommandPalette() {
 											onSelect={go(hit.href)}
 										>
 											<HitIcon kind={hit.kind} />
-											<span className="truncate">{hit.title}</span>
+											<span className="truncate">{plainMath(hit.title)}</span>
 											<CommandShortcut className="hidden shrink-0 font-mono tracking-normal sm:block">
 												{hit.date}
 											</CommandShortcut>
@@ -263,9 +257,6 @@ export function CommandPalette() {
 							>
 								{resolvedTheme === "dark" ? <Sun /> : <Moon />}
 								Toggle {resolvedTheme === "dark" ? "light" : "dark"} mode
-								<CommandShortcut>
-									<Kbd>T</Kbd>
-								</CommandShortcut>
 							</CommandItem>
 							<CommandItem
 								onSelect={() =>
@@ -277,9 +268,6 @@ export function CommandPalette() {
 							>
 								<Mail />
 								Copy email
-								<CommandShortcut>
-									<Kbd>E</Kbd>
-								</CommandShortcut>
 							</CommandItem>
 							<CommandItem
 								onSelect={() => run(() => window.open(RESUME, "_blank"))}

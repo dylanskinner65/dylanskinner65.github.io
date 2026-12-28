@@ -2,18 +2,15 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { loadLayout, loadSearch } from "@/features/latent/api/data";
 import { useKeywordIndex } from "@/features/search/hooks/use-search";
+import { closeMatches } from "@/features/search/utils/meaning";
+import { suggestSearches } from "@/lib/search-terms";
 
 async function loadMeaningIndex() {
 	const [engine, layout] = await Promise.all([loadSearch(), loadLayout()]);
-	return (query: string) => {
-		const hits = engine.search(query)?.docs ?? [];
-		// Keep close neighbours only. For example, baseball scores .51 for
-		// the pitch predictor and .34 for the unrelated NHL project.
-		const floor = Math.max(0.38, (hits[0]?.score ?? 0) * 0.8);
-		return hits
-			.filter((hit) => hit.score >= floor)
-			.map((hit) => layout.docs[hit.doc]);
-	};
+	return (query: string) =>
+		closeMatches(engine.search(query)?.docs ?? []).map(
+			(hit) => layout.docs[hit.doc],
+		);
 }
 
 export function useSiteSearch(query: string, enabled = Boolean(query.trim())) {
@@ -53,5 +50,13 @@ export function useSiteSearch(query: string, enabled = Boolean(query.trim())) {
 					: count
 						? `${count} ${count === 1 ? "result" : "results"}`
 						: "No results found.";
-	return { groups, count, busy, status };
+	// Only for a search that worked. If either index failed to load, another
+	// query could come back just as empty.
+	const empty =
+		Boolean(term) && !busy && !count && !keywords.isError && !meaning.isError;
+	const suggestions = useMemo(
+		() => (empty ? suggestSearches(term) : []),
+		[empty, term],
+	);
+	return { groups, count, busy, status, suggestions };
 }

@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
+import { resolve } from "node:path";
 import test from "node:test";
 import { runnerImport } from "vite";
 
 const {
 	module: { buildKeywordIndex },
-} = await runnerImport("./src/features/search/utils/keywords.ts");
+} = await runnerImport("./src/features/search/utils/keywords.ts", {
+	resolve: { alias: { "@": resolve("src") } },
+});
 const search = buildKeywordIndex([
 	{
 		kind: "blog",
