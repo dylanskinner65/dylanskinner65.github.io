@@ -9,8 +9,8 @@
 It builds the site against a made-up API host, serves the build, and answers
 every API call from dashboard_fixture.py, so it needs no keys and writes
 nothing. It covers completed, overtime, live and scheduled games, forecasts,
-the shot map, calibration, the homepage map and the lab, in Chrome and WebKit,
-on desktop, on phones and zoomed.
+the shot map, calibration, the homepage map, its search and the lab, in Chrome
+and WebKit, on desktop, on phones and zoomed.
 
   --browser chrome     run one browser
   --url URL            use a server for a build with the same API host
@@ -31,7 +31,7 @@ from pathlib import Path
 
 import dashboard_fixture as fx
 from figures import Checks, Hand, launch, ready, report, steady, stopped, workers
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import Error, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
 PORT = 5655
@@ -552,7 +552,129 @@ def maps(view):
         view.close()
 
 
-GROUPS = (probability, forecasts, shots, performance, maps)
+# Adds up movement that no key or click caused, as Chrome reports it.
+SHIFTS = """() => {
+  window.shifted = 0;
+  new PerformanceObserver((list) => list.getEntries().forEach((e) => { if (!e.hadRecentInput) window.shifted += e.value }))
+    .observe({ type: 'layout-shift' });
+}"""
+
+
+def map_search(view):
+    """The map's search box, with its 4 MB model held back, let through or lost."""
+    check = view.check
+    view.browser_zoom()
+    held, lost = [], False
+    view.context.route("**/latent/search-model.bin", lambda r: r.abort() if lost else held.append(r))
+
+    def start(url):
+        held.clear()
+        page = view.open(url, lambda p: p.get_by_label("Search the map"))
+        page.locator("canvas").first.wait_for()
+        rows = page.locator("main a[data-slot=item]" if url == "/" else "aside li button")
+        return page, page.get_by_label("Search the map"), rows
+
+    def model_requests():
+        return [u for u in view.scripts if "/latent/search-" in u]
+
+    def there(page, target, what):
+        try:
+            page.wait_for_url(f"**{target}")
+        except Error:
+            pass
+        check(page.url.endswith(target), f"{what} went to {page.url}, not {target}")
+
+    page, field, rows = start("/")
+    if not view.touch:
+        field.hover()
+    field.focus()
+    page.wait_for_timeout(300)
+    check(not model_requests(), f"the search model loaded before any typing: {model_requests()}")
+
+    # Titles answer while the model is on its way, and stay put when it lands.
+    chips = page.get_by_label("Highlight a topic")
+    results = page.locator("main [data-slot=card]", has=page.locator("a[data-slot=item]")).first
+    field.press_sequentially("regression")
+    results.wait_for()
+    check("Linear Regression" in rows.first.inner_text(), f"the first title is {rows.first.inner_text()!r}")
+    check(len(model_requests()) == 3, f"typing asked for {model_requests()}")
+    before = results.locator("a").count()
+    row = results.locator("a").first
+    row.focus()
+    page.wait_for_timeout(700)
+    page.evaluate(SHIFTS)
+    view.shoot(page, "search-titles")
+    places = [e.bounding_box() for e in (field, chips, results, row)]
+    for route in held:
+        route.continue_()
+    page.wait_for_function("(n) => document.querySelectorAll('main [data-slot=card] a[data-slot=item]').length > n", arg=before)
+    view.settle()
+    page.wait_for_timeout(200)
+    check(places == [e.bounding_box() for e in (field, chips, results, row)], "results from the model moved the search")
+    check(row.evaluate("(e) => e === document.activeElement"), "results from the model took the focus off a title")
+    check("Linear Regression" in row.inner_text(), "results from the model replaced the first title")
+    check(results.locator("a").count() == 6, f"the model left {results.locator('a').count()} results")
+    if view.browser == "chrome":
+        check(page.evaluate("shifted") < 0.01, f"results from the model shifted the page by {page.evaluate('shifted')}")
+    view.shoot(page, "search-ready")
+    field.fill("zzqxv")
+    page.get_by_text("nothing close").wait_for()
+    view.shoot(page, "search-none")
+    check(results.count() == 0, "nonsense has results")
+    field.fill("knots")
+    top = rows.first.get_attribute("href")
+    field.press("Enter")
+    there(page, top, "Enter on a ready search")
+    view.close()
+
+    # Enter opens the row on the screen without waiting for the model.
+    page, field, rows = start("/")
+    field.press_sequentially("regression")
+    field.press("Enter")
+    there(page, "/blog/linear-regression", "Enter while the model loads")
+    view.close()
+
+    # With no title to open, Enter waits, unless the words change.
+    page, field, rows = start("/")
+    field.press_sequentially("bellman equation value functio")
+    field.press("Enter")
+    page.get_by_text("opening the best match").wait_for()
+    field.press_sequentially("n")
+    page.get_by_text("loading model").wait_for()
+    field.press("Enter")
+    for route in held:
+        route.continue_()
+    there(page, "/blog/mdp-bo", "Enter before there was a match")
+    view.close()
+
+    lost = True
+    page, field, rows = start("/")
+    field.press_sequentially("how does xgboost work")
+    page.get_by_text("title matches only").wait_for()
+    check("XGBoost" in rows.first.inner_text(), f"without the model the first title is {rows.first.inner_text()!r}")
+    view.shoot(page, "search-lost")
+    field.press("Enter")
+    there(page, "/blog/xgboost", "Enter without the model")
+    view.close()
+
+    lost = False
+    page, field, rows = start("/lab/latent")
+    field.press_sequentially("regression")
+    rows.first.wait_for()
+    check("Linear Regression" in rows.first.inner_text(), f"the lab's first title is {rows.first.inner_text()!r}")
+    before = rows.count()
+    view.shoot(page, "lab-titles")
+    rows.first.focus()
+    for route in held:
+        route.continue_()
+    page.wait_for_function("(n) => document.querySelectorAll('aside li button').length > n", arg=before)
+    check(rows.first.evaluate("(e) => e === document.activeElement"), "in the lab, the model took the focus off a title")
+    check(rows.count() == 6, f"the lab has {rows.count()} results")
+    view.shoot(page, "lab-ready")
+    view.close()
+
+
+GROUPS = (probability, forecasts, shots, performance, maps, map_search)
 
 
 def run(job):

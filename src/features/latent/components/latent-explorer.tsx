@@ -1,5 +1,6 @@
 import { ArrowRight, RotateCcw, Search, X } from "lucide-react";
 import {
+	memo,
 	type ReactNode,
 	useCallback,
 	useEffect,
@@ -40,6 +41,10 @@ import {
 import { LatentSpace } from "@/features/latent/components/latent-space";
 import { TopicDot } from "@/features/latent/components/topic-dot";
 import { TopicIndex } from "@/features/latent/components/topic-index";
+import {
+	type TitleMatch,
+	titleMatcher,
+} from "@/features/latent/utils/title-match";
 import { fmtDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { MarkdownText } from "@/registry/markdown-text";
@@ -47,6 +52,10 @@ import { MarkdownText } from "@/registry/markdown-text";
 // Sections scoring within this much of the best match light up on the map.
 const LIGHT_BAND = 0.1;
 const MAX_LIT = 30;
+
+const MAX_RESULTS = 6;
+// Title matches come first, and leave room for posts that only mean the same.
+const MAX_TITLES = 3;
 
 const KIND = { blog: "Post", projects: "Project", talks: "Talk" } as const;
 
@@ -63,6 +72,12 @@ function highlightFor(result: SearchResult): Float32Array {
 			Math.max(0, (scores[i] - (top - LIGHT_BAND)) / (LIGHT_BAND / 2)),
 		);
 	return w;
+}
+
+/** The same light for title matches, until the model can score every section. */
+function highlightTitles(layout: LatentLayout, hits: TitleMatch[]) {
+	const docs = new Set(hits.map((h) => h.doc));
+	return Float32Array.from(layout.chunks, (c) => (docs.has(c.doc) ? 1 : 0));
 }
 
 /** Layout and t-SNE trajectory, loaded once per session. */
@@ -146,15 +161,41 @@ export function LatentExplorer({
 	const [engineState, setEngineState] = useState<
 		"idle" | "loading" | "ready" | "failed"
 	>("idle");
-	const [searchTerm, setSearchTerm] = useState("");
-	const result = useMemo(
-		() => (searchTerm && engine ? engine.search(searchTerm, 6) : null),
-		[searchTerm, engine],
+	const term = query.trim();
+	const matchTitles = useMemo(
+		() => (layout ? titleMatcher(layout) : null),
+		[layout],
 	);
+	const titles = useMemo(
+		() =>
+			term && matchTitles ? matchTitles(term, engineState === "failed") : [],
+		[term, matchTitles, engineState],
+	);
+	const result = useMemo(
+		() => (term && engine ? engine.search(term, MAX_RESULTS) : null),
+		[term, engine],
+	);
+	// Title matches keep their places when the model's suggestions arrive, so
+	// neither the first result nor a focused one changes under the reader.
+	const hits = useMemo(() => {
+		const list = titles.slice(
+			0,
+			engineState === "failed" ? MAX_RESULTS : MAX_TITLES,
+		);
+		const seen = new Set(list.map((h) => h.doc));
+		for (const h of result?.docs ?? []) if (!seen.has(h.doc)) list.push(h);
+		return list.slice(0, MAX_RESULTS);
+	}, [titles, result, engineState]);
+	// Enter pressed before there was anything to open.
+	const [waiting, setWaiting] = useState(false);
 
-	// the search model is ~4 MB, so fetch it only once someone starts to search
-	const wakeSearch = useCallback(() => {
-		if (engineState !== "idle") return;
+	// The search model is ~4 MB, so fetch it only once someone types. After a
+	// failure, the next new search tries again.
+	function search(next: string) {
+		setQuery(next);
+		setWaiting(false);
+		if (!next.trim()) return;
+		if (engineState !== "idle" && (engineState !== "failed" || term)) return;
 		setEngineState("loading");
 		loadSearch()
 			.then((s) => {
@@ -162,18 +203,14 @@ export function LatentExplorer({
 				setEngineState("ready");
 			})
 			.catch(() => setEngineState("failed"));
-	}, [engineState]);
+	}
 
 	useEffect(() => {
-		if (!engine) return;
-		const q = query.trim();
-		if (!q) {
-			setSearchTerm("");
-			return;
-		}
-		const t = window.setTimeout(() => setSearchTerm(q), 90);
-		return () => window.clearTimeout(t);
-	}, [engine, query]);
+		if (!waiting || !layout || engineState === "loading") return;
+		setWaiting(false);
+		if (engineState === "ready" && hits.length)
+			navigate(layout.docs[hits[0].doc].href);
+	}, [waiting, layout, engineState, hits, navigate]);
 
 	const neighbours = useMemo(() => {
 		const m = new Map<number, number[]>();
@@ -191,8 +228,9 @@ export function LatentExplorer({
 			w[selected] = 1;
 			return w;
 		}
-		return result ? highlightFor(result) : null;
-	}, [panel, selected, layout, neighbours, result]);
+		if (result) return highlightFor(result);
+		return layout && hits.length ? highlightTitles(layout, hits) : null;
+	}, [panel, selected, layout, neighbours, result, hits]);
 
 	const onUnsupported = useCallback(() => setUnsupported(true), []);
 	const open = useCallback(
@@ -267,29 +305,33 @@ export function LatentExplorer({
 		/>
 	);
 
-	const searchStatus =
-		engineState === "loading" ? (
-			<>
-				<Spinner />
-				loading model…
-			</>
-		) : engineState === "failed" ? (
+	const listed = !panel && hits.length > 0;
+	const searchStatus = !term ? null : engineState === "loading" ? (
+		<>
+			<Spinner />
+			{waiting
+				? "opening the best match…"
+				: hits.length
+					? "finding related sections…"
+					: "loading model…"}
+		</>
+	) : engineState === "failed" ? (
+		hits.length ? (
+			"showing title matches only"
+		) : (
 			"search didn’t load, pick a topic below"
-		) : engineState === "ready" &&
-			searchTerm &&
-			searchTerm === query.trim() &&
-			!result ? (
-			"nothing close, try “PPO” or “knots”"
-		) : null;
+		)
+	) : !hits.length ? (
+		"nothing close, try “PPO” or “knots”"
+	) : null;
 
 	const searchField = layout && (
 		<form
 			className={cn("pointer-events-auto w-full", !inline && "max-w-md")}
 			onSubmit={(e) => {
 				e.preventDefault();
-				const q = query.trim();
-				const top = q && engine ? engine.search(q, 1)?.docs[0] : null;
-				if (top) navigate(layout.docs[top.doc].href);
+				if (hits.length) navigate(layout.docs[hits[0].doc].href);
+				else if (term && engineState === "loading") setWaiting(true);
 			}}
 		>
 			<InputGroup
@@ -307,17 +349,15 @@ export function LatentExplorer({
 				<InputGroupInput
 					type="search"
 					value={query}
-					onFocus={wakeSearch}
-					onPointerEnter={wakeSearch}
 					onChange={(e) => {
-						wakeSearch();
-						setQuery(e.target.value);
+						search(e.target.value);
 						returnTo.current = null;
 						setSelected(null);
 					}}
 					onKeyDown={(e) => {
-						if (e.key === "Escape") setQuery("");
+						if (e.key === "Escape") search("");
 					}}
+					onBlur={() => setWaiting(false)}
 					placeholder={
 						inline
 							? "Search by meaning"
@@ -327,19 +367,39 @@ export function LatentExplorer({
 				/>
 				{!inline && (
 					<InputGroupAddon align="inline-end" className="text-xs">
-						{searchStatus}
+						<span role="status" className="flex items-center gap-2">
+							{!listed && searchStatus}
+						</span>
 					</InputGroupAddon>
 				)}
 			</InputGroup>
-			{inline && (
-				<div
-					role="status"
-					className="flex items-center gap-1.5 text-sm text-muted-foreground not-empty:mt-2"
-				>
-					{searchStatus}
-				</div>
-			)}
 		</form>
+	);
+
+	const status = (
+		<p
+			role="status"
+			className="flex items-center gap-1.5 text-sm text-muted-foreground"
+		>
+			{searchStatus}
+		</p>
+	);
+
+	const results = layout && (
+		<Card size="flush" className="pointer-events-auto min-h-60 py-1">
+			<ItemGroup>
+				{hits.map((hit, rank) => (
+					<ResultRow
+						key={hit.doc}
+						layout={layout}
+						doc={hit.doc}
+						chunk={hit.chunk}
+						first={rank === 0}
+					/>
+				))}
+			</ItemGroup>
+			<div className="px-3 py-1.5">{status}</div>
+		</Card>
 	);
 
 	const replay = (
@@ -402,15 +462,15 @@ export function LatentExplorer({
 							</div>
 						)}
 						<div
-							key={result ? `results-${searchTerm}` : "index"}
+							key={hits.length ? `results-${term}` : "index"}
 							hidden={selected !== null}
-							className="min-h-0 flex-1 overflow-y-auto lg:pr-1"
+							className="min-h-96 flex-1 overflow-y-auto lg:min-h-0 lg:pr-1"
 						>
-							{result ? (
-								<PaneSection label={`Closest to “${searchTerm}”`}>
+							{hits.length ? (
+								<PaneSection label={`Closest to “${term}”`}>
 									<ChunkRows
 										layout={layout}
-										chunks={result.docs.map((h) => h.chunk)}
+										chunks={hits.map((h) => h.chunk)}
 										onSelect={openFromList}
 									/>
 								</PaneSection>
@@ -423,7 +483,7 @@ export function LatentExplorer({
 										unsupported
 											? undefined
 											: (t) => {
-													setQuery("");
+													search("");
 													setTopic(t);
 												}
 									}
@@ -508,51 +568,23 @@ export function LatentExplorer({
 								: cn("flex flex-col gap-2", contentClassName)
 						}
 					>
-						{inline && searchField}
-						{result && (
-							<Card size="flush" className="pointer-events-auto max-w-md py-1">
-								<ItemGroup>
-									{result.docs.map((hit, rank) => {
-										const doc = layout.docs[hit.doc];
-										const heading = layout.chunks[hit.chunk].heading;
-										return (
-											<Item
-												key={hit.doc}
-												asChild
-												size="sm"
-												className={cn(
-													"flex-nowrap rounded-none px-3 py-1.5",
-													rank === 0 && "bg-muted/60",
-												)}
-											>
-												<RouterLink to={doc.href}>
-													<ItemMedia>
-														<TopicDot topic={doc.topic} />
-													</ItemMedia>
-													<ItemContent className="min-w-0">
-														<ItemTitle className="block w-full truncate font-normal">
-															<MarkdownText content={doc.title} />
-														</ItemTitle>
-													</ItemContent>
-													<ItemActions className="max-w-[45%] truncate text-xs text-muted-foreground">
-														<span className="truncate">
-															{heading ? (
-																<>
-																	§ <MarkdownText content={heading} />
-																</>
-															) : (
-																doc.kind
-															)}
-														</span>
-													</ItemActions>
-												</RouterLink>
-											</Item>
-										);
-									})}
-								</ItemGroup>
-							</Card>
-						)}
-						{!inline && searchField}
+						{/* Results sit apart from the controls, at their full height
+						    from the first one, so that later ones move nothing. */}
+						<div className="relative">
+							{searchField}
+							{inline
+								? term && (
+										<div className="mt-3 min-h-60">
+											{listed && results}
+											{!listed && status}
+										</div>
+									)
+								: listed && (
+										<div className="absolute bottom-full mb-2 w-full max-w-md">
+											{results}
+										</div>
+									)}
+						</div>
 						<div className="pointer-events-auto flex flex-wrap items-center gap-1.5">
 							<ToggleGroup
 								type="single"
@@ -562,7 +594,7 @@ export function LatentExplorer({
 								aria-label="Highlight a topic"
 								value={topic === null ? "" : String(topic)}
 								onValueChange={(v) => {
-									setQuery("");
+									search("");
 									setSelected(null);
 									setTopic(v === "" ? null : Number(v));
 								}}
@@ -591,6 +623,55 @@ export function LatentExplorer({
 		</div>
 	);
 }
+
+/** Kept between keystrokes, as parsing the maths in a title is slow. */
+const ResultRow = memo(function ResultRow({
+	layout,
+	doc: index,
+	chunk,
+	first,
+}: {
+	layout: LatentLayout;
+	doc: number;
+	chunk: number;
+	/** The one Enter opens. */
+	first: boolean;
+}) {
+	const doc = layout.docs[index];
+	const heading = layout.chunks[chunk].heading;
+	return (
+		<Item
+			asChild
+			size="sm"
+			className={cn(
+				"flex-nowrap rounded-none px-3 py-1.5",
+				first && "bg-muted/60",
+			)}
+		>
+			<RouterLink to={doc.href}>
+				<ItemMedia>
+					<TopicDot topic={doc.topic} />
+				</ItemMedia>
+				<ItemContent className="min-w-0">
+					<ItemTitle className="block w-full truncate font-normal">
+						<MarkdownText content={doc.title} />
+					</ItemTitle>
+				</ItemContent>
+				<ItemActions className="max-w-[45%] truncate text-xs text-muted-foreground">
+					<span className="truncate">
+						{heading ? (
+							<>
+								§ <MarkdownText content={heading} />
+							</>
+						) : (
+							doc.kind
+						)}
+					</span>
+				</ItemActions>
+			</RouterLink>
+		</Item>
+	);
+});
 
 /** Neighbours of a section in other posts, one (the closest-listed) per post. */
 function nearestElsewhere(

@@ -108,13 +108,13 @@ export const loadTrajectory = () =>
 		return { iterations, frames, points };
 	});
 
-const STOP_WORDS = new Set(
+export const STOP_WORDS = new Set(
 	"the a an and or of to in on for with how what which is are do does i my me you it this that can should why when where who use using about into from by s make making best tell show find give please".split(
 		" ",
 	),
 );
 
-function wordsOf(text: string) {
+export function wordsOf(text: string) {
 	return new Set(normalize(text).match(/\b[a-z0-9]*[a-z][a-z0-9]*\b/g) ?? []);
 }
 
