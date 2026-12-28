@@ -1,6 +1,6 @@
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
 import { Code } from "@/registry/code";
+import { green, pencil, rose } from "@/registry/visualization/colors";
 
 export type CompareTone = "bad" | "good" | "neutral";
 export type CompareKind = "code" | "list";
@@ -13,49 +13,33 @@ export interface CompareSide {
 	code: string;
 }
 
+// The sign says which side is which, so that colour is never the only cue. It
+// takes an ink, as the status colours are under 4.5:1 on these cards.
 const TONE: Record<
 	CompareTone,
-	{
-		card: "bad" | "good" | "default";
-		title: string;
-		marker: string;
-		sign: string;
-	}
+	{ card: "bad" | "good" | "default"; ink: string; sign: string }
 > = {
-	bad: {
-		card: "bad",
-		title: "text-destructive",
-		marker: "text-destructive",
-		sign: "−",
-	},
-	good: {
-		card: "good",
-		title: "text-success",
-		marker: "text-success",
-		sign: "+",
-	},
-	neutral: {
-		card: "default",
-		title: "text-muted-foreground",
-		marker: "text-muted-foreground",
-		sign: "•",
-	},
+	bad: { card: "bad", ink: rose, sign: "−" },
+	good: { card: "good", ink: green, sign: "+" },
+	neutral: { card: "default", ink: pencil, sign: "•" },
 };
 
 function ComparePanel({ label, tone, kind = "code", lang, code }: CompareSide) {
 	const t = TONE[tone];
+	const sign = (
+		<span className="font-bold" style={{ color: t.ink }}>
+			{t.sign}
+		</span>
+	);
 
 	return (
 		<Card size="flush" variant={t.card}>
 			<CardHeader className="border-b px-4 py-3 [.border-b]:pb-3">
-				<p
-					className={cn(
-						"text-sm font-medium",
-						kind === "list" ? "text-foreground" : t.title,
-					)}
-				>
-					{label}
-				</p>
+				<div className="flex gap-2 text-sm font-medium text-foreground">
+					{/* A list has its signs on the items. */}
+					{kind === "code" && sign}
+					<p>{label}</p>
+				</div>
 			</CardHeader>
 			<CardContent className="px-0">
 				{kind === "list" ? (
@@ -66,7 +50,7 @@ function ComparePanel({ label, tone, kind = "code", lang, code }: CompareSide) {
 							.filter(Boolean)
 							.map((item) => (
 								<li key={item} className="flex gap-2 text-sm leading-relaxed">
-									<span className={cn("font-bold", t.marker)}>{t.sign}</span>
+									{sign}
 									{item}
 								</li>
 							))}

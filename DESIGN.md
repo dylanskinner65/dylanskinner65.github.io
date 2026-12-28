@@ -276,7 +276,7 @@ Markdown posts with KaTeX maths:
 - House notation lives in `src/registry/rehype-math.ts`. A new Markdown renderer uses `rehypeMath`, not `rehype-katex`, so the macros work everywhere.
 - Code blocks use `Code`: mono at 0.85rem on the card. Its colours are in `src/registry/syntax-theme.ts`, and every one reaches 4.5:1 in both themes.
 - A long docstring can start folded with `:::code-tabs{docstring="fold"}`. The copy button still copies it.
-- Comparisons use the `flush` card. Interactive figures sit on the page between two rules; see Figures.
+- Comparisons use the `flush` card. A − or + marks each side as well as the card's tint: on the heading over code, on each item in a list. Headings are in ink. Interactive figures sit on the page between two rules; see Figures.
 - The thesis callout uses a periwinkle left rule.
 
 ### Figures (signature)

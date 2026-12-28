@@ -19,6 +19,7 @@ const { darkSyntax, lightSyntax } = await vite.ssrLoadModule(
 const { hiddenEdges } = await vite.ssrLoadModule(
 	"/src/registry/sideways-scroll.tsx",
 );
+const { Compare } = await vite.ssrLoadModule("/src/registry/compare.tsx");
 const { Prose } = await vite.ssrLoadModule("/src/registry/prose.tsx");
 const { ThemeProvider } = await vite.ssrLoadModule(
 	"/src/components/theme-provider.tsx",
@@ -67,6 +68,17 @@ function contrast(a, b) {
 	return (light + 0.05) / (dark + 0.05);
 }
 
+/** What code can sit on. */
+function surfaces(vars) {
+	const page = rgb(vars["--background"], vars);
+	return {
+		card: rgb(vars["--card"], vars),
+		// The two sides of Compare, 5% of a colour over the page.
+		bad: mix(rgb(vars["--destructive"], vars), page, 0.05),
+		good: mix(rgb(vars["--success"], vars), page, 0.05),
+	};
+}
+
 test("the contrast formula agrees with axe on the colour it flagged", () => {
 	const old = contrast(rgb("#4078f2", {}), rgb("#ffffff", {}));
 	assert.ok(Math.abs(old - 4.04) < 0.01, `${old}`);
@@ -74,13 +86,7 @@ test("the contrast formula agrees with axe on the colour it flagged", () => {
 
 for (const [name, [syntax, vars]] of Object.entries(themes)) {
 	test(`every token of ${name} code reaches 4.5:1 on each card`, () => {
-		const page = rgb(vars["--background"], vars);
-		const cards = {
-			card: rgb(vars["--card"], vars),
-			// The two sides of Compare, 5% of a colour over the page.
-			bad: mix(rgb(vars["--destructive"], vars), page, 0.05),
-			good: mix(rgb(vars["--success"], vars), page, 0.05),
-		};
+		const cards = surfaces(vars);
 		// Prism's token names. The other keys are selectors that inline styles skip.
 		const names = Object.keys(syntax).filter(
 			(key) => /^[a-z-]+$/.test(key) && syntax[key].color,
@@ -101,6 +107,53 @@ for (const [name, [syntax, vars]] of Object.entries(themes)) {
 		assert.equal(new Set(colors).size, kinds.length);
 	});
 }
+
+test("a comparison marks each side with a readable sign, not only a colour", () => {
+	const side = (kind, tone) => ({
+		kind,
+		tone,
+		label: `The ${tone} one`,
+		lang: "text",
+		code: "one line",
+	});
+	for (const kind of ["code", "list"])
+		for (const [tone, sign] of [
+			["bad", "−"],
+			["good", "+"],
+			["neutral", "•"],
+		]) {
+			const html = renderToStaticMarkup(
+				createElement(
+					ThemeProvider,
+					null,
+					createElement(Compare, {
+						left: side(kind, tone),
+						right: side(kind, tone),
+					}),
+				),
+			);
+			const what = `${tone} ${kind}`;
+			const signs = [
+				...html.matchAll(/<span [^>]*style="color:([^"]+)">([−+•])<\/span>/g),
+			];
+			assert.deepEqual(
+				signs.map(([, , text]) => text),
+				[sign, sign],
+				what,
+			);
+			// Status colours on the headings were 4.01:1 and 3.82:1.
+			assert.match(html, /<div class="[^"]*\btext-foreground\b[^"]*">/, what);
+			assert.doesNotMatch(html, /text-(?:destructive|success)/, what);
+			for (const [name, [, vars]] of Object.entries(themes)) {
+				const cards = surfaces(vars);
+				const surface = cards[tone] ?? cards.card;
+				for (const color of [signs[0][1], "var(--foreground)"]) {
+					const ratio = contrast(rgb(color, vars), surface);
+					assert.ok(ratio >= 4.5, `${what} ${color} in ${name}: ${ratio}`);
+				}
+			}
+		}
+});
 
 test("only an edge with something behind it is marked", () => {
 	const at = (scrollLeft, scrollWidth = 471) =>
