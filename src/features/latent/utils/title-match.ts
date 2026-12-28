@@ -29,7 +29,7 @@ type Score = { score: number; missing: number };
 const rank = (a: Score, b: Score) => a.missing - b.missing || b.score - a.score;
 
 /** 2 for the whole word, 1 for the start of one, 0 for neither. */
-function strength(term: string, among: Set<string>) {
+function strength(term: string, among: Set<string>): number {
 	if (among.has(term)) return 2;
 	// Two letters start too many words to mean anything.
 	if (term.length < 3) return 0;
@@ -60,7 +60,7 @@ export function titleMatcher(layout: LatentLayout) {
 			let score = 0;
 			let missing = 0;
 			const inHeading = terms.map((t) => strength(t, headings[chunk]));
-			for (const [i, term] of terms.entries()) {
+			for (const i of terms.keys()) {
 				// A title says more about a post than one of its headings.
 				const title = inTitle[doc][i];
 				const found = title ? title + 2 : inHeading[i];

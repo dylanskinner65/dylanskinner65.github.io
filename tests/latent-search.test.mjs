@@ -295,7 +295,11 @@ test("a heading made of common words beats a title that shares one", () => {
 		["What it covers", "talks/building-effective-agents#what-it-covers"],
 	])
 		for (const [state, [first]] of Object.entries(lists(query)))
-			assert.equal(layout.chunks[first.chunk].id, section, `${query}, ${state}`);
+			assert.equal(
+				layout.chunks[first.chunk].id,
+				section,
+				`${query}, ${state}`,
+			);
 	// Without its filler word it is a search like any other.
 	assert.equal(titles("process")[0], "blog/mdp-bo");
 });

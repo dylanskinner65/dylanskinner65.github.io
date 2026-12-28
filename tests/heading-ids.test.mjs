@@ -1,23 +1,32 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import test from "node:test";
+import test, { after } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
-import { runnerImport } from "vite";
+import { createServer } from "vite";
 
-const options = { resolve: { alias: { "@": resolve("src") } } };
-const {
-	module: { Prose },
-} = await runnerImport("./src/registry/prose.tsx", options);
-const {
-	module: { sectionHref },
-} = await runnerImport("./src/features/latent/utils/title-match.ts", options);
+// One server, so that Prose and ThemeProvider share a theme context.
+const vite = await createServer({
+	server: { middlewareMode: true, hmr: false, watch: null },
+});
+after(() => vite.close());
+const { Prose } = await vite.ssrLoadModule("/src/registry/prose.tsx");
+const { ThemeProvider } = await vite.ssrLoadModule(
+	"/src/components/theme-provider.tsx",
+);
+const { sectionHref } = await vite.ssrLoadModule(
+	"/src/features/latent/utils/title-match.ts",
+);
 
 const render = (content) =>
 	renderToStaticMarkup(
-		createElement(MemoryRouter, {}, createElement(Prose, { content })),
+		createElement(
+			MemoryRouter,
+			null,
+			createElement(ThemeProvider, null, createElement(Prose, { content })),
+		),
 	);
 const headings = (html) =>
 	[...html.matchAll(/<h([1-6])(?: id="([^"]*)")?[^>]*>/g)].map((m) => [
@@ -68,7 +77,7 @@ test("repeated headings and ids written by hand never share an id", () => {
 		[3, undefined],
 		[3, "own"],
 	]);
-	assert.match(html, /<a id="results">/);
+	assert.match(html, /<a id="results"/);
 	assert.equal(html.match(/id="section-data"/g).length, 1);
 });
 
@@ -128,8 +137,8 @@ test("every section on the map has one heading to open, and ids by hand stay", (
 		for (const [, id] of headings(html))
 			if (id) assert.equal(count(id), 1, `${path}: ${id}`);
 		const prose = body.replace(/^\s*```[\s\S]*?^\s*```/gm, "");
+		// Gradient Boosting's animation has never put its id on the page.
 		for (const [, id] of prose.matchAll(BY_HAND))
-			// Gradient Boosting's animation has never put its id on the page.
 			if (id !== "vector-field") assert.equal(count(id), 1, `${path}: ${id}`);
 	}
 
