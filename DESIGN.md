@@ -269,7 +269,7 @@ Hovering a row tints it with Wash and lights the related dots on the map. These 
 
 **Where a link leaves the reader.** Scroll and focus move together. If they don't, the next Tab or arrow key acts on something off screen. `src/app/reading-position.tsx` handles this for every page except Live NHL, which has its own rules, so don't call `scrollTo` or move focus in a page.
 - A new page, a new search and a new page of a list start at the top. So does choosing the current page or repeating a search from the search box.
-- A link to a section or figure is a plain `<a href="#id">`. It changes the address, scrolls, and focuses the target. The scroll is instant for a figure and for reduced motion. An empty `<a id>` before a heading leads to the heading. If the article is slow or has to be loaded again, the link still gets there, unless the reader has scrolled, typed or moved on.
+- A link to a section or figure is a plain `<a href="#id">`. It changes the address, scrolls, and focuses the target. The scroll is instant for a figure and for reduced motion. An empty `<a id>` before a heading leads to the heading. Headings down to level 4 also get an id from their words (`src/lib/heading-id.ts`), such as `#section-gini-index`. Renaming a heading changes it. If the article is slow or has to be loaded again, the link still gets there, unless the reader has scrolled, typed or moved on.
 - Back and Forward return to the same scroll and focus the link that was followed. If the window is now a different width, seeing the link matters more than the exact scroll. Without one, focus goes to something on screen, never to a control the reader can't see.
 - A change made in place, such as typing in Search or picking a code tab, uses `replace` and moves nothing.
 
@@ -404,7 +404,7 @@ Before merging a figure, run `npm run test:figures`. For a change to the NHL cha
 - Topic-coloured dots on the page surface.
 - Light mode: smaller solid dots with no glow. Dark mode: soft glow.
 - A colour key always sits next to the map.
-- Search answers from titles and headings at once. The model that searches by meaning loads on the first typed character, never on hover or focus, and adds its results below. It must not move the controls or a result already on the screen, nor replace the lab’s index once the reader has opened something in it.
+- Search answers from titles and headings at once. A title typed in full comes first, then a heading typed in full. A result that names a section opens there, and one that names only a post opens at its start. The model that searches by meaning loads on the first typed character, never on hover or focus, and adds its results below. It must not move the controls or a result already on the screen, nor replace the lab’s index once the reader has opened something in it.
 - This is a one-off and stays app code, not part of the registry.
 
 ## Do's and Don'ts

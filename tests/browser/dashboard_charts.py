@@ -609,6 +609,25 @@ def map_search(view):
         except Error:
             pass
         check(page.url.endswith(target), f"{what} went to {page.url}, not {target}")
+        page.locator(".prose p").first.wait_for()
+        _, _, section = target.partition("#")
+        if not section:
+            page.wait_for_timeout(300)
+            check(page.evaluate("scrollY") == 0, f"{what} opened a post {page.evaluate('scrollY')}px down")
+            return
+        try:
+            page.wait_for_function("(id) => document.activeElement.id === id", arg=section)
+        except Error:
+            pass
+        view.settle()
+        seen = page.evaluate(
+            """() => {
+              const e = document.activeElement, box = e.getBoundingClientRect();
+              return { id: e.id, tag: e.tagName, on: box.width > 0 && box.top >= 0 && box.bottom <= innerHeight };
+            }"""
+        )
+        check(seen["id"] == section and seen["tag"] in ("H1", "H2", "H3", "H4"), f"{what} focused {seen}, not the heading {section}")
+        check(seen["on"], f"{what} left the heading {section} off the screen")
 
     page, field, rows = start("/")
     if not view.touch:
@@ -657,7 +676,7 @@ def map_search(view):
     page, field, rows = start("/")
     field.press_sequentially("regression")
     field.press("Enter")
-    there(page, "/blog/linear-regression", "Enter while the model loads")
+    there(page, "/blog/linear-regression#section-what-is-regression", "Enter while the model loads")
     view.close()
 
     # With no title to open, Enter waits, unless the words change.
@@ -670,7 +689,7 @@ def map_search(view):
     field.press("Enter")
     for route in held:
         route.continue_()
-    there(page, "/blog/mdp-bo", "Enter before there was a match")
+    there(page, "/blog/mdp-bo#section-the-bellman-equation", "Enter before there was a match")
     view.close()
 
     # A short name opens the same post now as it will once the model is here.
@@ -683,7 +702,7 @@ def map_search(view):
                 route.continue_()
             page.wait_for_function("document.querySelectorAll('main [data-slot=card] a[data-slot=item]').length === 6")
         field.press("Enter")
-        there(page, "/blog/mdp-bo", f"Enter on RL {'after' if late else 'before'} the model")
+        there(page, "/blog/mdp-bo#section-what-is-reinforcement-learning", f"Enter on RL {'after' if late else 'before'} the model")
         view.close()
 
     lost = True
@@ -696,7 +715,81 @@ def map_search(view):
     there(page, "/blog/xgboost", "Enter without the model")
     view.close()
 
+    # A result that names a section opens there, and a post's own title opens the
+    # post at its start, whether the model is on its way, here or lost.
+    named = (
+        ("The Process", "§ The Process", "/blog/prime-spiral#section-the-process"),
+        ("Linear Regression", None, "/blog/linear-regression"),
+    )
+    for state in ("loading", "ready", "lost"):
+        lost = state == "lost"
+        for words, label, target in named:
+            for how in ("Enter", "a click"):
+                page, field, rows = start("/")
+                field.press_sequentially(words)
+                rows.first.wait_for()
+                if state == "ready":
+                    for route in held:
+                        route.continue_()
+                    page.wait_for_function("document.querySelectorAll('main [data-slot=card] a[data-slot=item]').length === 6")
+                elif lost:
+                    page.get_by_text("title matches only").wait_for()
+                what = f"{how} on {words!r} with the model {state}"
+                text = " ".join(rows.first.inner_text().split())
+                check(label in text if label else "§" not in text, f"{what}: the first row says {text!r}")
+                if how == "Enter":
+                    field.press("Enter")
+                elif view.touch:
+                    rows.first.tap()
+                else:
+                    rows.first.click()
+                there(page, target, what)
+                view.close()
+
     lost = False
+    # In the lab, Enter and the preview's link agree on where a result leads.
+    read = "aside article a"
+    for words, label, target in named:
+        for how in ("Enter", "the preview"):
+            page, field, rows = start("/lab/latent")
+            field.press_sequentially(words)
+            rows.first.wait_for()
+            what = f"{how} on {words!r} in the lab"
+            text = rows.first.inner_text()
+            check(("The Process" in text) if label else ("Introduction" not in text), f"{what}: the first row says {text!r}")
+            if how == "Enter":
+                field.press("Enter")
+            else:
+                rows.first.click()
+                page.locator(read).wait_for()
+                check(page.url.endswith("/lab/latent"), f"{what} went to {page.url}")
+                check(page.locator("aside article").evaluate("(e) => e === document.activeElement"), f"{what} isn't focused")
+                check(page.locator("aside article").get_by_text("§").count() == (1 if label else 0), f"{what} names the wrong place")
+                page.locator(read).click()
+            there(page, target, what)
+            view.close()
+
+    # Choosing that same section in the index, or a neighbour, opens the section
+    # even after a result that led to the start of the post.
+    page, field, rows = start("/lab/latent")
+    field.press_sequentially("Linear Regression")
+    rows.first.wait_for()
+    rows.first.click()
+    neighbour = page.locator("aside section li button").first
+    name = neighbour.locator("span.block").last.inner_text()
+    neighbour.click()
+    page.wait_for_function("(old) => !document.querySelector('aside article h2').textContent.includes(old)", arg="Linear Regression")
+    href = page.locator(read).get_attribute("href")
+    check(("#section-" in href) == ("·" in name), f"the neighbour {name!r} leads to {href}")
+    page.get_by_label("Close this section").click()
+    field.fill("")
+    page.locator("aside [data-slot=accordion-trigger]", has_text=re.compile("^Linear Regression$")).click()
+    page.locator("aside [data-slot=accordion-content] button", has_text="Introduction").first.click()
+    page.locator(read).click()
+    there(page, "/blog/linear-regression#section-introduction", "a section chosen in the lab's index")
+    view.close()
+
+
     page, field, rows = start("/lab/latent")
     field.press_sequentially("regression")
     rows.first.wait_for()

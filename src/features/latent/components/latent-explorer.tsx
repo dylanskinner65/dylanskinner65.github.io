@@ -42,7 +42,9 @@ import { LatentSpace } from "@/features/latent/components/latent-space";
 import { TopicDot } from "@/features/latent/components/topic-dot";
 import { TopicIndex } from "@/features/latent/components/topic-index";
 import {
+	hrefFor,
 	mergeResults,
+	sectionHref,
 	type TitleMatch,
 	titleMatcher,
 } from "@/features/latent/utils/title-match";
@@ -150,6 +152,12 @@ export function LatentExplorer({
 	const replayRef = useRef<HTMLButtonElement>(null);
 	const [replayKey, setReplayKey] = useState(0);
 	const [selected, setSelected] = useState<number | null>(null);
+	// Whether the reader chose that section, or a result that names only a post.
+	const [bySection, setBySection] = useState(true);
+	const select = useCallback((chunk: number, section = true) => {
+		setSelected(chunk);
+		setBySection(section);
+	}, []);
 	const paneRef = useRef<HTMLElement>(null);
 	const returnTo = useRef<HTMLButtonElement | null>(null);
 	const listRef = useRef<HTMLDivElement>(null);
@@ -224,7 +232,7 @@ export function LatentExplorer({
 		if (!waiting || !layout || engineState === "loading") return;
 		setWaiting(false);
 		if (engineState === "ready" && hits.length)
-			navigate(layout.docs[hits[0].doc].href);
+			navigate(hrefFor(layout, hits[0]));
 	}, [waiting, layout, engineState, hits, navigate]);
 
 	const neighbours = useMemo(() => {
@@ -252,15 +260,19 @@ export function LatentExplorer({
 		(chunk: number) => {
 			if (!layout) return;
 			setWaiting(false);
-			if (panel || inline) setSelected(chunk);
-			else navigate(layout.docs[layout.chunks[chunk].doc].href);
+			if (panel || inline) select(chunk);
+			else navigate(sectionHref(layout, chunk));
 		},
-		[layout, navigate, panel, inline],
+		[layout, navigate, panel, inline, select],
 	);
 
-	function openFromList(chunk: number, button: HTMLButtonElement) {
+	function openFromList(
+		chunk: number,
+		button: HTMLButtonElement,
+		section?: boolean,
+	) {
 		returnTo.current = button;
-		setSelected(chunk);
+		select(chunk, section);
 	}
 
 	// Keep the source list mounted so Close can restore the exact row and
@@ -346,7 +358,7 @@ export function LatentExplorer({
 			className={cn("pointer-events-auto w-full", !inline && "max-w-md")}
 			onSubmit={(e) => {
 				e.preventDefault();
-				if (hits.length) navigate(layout.docs[hits[0].doc].href);
+				if (hits.length) navigate(hrefFor(layout, hits[0]));
 				else if (term && engineState === "loading") setWaiting(true);
 			}}
 		>
@@ -410,6 +422,7 @@ export function LatentExplorer({
 						layout={layout}
 						doc={hit.doc}
 						chunk={hit.chunk}
+						section={hit.section}
 						first={rank === 0}
 					/>
 				))}
@@ -471,8 +484,9 @@ export function LatentExplorer({
 								<SelectedSection
 									layout={layout}
 									chunk={selected}
+									section={bySection}
 									neighbours={nearestElsewhere(layout, selected, neighbours)}
-									onSelect={setSelected}
+									onSelect={select}
 									onClose={() => setSelected(null)}
 								/>
 							</div>
@@ -487,7 +501,7 @@ export function LatentExplorer({
 								<PaneSection label={`Closest to “${term}”`}>
 									<ChunkRows
 										layout={layout}
-										chunks={hits.map((h) => h.chunk)}
+										rows={hits}
 										onSelect={openFromList}
 									/>
 								</PaneSection>
@@ -546,9 +560,10 @@ export function LatentExplorer({
 								<SelectedSection
 									layout={layout}
 									chunk={selected}
+									section={bySection}
 									heading="h3"
 									neighbours={[]}
-									onSelect={setSelected}
+									onSelect={select}
 									onClose={() => {
 										setSelected(null);
 										replayRef.current?.focus();
@@ -649,16 +664,19 @@ const ResultRow = memo(function ResultRow({
 	layout,
 	doc: index,
 	chunk,
+	section,
 	first,
 }: {
 	layout: LatentLayout;
 	doc: number;
 	chunk: number;
+	/** Whether to name the section and open there, not at the post's start. */
+	section: boolean;
 	/** The one Enter opens. */
 	first: boolean;
 }) {
 	const doc = layout.docs[index];
-	const heading = layout.chunks[chunk].heading;
+	const heading = section && layout.chunks[chunk].heading;
 	return (
 		<Item
 			asChild
@@ -668,7 +686,7 @@ const ResultRow = memo(function ResultRow({
 				first && "bg-muted/60",
 			)}
 		>
-			<RouterLink to={doc.href}>
+			<RouterLink to={hrefFor(layout, { doc: index, chunk, section })}>
 				<ItemMedia>
 					<TopicDot topic={doc.topic} />
 				</ItemMedia>
@@ -729,23 +747,27 @@ function PaneSection({
 /** Sections as rows: topic dot, title, then the section heading in Pencil. */
 function ChunkRows({
 	layout,
-	chunks,
+	rows,
 	onSelect,
 }: {
 	layout: LatentLayout;
-	chunks: number[];
-	onSelect: (chunk: number, button: HTMLButtonElement) => void;
+	rows: Pick<TitleMatch, "chunk" | "section">[];
+	onSelect: (
+		chunk: number,
+		button: HTMLButtonElement,
+		section: boolean,
+	) => void;
 }) {
 	return (
 		<ul className="divide-y border-y">
-			{chunks.map((c) => {
+			{rows.map(({ chunk: c, section }) => {
 				const chunk = layout.chunks[c];
 				const doc = layout.docs[chunk.doc];
 				return (
 					<li key={c}>
 						<button
 							type="button"
-							onClick={(event) => onSelect(c, event.currentTarget)}
+							onClick={(event) => onSelect(c, event.currentTarget, section)}
 							className="-mx-2 flex w-[calc(100%+1rem)] items-baseline gap-2.5 rounded-md px-2 py-2 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
 						>
 							<TopicDot topic={doc.topic} className="translate-y-[-1px]" />
@@ -755,7 +777,7 @@ function ChunkRows({
 								</span>
 								<span className="block text-xs text-muted-foreground">
 									{KIND[doc.kind]}
-									{chunk.heading && (
+									{section && chunk.heading && (
 										<>
 											{" · "}
 											<MarkdownText content={chunk.heading} />
@@ -776,6 +798,7 @@ function SelectedSection({
 	heading: Heading = "h2",
 	layout,
 	chunk,
+	section,
 	neighbours,
 	onSelect,
 	onClose,
@@ -783,18 +806,21 @@ function SelectedSection({
 	heading?: "h2" | "h3";
 	layout: LatentLayout;
 	chunk: number;
+	/** Whether to name the section and open there, not at the post's start. */
+	section: boolean;
 	neighbours: number[];
 	onSelect: (chunk: number) => void;
 	onClose: () => void;
 }) {
 	const c = layout.chunks[chunk];
 	const doc = layout.docs[c.doc];
+	const name = section && c.heading;
 	return (
 		<div className="space-y-6">
 			<article
 				className="space-y-3 focus:not-focus-visible:outline-none"
 				tabIndex={-1}
-				aria-label={[doc.title, c.heading].filter(Boolean).join(" · ")}
+				aria-label={[doc.title, name].filter(Boolean).join(" · ")}
 			>
 				<div className="flex items-start justify-between gap-3">
 					<p className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -815,16 +841,16 @@ function SelectedSection({
 				<Heading className="font-serif text-2xl italic leading-tight text-balance">
 					<MarkdownText content={doc.title} />
 				</Heading>
-				{c.heading && (
+				{name && (
 					<p className="text-sm text-muted-foreground">
-						§ <MarkdownText content={c.heading} />
+						§ <MarkdownText content={name} />
 					</p>
 				)}
 				<p className="text-base leading-relaxed">
 					<MarkdownText content={c.snippet} />
 				</p>
 				<Button asChild variant="outline" size="sm">
-					<RouterLink to={doc.href}>
+					<RouterLink to={hrefFor(layout, { doc: c.doc, chunk, section })}>
 						Read the {KIND[doc.kind].toLowerCase()}
 						<ArrowRight />
 					</RouterLink>
@@ -832,7 +858,11 @@ function SelectedSection({
 			</article>
 			{neighbours.length > 0 && (
 				<PaneSection label="Nearest on the map">
-					<ChunkRows layout={layout} chunks={neighbours} onSelect={onSelect} />
+					<ChunkRows
+						layout={layout}
+						rows={neighbours.map((n) => ({ chunk: n, section: true }))}
+						onSelect={(n) => onSelect(n)}
+					/>
 				</PaneSection>
 			)}
 		</div>

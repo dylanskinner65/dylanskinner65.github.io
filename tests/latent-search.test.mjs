@@ -9,7 +9,7 @@ const {
 	module: { loadLayout, loadSearch },
 } = await runnerImport("./src/features/latent/api/data.ts", options);
 const {
-	module: { mergeResults, titleMatcher },
+	module: { hrefFor, mergeResults, sectionHref, titleMatcher },
 } = await runnerImport("./src/features/latent/utils/title-match.ts", options);
 const {
 	module: { words },
@@ -242,31 +242,117 @@ test("a match opens the section it names, in every state", () => {
 			assert.equal(layout.chunks[hits[0].chunk].id, section, query);
 });
 
-test("a heading typed in full opens the first section with that heading", () => {
-	const plain = (text) => words((text ?? "").replace(/\\[a-z]+/gi, " "));
+// Every list a query can show: while the model loads, with it and without it.
+const lists = (query) => ({
+	loading: mergeResults(match(query)),
+	ready: mergeResults(match(query), engine.search(query)?.docs),
+	failed: mergeResults(match(query, true), [], true),
+});
+const plain = (text) => words((text ?? "").replace(/\\[a-z]+/gi, " "));
+
+test("a heading typed in full comes first, after posts with that title", () => {
 	const headings = new Set(layout.chunks.map((c) => plain(c.heading)));
 	headings.delete("");
+	assert.ok(headings.size > 100);
 	for (const query of headings) {
-		// Every post with the heading, unless it is that post's own title.
+		const titled = layout.docs.flatMap((d, i) =>
+			plain(d.title) === query ? [i] : [],
+		);
+		// The first section with the heading in each of the other posts.
 		const sections = new Map();
 		layout.chunks.forEach((c, i) => {
 			if (
 				plain(c.heading) === query &&
-				plain(layout.docs[c.doc].title) !== query &&
+				!titled.includes(c.doc) &&
 				!sections.has(c.doc)
 			)
 				sections.set(c.doc, i);
 		});
-		const all = new Map(match(query).map((h) => [h.doc, h.chunk]));
-		for (const [doc, chunk] of sections)
-			assert.equal(all.get(doc), chunk, `${query}, ${layout.docs[doc].id}`);
+		const expected = [
+			...titled.map((doc) => ({
+				doc,
+				chunk: layout.chunks.findIndex((c) => c.doc === doc),
+				section: false,
+			})),
+			...[...sections].map(([doc, chunk]) => ({ doc, chunk, section: true })),
+		];
+		assert.deepEqual(match(query).slice(0, expected.length), expected, query);
 
-		// The title matches on the screen keep their sections in every state.
-		const before = mergeResults(match(query));
-		for (const after of [
-			mergeResults(match(query), engine.search(query)?.docs),
-			mergeResults(match(query, true), [], true),
-		])
-			assert.deepEqual(after.slice(0, before.length), before, query);
+		const { loading, ready, failed } = lists(query);
+		for (const list of [loading, ready, failed]) {
+			assert.deepEqual(list[0], expected[0], query);
+			// What is on the screen keeps its place and its section.
+			assert.deepEqual(list.slice(0, loading.length), loading, query);
+		}
 	}
+});
+
+test("a heading made of common words beats a title that shares one", () => {
+	for (const [query, section] of [
+		["The Process", "blog/prime-spiral#the-process"],
+		["the process", "blog/prime-spiral#the-process"],
+		// Nothing but filler, so only the whole heading can match.
+		["What it covers", "talks/building-effective-agents#what-it-covers"],
+	])
+		for (const [state, [first]] of Object.entries(lists(query)))
+			assert.equal(layout.chunks[first.chunk].id, section, `${query}, ${state}`);
+	// Without its filler word it is a search like any other.
+	assert.equal(titles("process")[0], "blog/mdp-bo");
+});
+
+test("a title comes before the same words as another post's heading", () => {
+	const small = {
+		docs: [
+			{ title: "Trees", href: "/blog/trees" },
+			{ title: "The Process", href: "/blog/process" },
+			{ title: "Process of Markov", href: "/blog/markov" },
+		],
+		chunks: [
+			{ doc: 0, heading: null },
+			{ doc: 0, heading: "The Process" },
+			{ doc: 0, heading: "Results" },
+			{ doc: 0, heading: "The Process" },
+			{ doc: 0, heading: "The Process" },
+			{ doc: 1, heading: "Introduction" },
+			{ doc: 1, heading: "The Process" },
+			{ doc: 2, heading: null },
+		],
+	};
+	const found = titleMatcher(small)("the process");
+	assert.deepEqual(found, [
+		{ doc: 1, chunk: 5, section: false },
+		{ doc: 0, chunk: 1, section: true },
+		{ doc: 2, chunk: 7, section: false },
+	]);
+	assert.deepEqual(
+		found.map((hit) => hrefFor(small, hit)),
+		["/blog/process", "/blog/trees#section-the-process", "/blog/markov"],
+	);
+	// A section cut into two pieces has one heading. A repeat has its own.
+	assert.equal(sectionHref(small, 3), "/blog/trees#section-the-process--2");
+	assert.equal(sectionHref(small, 4), "/blog/trees#section-the-process--2");
+});
+
+test("a result opens its section only when the search found one", () => {
+	for (const [query, href] of [
+		["The Process", "/blog/prime-spiral#section-the-process"],
+		["Bellman Equation", "/blog/mdp-bo#section-the-bellman-equation"],
+		["Markov's Theorem", "/blog/braids#section-markovs-theorem"],
+		["regression", "/blog/linear-regression#section-what-is-regression"],
+		["RL", "/blog/mdp-bo#section-what-is-reinforcement-learning"],
+		// The title has one word and the heading the other.
+		["xgboost python", "/blog/xgboost#section-python-example"],
+		// Only the post was found, so nothing promises a section.
+		["Linear Regression", "/blog/linear-regression"],
+		["Deep Knots RL", "/projects/deep-knots-rl"],
+		["KDE", "/blog/kernel-density-estimation"],
+	])
+		for (const [state, [first]] of Object.entries(lists(query)))
+			assert.equal(hrefFor(layout, first), href, `${query}, ${state}`);
+	const [lost] = lists("how does xgboost work").failed;
+	assert.equal(hrefFor(layout, lost), "/blog/xgboost");
+	// The model's suggestions name the section they matched.
+	const query = "bellman equation value function";
+	for (const hit of lists(query).ready)
+		assert.equal(hrefFor(layout, hit), sectionHref(layout, hit.chunk));
 });

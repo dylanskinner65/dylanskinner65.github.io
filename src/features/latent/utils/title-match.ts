@@ -2,6 +2,7 @@
 // the layout the map already has, so it answers before the search model loads.
 
 import { type LatentLayout, STOP_WORDS } from "@/features/latent/api/data";
+import { headingId } from "@/lib/heading-id";
 import { wordings, words } from "@/lib/search-terms";
 
 export interface TitleMatch {
@@ -9,6 +10,8 @@ export interface TitleMatch {
 	doc: number;
 	/** The section whose heading matches best, or the first one. */
 	chunk: number;
+	/** Whether the search found that section, and not only the document. */
+	section: boolean;
 }
 
 const MAX_RESULTS = 6;
@@ -37,20 +40,22 @@ function strength(term: string, among: Set<string>) {
 /**
  * Returns a search over one layout: best match first, one per document. "RL"
  * and "reinforcement learning" give the same list, led by the full name. Only
- * a title typed in full comes before that.
+ * a title typed in full comes before that, then a heading typed in full.
  *
  * Every word must match. With `partial`, for when there is no model, half of
  * them will do if no title has them all.
  */
 export function titleMatcher(layout: LatentLayout) {
-	const titles = layout.docs.map((d) => wordSet(plain(d.title)));
-	const headings = layout.chunks.map((c) => wordSet(plain(c.heading)));
+	const fullTitles = layout.docs.map((d) => plain(d.title));
+	const fullHeadings = layout.chunks.map((c) => plain(c.heading));
+	const titles = fullTitles.map(wordSet);
+	const headings = fullHeadings.map(wordSet);
 
 	function match(phrase: string, partial: boolean): TitleMatch[] {
 		const terms = [...wordSet(phrase)].filter((w) => w && !STOP_WORDS.has(w));
 		if (!terms.length) return [];
 		const inTitle = titles.map((title) => terms.map((t) => strength(t, title)));
-		const best = new Map<number, TitleMatch & Score & { section: number }>();
+		const best = new Map<number, TitleMatch & Score & { whole: number }>();
 		layout.chunks.forEach(({ doc }, chunk) => {
 			let score = 0;
 			let missing = 0;
@@ -68,40 +73,37 @@ export function titleMatcher(layout: LatentLayout) {
 			// When the title has the words, every section scores the same. The one
 			// whose heading has them all too is where to start reading. It only
 			// picks the section, not the order of the posts.
-			const section = inHeading.every(Boolean)
+			const whole = inHeading.every(Boolean)
 				? inHeading.reduce((sum, s) => sum + s, 0)
 				: 0;
-			const next = { doc, chunk, score, missing, section };
+			const section =
+				whole > 0 || inHeading.some((s, i) => s > 0 && !inTitle[doc][i]);
+			const next = { doc, chunk, section, score, missing, whole };
 			const previous = best.get(doc);
-			if (!previous || (rank(previous, next) || section - previous.section) > 0)
+			if (!previous || (rank(previous, next) || whole - previous.whole) > 0)
 				best.set(doc, next);
 		});
 		return [...best.values()]
 			.sort(rank)
-			.map(({ doc, chunk }) => ({ doc, chunk }));
-	}
-
-	/** Posts whose whole title was typed, which open at their start. */
-	function named(query: string): TitleMatch[] {
-		const asked = words(query);
-		return layout.docs.flatMap(({ title }, doc) =>
-			plain(title) === asked
-				? [{ doc, chunk: layout.chunks.findIndex((c) => c.doc === doc) }]
-				: [],
-		);
+			.map(({ doc, chunk, section }) => ({ doc, chunk, section }));
 	}
 
 	/**
-	 * A heading typed in full opens its section, even when another wording of
-	 * the query found the post first. A post's own title still opens its start.
+	 * What was typed in full: titles, which open their post at its start, then
+	 * headings, which open the first section with that name.
 	 */
-	function atHeading(hit: TitleMatch, query: string): TitleMatch {
-		const asked = words(query);
-		if (plain(layout.docs[hit.doc].title) === asked) return hit;
-		const chunk = layout.chunks.findIndex(
-			(c) => c.doc === hit.doc && plain(c.heading) === asked,
-		);
-		return chunk < 0 ? hit : { ...hit, chunk };
+	function named(query: string): TitleMatch[] {
+		const asked = plain(query);
+		if (!asked) return [];
+		const hits = layout.chunks.map(({ doc }, chunk) => ({ doc, chunk }));
+		return [
+			...hits
+				.filter(({ doc }) => fullTitles[doc] === asked)
+				.map((hit) => ({ ...hit, section: false })),
+			...hits
+				.filter(({ chunk }) => fullHeadings[chunk] === asked)
+				.map((hit) => ({ ...hit, section: true })),
+		];
 	}
 
 	return (query: string, partial = false): TitleMatch[] => {
@@ -109,7 +111,7 @@ export function titleMatcher(layout: LatentLayout) {
 		const full = unique([
 			...named(query),
 			...phrases.flatMap((phrase) => match(phrase, false)),
-		]).map((hit) => atHeading(hit, query));
+		]);
 		return full.length || !partial
 			? full
 			: unique(phrases.flatMap((phrase) => match(phrase, true)));
@@ -129,11 +131,39 @@ function unique(matches: TitleMatch[]): TitleMatch[] {
  */
 export function mergeResults(
 	titles: TitleMatch[],
-	related: TitleMatch[] = [],
+	related: { doc: number; chunk: number }[] = [],
 	failed = false,
 ): TitleMatch[] {
 	const lead = titles.slice(0, failed ? MAX_RESULTS : MAX_TITLES);
-	return unique([...lead, ...related])
-		.slice(0, MAX_RESULTS)
-		.map(({ doc, chunk }) => ({ doc, chunk }));
+	// The model compares sections, so each of its suggestions is one.
+	const sections = related.map(({ doc, chunk }) => ({
+		doc,
+		chunk,
+		section: true,
+	}));
+	return unique([...lead, ...sections]).slice(0, MAX_RESULTS);
 }
+
+/** The address of a section in its post, or of the post if it has no heading. */
+export function sectionHref({ docs, chunks }: LatentLayout, chunk: number) {
+	const { doc, heading } = chunks[chunk];
+	if (!heading) return docs[doc].href;
+	const id = headingId(heading);
+	// Headings can repeat in a post. A long section is several chunks in a row,
+	// and so are two sections in a row with one name. The layout can't tell those
+	// apart, so tests/heading-ids.test.mjs rejects an article that has them.
+	const nth = chunks.filter(
+		(c, i) =>
+			i <= chunk &&
+			c.doc === doc &&
+			headingId(c.heading ?? "") === id &&
+			(chunks[i - 1]?.doc !== doc || chunks[i - 1].heading !== c.heading),
+	).length;
+	return `${docs[doc].href}#${headingId(heading, nth)}`;
+}
+
+/** Where a result leads: its section if the search found one, or the post. */
+export const hrefFor = (
+	layout: LatentLayout,
+	{ doc, chunk, section }: TitleMatch,
+) => (section ? sectionHref(layout, chunk) : layout.docs[doc].href);
