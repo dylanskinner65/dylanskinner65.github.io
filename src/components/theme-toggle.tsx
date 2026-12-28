@@ -8,14 +8,13 @@ import {
 	DropdownMenuRadioItem,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Kbd } from "@/components/ui/kbd";
 import {
 	Tooltip,
 	TooltipContent,
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
 
-/** shadcn's mode toggle, on top of ThemeProvider. Press T to flip. */
+/** shadcn's mode toggle, on top of ThemeProvider. */
 export function ThemeToggle() {
 	const { theme, setTheme } = useTheme();
 
@@ -30,9 +29,7 @@ export function ThemeToggle() {
 						</Button>
 					</DropdownMenuTrigger>
 				</TooltipTrigger>
-				<TooltipContent>
-					Theme <Kbd>T</Kbd>
-				</TooltipContent>
+				<TooltipContent>Theme</TooltipContent>
 			</Tooltip>
 			<DropdownMenuContent align="end">
 				<DropdownMenuRadioGroup

@@ -1,7 +1,8 @@
 import { SearchIcon } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
-import { useNavigationType, useSearchParams } from "react-router-dom";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link, useNavigationType, useSearchParams } from "react-router-dom";
 import { useSiteSearch } from "@/app/use-site-search";
+import { Button } from "@/components/ui/button";
 import {
 	Empty,
 	EmptyHeader,
@@ -68,7 +69,8 @@ export function Search() {
 	});
 
 	const { query, change, flush } = useSearchField();
-	const { groups, count, busy, status } = useSiteSearch(query);
+	const { groups, count, busy, status, suggestions } = useSiteSearch(query);
+	const statusRef = useRef<HTMLDivElement>(null);
 
 	return (
 		<div className="space-y-6">
@@ -90,7 +92,9 @@ export function Search() {
 			</PageHeader>
 
 			<div
+				ref={statusRef}
 				role="status"
+				tabIndex={-1}
 				className={count ? "text-sm text-muted-foreground" : undefined}
 			>
 				{count ? (
@@ -104,6 +108,29 @@ export function Search() {
 					/>
 				)}
 			</div>
+			{suggestions.length > 0 && (
+				<nav aria-label="Suggested searches" className="space-y-3">
+					<h2 className="text-sm font-medium text-muted-foreground">
+						Try one of these instead
+					</h2>
+					<ul className="flex flex-wrap gap-2">
+						{suggestions.map((suggestion) => (
+							<li key={suggestion}>
+								<Button asChild variant="outline" size="lg">
+									<Link
+										to={`/search?q=${encodeURIComponent(suggestion)}`}
+										// The link disappears with the empty state, so hand
+										// focus to the results that replace it.
+										onClick={() => statusRef.current?.focus()}
+									>
+										{suggestion}
+									</Link>
+								</Button>
+							</li>
+						))}
+					</ul>
+				</nav>
+			)}
 			{groups.map(({ label, hits }) => (
 				<section key={label} aria-label={label} className="space-y-2">
 					<h2 className="text-sm font-medium text-muted-foreground">{label}</h2>
