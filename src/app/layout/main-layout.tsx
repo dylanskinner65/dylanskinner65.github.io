@@ -88,13 +88,13 @@ export function MainLayout() {
 			>
 				<div
 					className={cn(
-						"flex items-center justify-between gap-4 border-b pb-6",
+						"flex flex-wrap items-center justify-between gap-4 border-b pb-6",
 						liveNhl && "max-sm:pb-3",
 					)}
 				>
 					<RouterLink
 						to="/"
-						className="group shrink-0 font-serif text-2xl italic tracking-tight transition-colors hover:text-primary md:text-3xl"
+						className="group min-w-0 font-serif text-2xl italic tracking-tight transition-colors hover:text-primary md:text-3xl"
 					>
 						Dylan Skinner<span className="hidden min-[26rem]:inline"> / </span>
 						<span className="block font-sans text-base not-italic text-muted-foreground transition-colors group-hover:text-primary min-[26rem]:inline min-[26rem]:text-lg md:text-xl">
@@ -168,13 +168,13 @@ export function MainLayout() {
 									<Menu />
 								</Button>
 							</SheetTrigger>
-							<SheetContent side="right" className="w-64">
-								<SheetHeader>
+							<SheetContent side="right" className="w-64 max-w-11/12">
+								<SheetHeader className="shrink-0 pr-14">
 									<SheetTitle className="font-serif text-xl italic">
 										Dylan Skinner
 									</SheetTitle>
 								</SheetHeader>
-								<nav className="flex flex-col gap-1 px-4">
+								<nav className="flex min-h-0 flex-col gap-1 overflow-y-auto overscroll-contain px-4 py-1">
 									{NAV.map((item) => (
 										<SheetClose key={item.to} asChild>
 											<Button
