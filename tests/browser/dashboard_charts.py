@@ -615,11 +615,18 @@ def map_search(view):
             page.wait_for_timeout(300)
             check(page.evaluate("scrollY") == 0, f"{what} opened a post {page.evaluate('scrollY')}px down")
             return
+        # A figure that loads above the heading moves it, until the page catches up.
         try:
-            page.wait_for_function("(id) => document.activeElement.id === id", arg=section)
+            page.wait_for_function(
+                """(id) => {
+                  const e = document.activeElement, box = e.getBoundingClientRect();
+                  return e.id === id && box.top >= 0 && box.bottom <= innerHeight;
+                }""",
+                arg=section,
+            )
         except Error:
             pass
-        view.settle()
+        page.wait_for_timeout(1000)
         seen = page.evaluate(
             """() => {
               const e = document.activeElement, box = e.getBoundingClientRect();
@@ -820,7 +827,9 @@ def map_search(view):
                 target.focus()
                 page.keyboard.press("Enter")
             else:
-                target.click()
+                # On the words, not beside them. Safari drops a click when the
+                # text under it is replaced before the button comes up.
+                target.click(position={"x": 12, "y": 18})
 
         use(title)
         check(field.input_value() == "", "opening a title in the lab left the search waiting")

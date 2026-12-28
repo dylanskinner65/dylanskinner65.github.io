@@ -1,4 +1,4 @@
-import ReactMarkdown from "react-markdown";
+import ReactMarkdown, { type Components } from "react-markdown";
 import remarkMath from "remark-math";
 import { rehypeMath } from "@/registry/rehype-math";
 
@@ -7,6 +7,10 @@ interface MarkdownTextProps {
 	className?: string;
 	inline?: boolean;
 }
+
+// Kept outside the component. A new `p` for each render would replace the text
+// each time, and Safari drops a click whose text is replaced halfway through.
+const INLINE: Components = { p: ({ children }) => <>{children}</> };
 
 /**
  * A component that renders text with support for Markdown and LaTeX.
@@ -23,10 +27,8 @@ export function MarkdownText({
 			<ReactMarkdown
 				remarkPlugins={[remarkMath]}
 				rehypePlugins={[rehypeMath]}
-				components={{
-					// If inline is true, we don't want the default <p> wrapper to break styling
-					p: ({ children }) => (inline ? children : <p>{children}</p>),
-				}}
+				// If inline is true, we don't want the default <p> wrapper to break styling
+				components={inline ? INLINE : undefined}
 			>
 				{content}
 			</ReactMarkdown>

@@ -427,7 +427,8 @@ export function LatentExplorer({
 					/>
 				))}
 			</ItemGroup>
-			<div className="px-3 py-1.5">{status}</div>
+			{/* No height once it is empty, so that new rows push nothing down. */}
+			<div className={cn("px-3", searchStatus && "py-1.5")}>{status}</div>
 		</Card>
 	);
 
