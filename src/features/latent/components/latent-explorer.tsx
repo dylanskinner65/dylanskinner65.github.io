@@ -2,6 +2,7 @@ import { ArrowRight, RotateCcw, Search, X } from "lucide-react";
 import {
 	memo,
 	type ReactNode,
+	type Ref,
 	useCallback,
 	useEffect,
 	useLayoutEffect,
@@ -64,6 +65,7 @@ import {
 	titleMatcher,
 } from "@/features/latent/utils/title-match";
 import { fmtDate } from "@/lib/format";
+import { onScreen } from "@/lib/reading-position";
 import { cn } from "@/lib/utils";
 import { CopyButton } from "@/registry/copy-button";
 import { MarkdownText } from "@/registry/markdown-text";
@@ -106,14 +108,22 @@ function returnTo(control: HTMLElement, list: HTMLElement | null) {
 	}
 	// ReadingPosition puts the page's own scroll back before the next frame.
 	requestAnimationFrame(() => {
-		const { top, bottom } = control.getBoundingClientRect();
-		if (bottom > 0 && top < window.innerHeight) return;
+		if (onScreen(control)) return;
 		// It may also have found a link the reader followed later.
 		if (document.activeElement?.matches("a[href]")) return;
 		control.focus({ preventScroll: true });
 		control.scrollIntoView({ block: "center", behavior: "instant" });
 	});
 }
+
+/**
+ * Where the focus goes when no row was pressed. On a short phone a dot is
+ * tapped with the pane below the screen, and Close returns to that view.
+ */
+export const focusVisible = (...places: (HTMLElement | null)[]) =>
+	places
+		.find((place) => place && onScreen(place))
+		?.focus({ preventScroll: true });
 
 /** Input that means the reader has moved on from a page still loading. */
 const INPUT = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
@@ -208,6 +218,7 @@ export function LatentExplorer({
 	const replayRef = useRef<HTMLButtonElement>(null);
 	const [replayKey, setReplayKey] = useState(0);
 	const paneRef = useRef<HTMLElement>(null);
+	const mapRef = useRef<HTMLElement>(null);
 	const inputRef = useRef<HTMLInputElement>(null);
 	const listRef = useRef<HTMLDivElement>(null);
 	const indexRef = useRef<HTMLDivElement>(null);
@@ -388,10 +399,8 @@ export function LatentExplorer({
 		const leave = () => {
 			const row = document.activeElement;
 			const id = row instanceof HTMLElement && row.dataset.section;
-			const box = row?.getBoundingClientRect();
-			const seen = box && box.bottom > 0 && box.top < window.innerHeight;
 			if (settled.current === arrival)
-				note({ focus: id && seen && rowOf(id) ? id : null });
+				note({ focus: id && onScreen(row) && rowOf(id) ? id : null });
 		};
 		window.addEventListener("pagehide", leave);
 		return () => window.removeEventListener("pagehide", leave);
@@ -440,12 +449,11 @@ export function LatentExplorer({
 			if (early && term && searching) return;
 			settled.current = arrival;
 			if (target) returnTo(target, listRef.current);
-			else pane?.focus({ preventScroll: true });
+			else focusVisible(pane, mapRef.current);
 			return;
 		}
 		settled.current = arrival;
-		if (closed && saved && active !== input)
-			pane?.focus({ preventScroll: true });
+		if (closed && saved && active !== input) focusVisible(pane, mapRef.current);
 	}, [
 		layout,
 		arrival,
@@ -645,10 +653,15 @@ export function LatentExplorer({
 				)}
 			>
 				{!unsupported && (
-					<div className="relative h-[60svh] min-h-[320px] overflow-hidden rounded-xl border bg-card lg:h-[calc(100svh-22rem)] lg:min-h-[420px]">
+					<section
+						aria-label="Map"
+						tabIndex={-1}
+						ref={mapRef}
+						className="relative h-[60svh] min-h-[320px] overflow-hidden rounded-xl border bg-card focus:not-focus-visible:outline-none lg:h-[calc(100svh-22rem)] lg:min-h-[420px]"
+					>
 						{map}
 						<div className="absolute bottom-3 left-3">{replay}</div>
-					</div>
+					</section>
 				)}
 				{layout && (
 					<aside
@@ -674,15 +687,16 @@ export function LatentExplorer({
 								/>
 							</div>
 						)}
-						<div
+						<SectionList
 							ref={listRef}
-							key={hits.length ? `results-${term}` : "index"}
+							id={hits.length ? `results-${term}` : "index"}
 							hidden={selected !== null}
-							className="min-h-96 flex-1 overflow-y-auto lg:min-h-0 lg:pr-1"
+							notice={
+								missing && (
+									<MissingSection layout={layout} doc={place?.doc ?? null} />
+								)
+							}
 						>
-							{missing && (
-								<MissingSection layout={layout} doc={place?.doc ?? null} />
-							)}
 							{hits.length ? (
 								<PaneSection
 									label={`Closest to “${term}”`}
@@ -723,7 +737,7 @@ export function LatentExplorer({
 									/>
 								</div>
 							)}
-						</div>
+						</SectionList>
 					</aside>
 				)}
 			</div>
@@ -1003,6 +1017,38 @@ function ChunkRows({
 	);
 }
 
+/**
+ * The results or the index, below any notice. Each `id` starts at the top as a
+ * new list. The notice stays when results replace the index, with its focus.
+ */
+export function SectionList({
+	ref,
+	id,
+	hidden,
+	notice,
+	children,
+}: {
+	ref?: Ref<HTMLDivElement>;
+	id: string;
+	hidden: boolean;
+	notice: ReactNode;
+	children: ReactNode;
+}) {
+	return (
+		<>
+			{notice}
+			<div
+				ref={ref}
+				key={id}
+				hidden={hidden}
+				className="min-h-96 flex-1 overflow-y-auto lg:min-h-0 lg:pr-1"
+			>
+				{children}
+			</div>
+		</>
+	);
+}
+
 /** In place of a section that a link or a history entry still names. */
 function MissingSection({
 	layout,
@@ -1019,7 +1065,7 @@ function MissingSection({
 			aria-label="That section isn’t on the current map."
 			data-arrive
 			tabIndex={-1}
-			className="mb-5"
+			className="shrink-0"
 		>
 			<AlertTitle className="line-clamp-none">
 				That section isn’t on the current map.
@@ -1047,7 +1093,7 @@ function MissingSection({
 }
 
 /** One section, read in place, with its nearest neighbours on the map. */
-function SelectedSection({
+export function SelectedSection({
 	heading: Heading = "h2",
 	layout,
 	chunk,
@@ -1104,7 +1150,7 @@ function SelectedSection({
 					</p>
 				)}
 				<p className="text-base leading-relaxed">
-					<MarkdownText content={c.snippet} />
+					<MarkdownText content={c.snippet} source={doc.href} />
 				</p>
 				<div className="flex flex-wrap items-center gap-2">
 					<Button asChild variant="outline" size="sm">

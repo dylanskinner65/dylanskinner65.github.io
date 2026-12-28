@@ -28,7 +28,7 @@ const layout = JSON.parse(
 	),
 );
 const PPO = "blog/ppo#conclusion";
-const NEXT = "blog/mdp-bo#the-bellman-equation";
+const NEXT = "blog/mdp-bo#the-bellman-equation-0";
 
 /** A tab's history. Each entry is an address and a state, as in a browser. */
 function tab(address, state = null) {
@@ -69,6 +69,11 @@ function tab(address, state = null) {
 		},
 	};
 }
+
+test("the sections these tests open are on the map", () => {
+	for (const id of [PPO, NEXT])
+		assert.equal(layout.chunks[findSection(layout, id).chunk]?.id, id);
+});
 
 test("a typed search is never in the address", () => {
 	const lab = tab("/lab/latent");

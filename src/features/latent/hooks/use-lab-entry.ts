@@ -7,6 +7,12 @@ import {
 	useNavigationType,
 } from "react-router-dom";
 import {
+	dropDraft,
+	hasDraft,
+	latestState,
+	putDraft,
+} from "@/features/latent/utils/drafts";
+import {
 	closeSection,
 	entryState,
 	isSaved,
@@ -41,8 +47,13 @@ export function useLabEntry(inAddress: boolean) {
 	const location = useLocation();
 	const navigation = useNavigationType();
 	const navigate = useNavigate();
-	const search = inAddress ? location.search : null;
-	const [entry, setEntry] = useState(() => readEntry(search, location.state));
+	const { pathname } = location;
+	const read = () =>
+		readEntry(
+			inAddress ? location.search : null,
+			latestState(location.key, pathname, location.state),
+		);
+	const [entry, setEntry] = useState(read);
 	const [arrival, setArrival] = useState(() =>
 		arrive(location, navigation, entry),
 	);
@@ -64,7 +75,7 @@ export function useLabEntry(inAddress: boolean) {
 		// A link within the home page leaves its map alone.
 		const same = !inAddress && navigation !== "POP" && !isSaved(location.state);
 		if (!drawn && !same) {
-			const next = readEntry(search, location.state);
+			const next = read();
 			setEntry(next);
 			setArrival(arrive(location, navigation, next));
 		}
@@ -82,8 +93,9 @@ export function useLabEntry(inAddress: boolean) {
 				{ ...state, usr: { ...state?.usr, ...entryState(latest.current) } },
 				"",
 			);
+			dropDraft(current.current, pathname);
 		} catch {
-			// Safari limits how often this can run. The next change tries again.
+			// Safari limits how often this can run. The draft stays until it works.
 		}
 	}
 
@@ -96,13 +108,14 @@ export function useLabEntry(inAddress: boolean) {
 		current.current = location.key;
 		leaving.current = false;
 		// So that a reload can tell a page already read from one just opened.
-		if (!isSaved(location.state)) save();
+		// Edits that Back overtook can be written now that their entry is here.
+		if (!isSaved(location.state) || hasDraft(location.key, pathname)) save();
 	}, [location]);
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: save only reads refs
 	useEffect(() => {
 		const flush = () => {
-			if (timer.current) save();
+			if (hasDraft(current.current, pathname)) save();
 		};
 		window.addEventListener("pagehide", flush);
 		return () => {
@@ -128,11 +141,13 @@ export function useLabEntry(inAddress: boolean) {
 			labPath(next) !== labPath(before) &&
 			keyNow() === current.current
 		) {
+			dropDraft(current.current, pathname);
 			navigate(labPath(next), { replace: true, state: entryState(next) });
 			current.current = keyNow();
 			typed.current.add(current.current);
 			return;
 		}
+		putDraft(current.current, pathname, next);
 		window.clearTimeout(timer.current);
 		timer.current = window.setTimeout(save, 150);
 	}
