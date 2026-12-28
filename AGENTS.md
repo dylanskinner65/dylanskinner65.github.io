@@ -26,7 +26,8 @@ For contributors and coding agents. [`README.md`](README.md) covers setup, comma
 | Anything | `npm run lint`, `node --test tests/*.test.mjs` and `npm run build` |
 | A post's figure | also `npm run test:figures` |
 | Live NHL, the writing map or the home page | also `npm run test:dashboard` |
-| `src/registry/visualization/`, `src/components/ui/`, `src/index.css` or other shared code | also both browser suites |
+| Links, scrolling, focus after a navigation, `RowList` or the router | also `npm run test:navigation` |
+| `src/registry/visualization/`, `src/components/ui/`, `src/index.css` or other shared code | also `npm run test:figures` and `npm run test:dashboard` |
 | Markdown in `src/content/blog/`, `projects/` or `talks/`, even one word | `npm run embed` before the build, and commit `public/latent/`. Then `npm run test:figures` for the Markdown and `npm run test:dashboard` for the new map |
 | A blog illustration | also `python3 .agents/skills/blog-illustration/scripts/art.py check` |
 

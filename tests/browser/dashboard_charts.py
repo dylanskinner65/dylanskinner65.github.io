@@ -9,9 +9,9 @@
 It builds the site against a made-up API host, serves the build, and answers
 every API call from dashboard_fixture.py, so it needs no keys and writes
 nothing. It covers completed, overtime, live and scheduled games, links to
-plays the feed is missing, forecasts, the shot map, calibration, the homepage
-map, the lab, the header's menu and the command palette, in Chrome and WebKit,
-on desktop, on phones and zoomed.
+plays the feed is missing, forecasts, the shot map, the schedule, calibration,
+the homepage map, the lab, the header's menu and the command palette, in Chrome
+and WebKit, on desktop, on phones and zoomed.
 
   --browser chrome     run one browser
   --url URL            use a server for a build with the same API host
@@ -464,6 +464,30 @@ def shots(view):
     page.wait_for_timeout(400)
     check("t=e" in page.url, f"pressing {name} selected nothing")
     view.shoot(region, "shot-map")
+    view.close()
+
+
+def schedule(view):
+    """Opening a game from the schedule, and Back."""
+    check, game = view.check, fx.GAMES["shootout"]
+    card = lambda p: p.locator(f"[data-game-id='{game}']")
+    page = view.open("/live-nhl/2026-12-06", card)
+    card(page).scroll_into_view_if_needed()
+    view.settle()
+    start, y = page.url, page.evaluate("scrollY")
+    card(page).tap() if view.touch else card(page).click()
+    page.wait_for_url(f"**/live-nhl/game/{game}/**")
+    page.get_by_role("slider", name=PROBABILITY).wait_for()
+    page.go_back()
+    page.wait_for_url(start)
+    card(page).wait_for()
+    view.settle()
+    check(card(page).is_visible(), "Back lost the schedule")
+    # A phone shows the schedule or the game, so Back finds the card again.
+    if view.touch:
+        now = page.evaluate("[document.activeElement.dataset.gameId, scrollY]")
+        check(now[0] == game, f"Back has focus on game {now[0]}, not {game}")
+        check(abs(now[1] - y) <= 2, f"Back is at {now[1]}, not {y}")
     view.close()
 
 
@@ -985,7 +1009,7 @@ def commands(view):
     view.close()
 
 
-GROUPS = (probability, moments, forecasts, shots, performance, maps, menu, commands)
+GROUPS = (probability, moments, forecasts, shots, schedule, performance, maps, menu, commands)
 
 
 def run(job):
