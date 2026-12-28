@@ -267,6 +267,12 @@ Hovering a row tints it with Wash and lights the related dots on the map. These 
 - That is the only site-wide shortcut. A single letter never runs a command, and the shortcut waits while a menu, sheet or dialog is open. Everything else is a named action in the command palette.
 - Palette titles write short maths as Unicode (`$L^1$` is "L¹") with `plainMath`, as the header can't load KaTeX.
 
+**Where a link leaves the reader.** Scroll and focus move together. If they don't, the next Tab or arrow key acts on something off screen. `src/app/reading-position.tsx` handles this for every page except Live NHL, which has its own rules, so don't call `scrollTo` or move focus in a page.
+- A new page, a new search and a new page of a list start at the top. So does choosing the current page or repeating a search from the search box.
+- A link to a section or figure is a plain `<a href="#id">`. It changes the address, scrolls, and focuses the target. The scroll is instant for a figure and for reduced motion. An empty `<a id>` before a heading leads to the heading. If the article is slow or has to be loaded again, the link still gets there, unless the reader has scrolled, typed or moved on.
+- Back and Forward return to the same scroll and focus the link that was followed. If the window is now a different width, seeing the link matters more than the exact scroll. Without one, focus goes to something on screen, never to a control the reader can't see.
+- A change made in place, such as typing in Search or picking a code tab, uses `replace` and moves nothing.
+
 ### Prose (signature)
 Markdown posts with KaTeX maths:
 - Display equations are centred and scroll sideways on phones instead of overflowing.
@@ -430,14 +436,14 @@ Each part of the system is checked in the cheapest place that can see it. A dash
 | **Type and labels** | Sizes off the scale or under 12px, all-caps, raw SVG `<text>`, `foreignObject` | – | Maths labels in figures and words in the main NHL charts are at least 12px and stay inside. Maths labels are painted beside their marks, zoomed too | Whether the words are clear and there are few enough of them |
 | **Space and surfaces** | Raw `px`, `rem` or `em` spacing, shadows, blur | – | At normal zoom, the page is never wider than the screen | Hierarchy, balance, a row or a card |
 | **Components** | A restyled `Card`, `CardTitle`, `Badge` or `Button`, a filled button made by hand, a second version of a shared primitive | A button that looks like an outline `Button`, a local component with a shared one's name | – | Whether it needs a variant, a new piece or neither |
-| **Focus and keyboard** | A one-off focus ring, `focus:` for `focus-visible:`, a slider made by hand | A focus outline removed with nothing in its place | Every figure with controls is operated, and every post by keyboard and by pointer. Wide maths and code can be reached and scrolled by keyboard, and add no tab stop when they fit | Focus order, and what a screen reader says |
+| **Focus and keyboard** | A one-off focus ring, `focus:` for `focus-visible:`, a slider made by hand | A focus outline removed with nothing in its place | Every figure with controls is operated, and every post by keyboard and by pointer. Section and figure links, Search and the blog list keep the scroll and the focus together, on Back and Forward too. Wide maths and code can be reached and scrolled by keyboard, and add no tab stop when they fit | Focus order, and what a screen reader says |
 | **Touch** | A figure control under 44px | Any other button or select under 32px | Figure controls are at least 44px tall. In Chrome, a swipe past a plot doesn't change it | How it feels on a real phone |
 | **Motion** | One-off keyframes, movement on hover, loops that ignore reduced motion, animation libraries, a 3D view kept by hand, a context that shares motion between figures | `element.animate()` | With reduced motion, no CSS animation runs in a figure. A drawing that turns stops for reduced motion, off screen and in a background tab, and never moves another | Whether the motion explains anything |
 | **Maths and data** | KaTeX imported directly | – | The numbers each post's checks expect | The formula, the derivation, the source and the caption |
 
 - **Lint errors** fail `npm run lint` and the PR check. [`lint/design/README.md`](lint/design/README.md) lists every rule, where it runs and what it can't see.
 - **Lint warnings** are printed but don't fail anything. Each marks code that is sometimes right, so fix it or write an exception.
-- **Browser checks** run locally with `npm run test:figures` or `npm run test:dashboard`. They open the showcase, every post with interactive figures, the Live NHL pages, the home page, the map lab and the command palette. Look at every other page yourself. Use `--shots` to save screenshots for visual review.
+- **Browser checks** run locally with `npm run test:figures`, `npm run test:dashboard` or `npm run test:navigation`. They open the showcase, Search and the blog list, every post with interactive figures, the Live NHL pages, the home page, the map lab and the command palette. Look at every other page yourself. Use `--shots` to save screenshots for visual review.
 - **Node tests** (`tests/*.test.mjs`) also fail the PR check. They test the lint rules themselves, the models behind the figures and the markup of the shared controls.
 - **A person** decides the last column. Passing checks doesn't mean a figure is clear or its maths is right. Check a figure's numbers against a source other than its own code.
 

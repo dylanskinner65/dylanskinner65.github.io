@@ -696,21 +696,13 @@ const markdownComponents: Components & {
 				</a>
 			);
 		}
-		if (href?.startsWith("#")) {
+		// An anchor with no address only marks a place, so it can't be a tab stop.
+		if (!href) return <a {...props}>{children}</a>;
+		// The router handles these: src/app/reading-position.tsx.
+		if (href.startsWith("#")) {
 			return (
 				<a
 					href={href}
-					onClick={(e) => {
-						e.preventDefault();
-						const id = href.replace("#", "");
-						const element = document.getElementById(id);
-						if (element) {
-							element.scrollIntoView({
-								behavior: "smooth",
-								block: "center",
-							});
-						}
-					}}
 					className="text-primary font-bold border-b-2 border-primary/20 hover:border-primary transition-colors"
 					{...props}
 				>
@@ -723,7 +715,7 @@ const markdownComponents: Components & {
 		// push them through the router, which matches no route and renders a blank
 		// page until the visitor happens to hard-reload. Routes never have a file
 		// extension, so that's the discriminator.
-		const path = href?.split(/[?#]/)[0] ?? "";
+		const path = href.split(/[?#]/)[0];
 		if (/\.[a-z0-9]+$/i.test(path)) {
 			return (
 				<a
@@ -739,7 +731,7 @@ const markdownComponents: Components & {
 		}
 		return (
 			<Link
-				to={href || "#"}
+				to={href}
 				className="text-primary font-bold border-b-2 border-primary/20 hover:border-primary transition-colors"
 				{...props}
 			>
