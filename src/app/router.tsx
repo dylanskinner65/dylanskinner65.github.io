@@ -1,6 +1,7 @@
 import { lazy } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { MainLayout } from "@/app/layout/main-layout";
+import { ReadingPosition } from "@/app/reading-position";
 
 // Every route is its own chunk. Each module exports a named component, so
 // lazy() needs it re-exported as the default.
@@ -54,6 +55,7 @@ const VisualizationShowcase = import.meta.env.DEV
 export function AppRouter() {
 	return (
 		<BrowserRouter>
+			<ReadingPosition />
 			<Routes>
 				<Route path="/" element={<MainLayout />}>
 					<Route index element={<Home />} />
