@@ -1149,3 +1149,64 @@ def optimization(browser, name, base, mode, shots):
     held = view(3)
     check(abs((held[0] - before[0] + 180) % 360 - 180) < 25 and held[1] == before[1], f"Bowl turned it from {before} to {held}")
     return check
+
+
+def convex(browser, name, base, mode, shots):
+    post = Post(browser, name, base, mode, shots, "convex-linear-opt-cvxpy")
+    check = post.check
+    post.start({1: 9, 2: 9, 3: 8, 5: 9, 6: 9, 7: 5, 8: 9})
+
+    for route in ["Direct", "Through C"]:
+        post.tap(post.button(1, f"Send one unit · {route}"))
+    check("Everything arrived for 102" in post.caption(1), "the two deliveries did not cost 102")
+    post.tap(post.button(2, "Add equality"))
+    check("segment" in post.label(2), "the equality did not leave a segment")
+    post.tap(post.button(3, "Show minimum"))
+    check("(1, 1)" in post.label(3), "wrong minimizer")
+    post.slider(3, "Objective").press("ArrowLeft")
+    check("misses" in post.label(3), "a point below the minimum was feasible")
+
+    post.jumps(4, post.button(4, "Go downhill"), "the descent")
+    check("right valley" in post.caption(4), "wrong local minimum")
+    post.tap(post.button(4, "Other side"))
+    check("Both found" in post.caption(4), "wrong minimum on the left")
+    post.tap(post.button(4, "Feasible sets"))
+    post.slider(4, "Distance along segment").press("Home")
+    check("Move the point" in post.caption(4), "the endpoint was outside the set")
+
+    totals = post.figure(5).locator("tbody tr:last-child td:nth-last-child(-n+2)")
+    check(totals.evaluate_all("""cells => cells.length === 2 && cells.every(cell =>
+        cell.scrollWidth <= cell.clientWidth + 1)"""), "the two negative balances at F need separate columns")
+    post.tap(post.button(5, "Select road BC"))
+    post.tap(post.button(5, "Select location C"))
+    post.slider(5, "Units on BC").press("End")
+    check(post.figure(5).locator("[data-bad=true]").count() == 2, "a road changes two rows")
+    post.tap(post.button(6, "Fill the cheaper route"))
+    check("BC: 6" in post.label(6), "the cheaper road did not fill")
+    post.slider(7, "Via detour").press("End")
+    check("still 98" in post.caption(7), "changing the split broke the tie")
+    post.tap(post.button(7, "10"))
+    check("found the minimum" in post.caption(7), "the cheaper detour should win")
+    post.tap(post.button(8, "Buy another unit"))
+    check("BC: 7" in post.label(8) and "BF: 0" in post.label(8), "upgrade did not reroute the shipment")
+    post.tap(post.button(8, "Compare costs"))
+    guide = post.figure(8).locator("[data-capacity-guide]")
+    start = guide.evaluate("path => path.getBBox().x")
+    post.slider(8, "Capacity of BC").press("ArrowRight")
+    check(guide.evaluate("""(path, start) => {
+        const {x, width, height} = path.getBBox()
+        return x > start && width === 0 && height > 0
+    }""", start), "the vertical cost guide should move with the capacity")
+    check("unused" in post.caption(8) or "back where" in post.caption(8), "unexpected second upgrade")
+    box = drawing(post.page, 8)
+    mouse = post.page.mouse
+    mouse.move(box["x"] + box["w"] / 2, box["y"] + box["h"] / 2)
+    mouse.down()
+    for edge, limit, phrase in [(0, 6, "Would you pay"), (1, 9, "went unused")]:
+        x = box["x"] + edge * box["w"] + (10 if edge else -10)
+        mouse.move(x, box["y"] + box["h"] / 2, steps=4)
+        check(post.value(8, "Capacity of BC") == limit and phrase in post.caption(8),
+              f"dragging past the edge should stop at capacity {limit}")
+    mouse.up()
+    check("Everything arrived for 102" in post.caption(1), "changing capacity changed the first delivery")
+    return post.end()

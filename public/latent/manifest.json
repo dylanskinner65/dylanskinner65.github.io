@@ -8,20 +8,20 @@
     "dims": 128,
     "unkId": 1
   },
-  "sections": 275,
+  "sections": 281,
   "frames": 70,
   "tsne": {
     "perplexity": 15,
     "iters": 1000,
     "seed": 7,
-    "finalKL": 0.21541385448646644
+    "finalKL": 0.21906514202111588
   },
   "sources": {
     "src/content/blog/agents-are-just-a-while-loop.md": "8ff22c863a5339d97a3a033b314adfbb6fea254191a87af1cfa86044b6d1ddb6",
     "src/content/blog/aic-bic.md": "50de27b99774b945d296df112d51deac82bcde3f22e88e360818a99455880e33",
     "src/content/blog/braids.md": "17baf1e3bb049478e8f9dfb1de5e76f3e1e20e67c8a26bba2d274fddc639a73a",
     "src/content/blog/choosing-an-agent-framework.md": "98b7447e51736e56e627744260dd4de6cc4cbb66c01c8ddb667492e7bd6acaf3",
-    "src/content/blog/convex-linear-opt-cvxpy.md": "fb767ef893bcb8913fcde5e965e5e9f9bb91e2cca96701b70b168bc80b952f34",
+    "src/content/blog/convex-linear-opt-cvxpy.md": "025561a82b3fa8856e6192f2631df16261b27d6ed9538677952170e2ba0c267f",
     "src/content/blog/decision-trees.md": "dcd2bf84fb1d8fb75834af9d6087a61733c26ed446ef637270ce8190f41f5b79",
     "src/content/blog/feature-selection-l1-aic.md": "69a21b368abafe6396848740d3e0ac70b2b7811b295042e2fad9d8d99cb41eff",
     "src/content/blog/gradient-boosting.md": "9602e1dd4dc87ffb152be29e589158b402ccde7948238dce14d3c09d52889aeb",

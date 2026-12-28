@@ -9,9 +9,12 @@ export type Label = [full: string, short?: string];
  */
 export function FigureLinks({
 	labels,
+	targets,
 	sketches,
 }: {
 	labels: Label[];
+	/** When a sketch introduces a group of figures, link its first one. */
+	targets?: number[];
 	sketches: ReactNode[];
 }) {
 	const three = labels.length === 3;
@@ -23,7 +26,7 @@ export function FigureLinks({
 			{labels.map(([full, short = full], i) => (
 				<a
 					key={full}
-					href={`#figure-${i + 1}`}
+					href={`#figure-${targets?.[i] ?? i + 1}`}
 					className="flex flex-col items-center gap-2 rounded-md py-2.5 text-xs font-medium text-primary hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring @2xl:text-sm"
 				>
 					<svg

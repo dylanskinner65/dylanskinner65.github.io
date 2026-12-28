@@ -1,0 +1,268 @@
+.linear-program {
+	.eq {
+		display: grid;
+		place-items: center;
+		min-height: 40px;
+		font-size: 19px;
+	}
+	.rule {
+		border-block: 1px solid var(--border);
+		margin-top: 10px;
+	}
+	.lineup,
+	.actions,
+	.price {
+		display: flex;
+		gap: 8px;
+		align-items: center;
+		justify-content: center;
+		margin-top: 12px;
+	}
+	.lineup {
+		justify-content: space-between;
+		border-top: 1px solid var(--border);
+		padding-top: 12px;
+	}
+	.progress {
+		display: flex;
+		gap: 5px;
+	}
+	.progress i {
+		width: 7px;
+		height: 7px;
+		border-radius: 50%;
+	}
+	.sub {
+		color: var(--muted-foreground);
+		font-size: 14px;
+		text-align: center;
+		padding: 2px 0 4px;
+	}
+	.price {
+		justify-content: space-between;
+		font-size: 14px;
+		gap: 16px;
+	}
+	.price fieldset {
+		max-width: 280px;
+	}
+	h2 {
+		text-wrap: balance;
+	}
+	@container (width < 460px) {
+		.price,
+		.sub {
+			font-size: 12px;
+		}
+		.price {
+			gap: 8px;
+		}
+		.price fieldset {
+			min-width: 140px;
+		}
+
+		.eq {
+			font-size: 16px;
+		}
+		.price span:first-child {
+			flex-shrink: 1;
+		}
+	}
+	@container (width < 336px) {
+		.progress {
+			display: none;
+		}
+	}
+	.route-pair,
+	.comparison {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		padding: 12px 0 4px;
+	}
+	.route-pair {
+		border-top: 1px solid var(--border);
+		max-width: 590px;
+		margin: 0 auto;
+	}
+	.route-pair > div + div {
+		border-left: 1px solid var(--border);
+	}
+	.route-pair > div > div {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		max-width: 168px;
+		margin: 6px auto 0;
+		padding-inline: 6px;
+	}
+	.route-pair > div {
+		text-align: center;
+		font-size: 17px;
+	}
+	.route-pair button[aria-disabled="true"] {
+		opacity: 0.38;
+		cursor: default;
+	}
+	.sum {
+		margin: 12px auto;
+		display: grid;
+		grid-template-columns: repeat(4, 1fr);
+		text-align: center;
+		font-size: 19px;
+	}
+	.sum > div {
+		position: relative;
+	}
+	.sum i {
+		position: absolute;
+		left: 0;
+		transform: translateX(-50%);
+		bottom: 0;
+	}
+	.sum > div > span,
+	.sum i {
+		color: var(--muted-foreground);
+	}
+	.sum > div > span {
+		display: block;
+		font-size: 14px;
+	}
+	@container (width < 470px) {
+		.sum {
+			font-size: 15px;
+		}
+		.sum > div > span {
+			font-size: 12px;
+		}
+	}
+	@container (width < 300px) {
+		.sum {
+			font-size: 13px;
+		}
+		.sum > div > span {
+			letter-spacing: -0.03em;
+		}
+	}
+	.sum i {
+		font-style: normal;
+	}
+	.sum > div:last-child > div {
+		font-weight: 600;
+	}
+	.comparison {
+		column-gap: 36px;
+		row-gap: 12px;
+	}
+	.smalltitle,
+	.row-sum {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		font-size: 14px;
+		gap: 6px;
+	}
+	.smalltitle strong {
+		font-weight: 550;
+	}
+	.row-sum {
+		padding: 13px 3px 8px;
+		border-top: 1px solid var(--border);
+		margin-top: 9px;
+	}
+	.row-sum > .katex {
+		font-size: 17px;
+	}
+	.matrix {
+		margin: 6px auto 0;
+	}
+	.matrix table {
+		border-collapse: collapse;
+		table-layout: fixed;
+		width: 100%;
+		font-size: 16px;
+		text-align: center;
+	}
+	.matrix thead {
+		border-bottom: 1px solid var(--border);
+	}
+	.matrix th {
+		font-weight: 500;
+		font-size: 13px;
+	}
+	.matrix button {
+		min-height: 44px;
+		width: 100%;
+		font-weight: 500;
+		color: var(--primary);
+	}
+
+	.matrix td:nth-last-child(-n + 2) {
+		cursor: default;
+	}
+	.matrix tr > *:first-child,
+	.matrix tr > *:nth-last-child(2) {
+		width: 10%;
+		border-inline-end: 1px solid var(--border);
+	}
+	.matrix tr > *:nth-last-child(2) {
+		border-inline-start: 1px solid var(--border);
+		border-inline-end: 0;
+	}
+	.matrix [data-lit="true"] {
+		background: var(--accent);
+	}
+	.matrix tr[data-lit="true"] td[data-lit="true"] {
+		background: var(--primary);
+		color: var(--primary-foreground);
+	}
+	.matrix td[data-bad="true"] {
+		color: var(--illustration-4);
+		text-decoration: underline;
+	}
+	@container (width < 600px) {
+		.comparison {
+			grid-template-columns: 1fr;
+			padding-block: 4px;
+		}
+		.smalltitle {
+			font-size: 13px;
+		}
+		.smalltitle + div {
+			max-width: 385px;
+			margin: auto;
+		}
+		/* Leave room for both negative two-digit balances at F. */
+		.matrix tr > *:first-child {
+			width: 8.5%;
+		}
+		.matrix tr > *:nth-last-child(-n + 2) {
+			width: 11.5%;
+		}
+		.matrix td .katex {
+			font-size: 1.06em;
+		}
+		.matrix table {
+			font-size: 14px;
+		}
+		.matrix th {
+			font-size: 11px;
+		}
+		.row-sum {
+			font-size: 12px;
+		}
+		.row-sum .katex {
+			font-size: 14px;
+		}
+		.route-pair > div {
+			font-size: 15px;
+		}
+	}
+	@container (width < 350px) {
+		.matrix th {
+			font-size: 10px;
+		}
+		.matrix table {
+			font-size: 13px;
+		}
+	}
+}
