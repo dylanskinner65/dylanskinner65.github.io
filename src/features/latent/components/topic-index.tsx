@@ -14,16 +14,21 @@ import { MarkdownText } from "@/registry/markdown-text";
 export function TopicIndex({
 	layout,
 	topic,
+	expanded,
+	onExpand,
 	onTopic,
 	onBrowse,
 	onSelect,
 }: {
 	layout: LatentLayout;
 	topic: number | null;
+	/** The ids of the titles that are unfolded, in any topic. */
+	expanded: string[];
+	onExpand: (docs: string[]) => void;
 	onTopic?: (topic: number | null) => void;
 	/** Called when a title is expanded or folded, or a section is opened. */
 	onBrowse: () => void;
-	onSelect: (chunk: number, button: HTMLButtonElement) => void;
+	onSelect: (chunk: number) => void;
 }) {
 	const sections = layout.docs.map((): number[] => []);
 	layout.chunks.forEach((chunk, i) => {
@@ -40,6 +45,7 @@ export function TopicIndex({
 				const docs = layout.docs.flatMap((doc, index) =>
 					doc.topic === i ? [index] : [],
 				);
+				const ids = docs.map((index) => layout.docs[index].id);
 				const on = topic === i;
 				return (
 					<section key={t.id} className="space-y-1.5">
@@ -67,7 +73,14 @@ export function TopicIndex({
 						<Accordion
 							type="multiple"
 							className="pl-4.5"
-							onValueChange={onBrowse}
+							value={expanded.filter((id) => ids.includes(id))}
+							onValueChange={(open) => {
+								onBrowse();
+								onExpand([
+									...expanded.filter((id) => !ids.includes(id)),
+									...open,
+								]);
+							}}
 						>
 							{docs.map((index) => {
 								const doc = layout.docs[index];
@@ -82,9 +95,10 @@ export function TopicIndex({
 													<li key={layout.chunks[id].id}>
 														<button
 															type="button"
-															onClick={(event) => {
+															data-section={layout.chunks[id].id}
+															onClick={() => {
 																onBrowse();
-																onSelect(id, event.currentTarget);
+																onSelect(id);
 															}}
 															className="flex w-full items-baseline gap-2 rounded-md px-2 py-2 text-left hover:bg-accent focus-visible:ring-inset focus-visible:ring-2 focus-visible:ring-ring"
 														>

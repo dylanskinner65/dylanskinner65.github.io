@@ -101,6 +101,8 @@ export function ReadingPosition() {
 			const newStart =
 				navigation === "PUSH" &&
 				!isNhl(location) &&
+				// A step that opens something in place, such as a section on the map.
+				!location.state?.keepPosition &&
 				(!location.hash || from?.search !== location.search);
 			if (newPage || newStart) moveToTop();
 			if (

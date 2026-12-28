@@ -281,7 +281,7 @@ The end of a post, when one other post clearly follows it:
 - A new page, a new search and a new page of a list start at the top. So does choosing the current page or repeating a search from the search box.
 - A link to a section or figure is a plain `<a href="#id">`. It changes the address, scrolls, and focuses the target. The scroll is instant for a figure and for reduced motion. The jump waits for the page to render with its new address, so `Prose` and `Code` are memoised. Keep anything that reads the address out of them. An empty `<a id>` before a heading leads to the heading. Headings down to level 4 also get an id from their words (`src/lib/heading-id.ts`), such as `#section-gini-index`. Renaming a heading changes it. If the article is slow or has to be loaded again, the link still gets there, unless the reader has scrolled, typed or moved on.
 - Back and Forward return to the same scroll and focus the link that was followed. If the window is now a different width, seeing the link matters more than the exact scroll. Without one, focus goes to something on screen, never to a control the reader can't see.
-- A change made in place, such as typing in Search or picking a code tab, uses `replace` and moves nothing.
+- A change made in place, such as typing in Search or picking a code tab, uses `replace` and moves nothing. A step that opens something in place, such as a section on the map, sets `keepPosition` in its state so the page doesn't jump to the top.
 
 ### Prose (signature)
 Markdown posts with KaTeX maths:
@@ -416,6 +416,10 @@ Before merging a figure, run `npm run test:figures`. For a change to the NHL cha
 - Light mode: smaller solid dots with no glow. Dark mode: soft glow.
 - A colour key always sits next to the map.
 - Search answers from titles and headings at once. A title typed in full comes first, then a heading typed in full. A result that names a section opens there, and one that names only a post opens at its start. The model that searches by meaning loads on the first typed character, never on hover or focus, and adds its results below. It must not move the controls or a result already on the screen, nor replace the lab’s index once the reader has opened something in it, or while they are pressing on it.
+- Each history entry keeps its own search, topic, section, unfolded titles and the row to return to (`src/features/latent/utils/lab-entry.ts`). Opening a section in the lab adds one step, a neighbour takes its place, and Close goes back to the list on the same row. Close on a shared link stays in the lab.
+- The lab's address shows the topic and the open section. A typed search never goes in the address. It stays in the tab until the reader chooses Copy link beside the results. A link to a section leaves the search out.
+- A link to a section that is no longer on the map says so and offers its post. Never open another section in its place.
+- The home page links to the full map at every width, and takes the search and topic along.
 - This is a one-off and stays app code, not part of the registry.
 
 ## Do's and Don'ts

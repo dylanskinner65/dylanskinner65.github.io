@@ -26,7 +26,7 @@ const linksTo = (href: string) =>
 		(link) => link.getAttribute("href") === href,
 	) as HTMLElement[];
 
-function onScreen(element: Element) {
+export function onScreen(element: Element) {
 	const { top, bottom, width } = element.getBoundingClientRect();
 	return width > 0 && bottom > 0 && top < window.innerHeight;
 }
