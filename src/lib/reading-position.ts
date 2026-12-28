@@ -81,6 +81,25 @@ const HOLD = 2000;
 
 /** Stops watching the page for the current move. */
 let stop = () => {};
+/** The same, for when the reader uses the page. Does nothing between moves. */
+let release = () => {};
+const onInput = () => release();
+
+/**
+ * Listens for the reader's input until the returned function is called. Do this
+ * once, before a page is drawn: WebKit works out the style of every element
+ * again when the window gains its first wheel listener or loses its last, which
+ * takes a third of a second on a long post.
+ */
+export function watchInput() {
+	const options = { capture: true, passive: true };
+	for (const type of INPUT) window.addEventListener(type, onInput, options);
+	return () => {
+		for (const type of INPUT)
+			window.removeEventListener(type, onInput, options);
+	};
+}
+
 /** Starts the current move again, while what it needs hasn't loaded. */
 let retry: (() => void) | null = null;
 /** Where the current move left the scroll and the focus, and the page's height
@@ -170,7 +189,7 @@ function move(place: () => number, again: () => void) {
 		mutations.disconnect();
 		window.clearTimeout(timer);
 		cancelAnimationFrame(frame);
-		for (const type of INPUT) window.removeEventListener(type, end, true);
+		release = () => {};
 		style.overflowAnchor = "";
 	};
 	function run() {
@@ -208,10 +227,10 @@ function move(place: () => number, again: () => void) {
 		else run();
 	}
 	stop = end;
+	release = end;
 	retry = again;
 	window.addEventListener("scroll", onScroll, { passive: true });
 	document.addEventListener("input", stopMoving, true);
-	for (const type of INPUT) window.addEventListener(type, end, true);
 	timer = window.setTimeout(end, WAIT);
 	run();
 	observer.observe(document.body);

@@ -1,5 +1,5 @@
 import { ChevronDown } from "lucide-react";
-import React, { lazy, Suspense, useState } from "react";
+import React, { lazy, memo, Suspense, useState } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import { Link } from "react-router-dom";
 import rehypeRaw from "rehype-raw";
@@ -745,8 +745,12 @@ const markdownComponents: Components & {
  * A markdown article: GitHub-flavoured markdown, KaTeX maths, raw HTML, and
  * the :::code-tabs and :::compare directives. Styling follows DESIGN.md
  * (upright body text, maths in the text colour).
+ *
+ * Every link to a section or figure changes the address, which renders the page
+ * again, and the jump waits for that. Turning a long post's Markdown and maths
+ * into elements takes long enough to notice, so only do it for different text.
  */
-export function Prose({ content }: { content: string }) {
+export const Prose = memo(function Prose({ content }: { content: string }) {
 	const hasAnova = content.includes(":::anova");
 	const hasForest = content.includes(":::forest");
 	const hasBoosting = content.includes(":::boosting");
@@ -789,4 +793,4 @@ export function Prose({ content }: { content: string }) {
 	if (hasAnova) return <AnovaSession>{article}</AnovaSession>;
 	if (hasBoosting) return <BoostingSession>{article}</BoostingSession>;
 	return hasForest ? <ForestSession>{article}</ForestSession> : article;
-}
+});
