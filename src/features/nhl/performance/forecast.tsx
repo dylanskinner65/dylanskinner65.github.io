@@ -166,8 +166,9 @@ function ForecastResults({ rows }: { rows: ForecastRow[] }) {
 						role="status"
 					>
 						This report has no results for {version}. It only covers forecasts
-						at set times before a game, once that game finishes at its scheduled
-						start. The checkpoint report above counts games separately.
+						at set times before a game. Each is scored after the game ends, if
+						the scheduled start still matches the one saved with the forecast.
+						The checkpoint report above counts games separately.
 					</p>
 				)}
 				{versionSelect}
