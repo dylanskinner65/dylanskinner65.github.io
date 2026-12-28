@@ -8,10 +8,10 @@
 
 It builds the site against a made-up API host, serves the build, and answers
 every API call from dashboard_fixture.py, so it needs no keys and writes
-nothing. It covers completed, overtime, live and scheduled games, forecasts,
-the shot map, the schedule, calibration, the homepage map, its search, the lab,
-the header's menu and the command palette, in Chrome and WebKit, on desktop, on
-phones and zoomed.
+nothing. It covers completed, overtime, live and scheduled games, links to
+plays the feed is missing, forecasts, the shot map, the schedule, calibration,
+the homepage map, its search, the lab, the header's menu and the command
+palette, in Chrome and WebKit, on desktop, on phones and zoomed.
 
   --browser chrome     run one browser
   --url URL            use a server for a build with the same API host
@@ -858,6 +858,218 @@ def map_search(view):
         view.close()
 
 
+def moments(view):
+    """A link to a play the feed doesn't have never opens another play."""
+    check = view.check
+    view.context.add_init_script("window.shared = []; Object.defineProperty(navigator, 'share', { value: async ({ url }) => shared.push(url) })")
+    slider = lambda p: p.get_by_role("slider", name=PROBABILITY)
+    button = lambda name: view.page.get_by_role("button", name=name, exact=True)
+    query = lambda: dict(part.split("=") for part in view.page.url.partition("?")[2].split("&") if part)
+    notice = lambda words: view.page.get_by_role("alert").filter(has_text=words)
+    gone = "The link may be wrong"
+    focused = lambda: view.page.evaluate("document.activeElement.ariaLabel || document.activeElement.textContent")
+    title = lambda: view.page.get_by_role("region", name="Replay", exact=True).locator("h2")
+
+    def kept(t, shown, what, words=gone):
+        notice(words).wait_for()
+        # Long enough for a redirect to have replaced the address.
+        view.page.wait_for_timeout(150)
+        want = {"t": t} | ({"view": shown} if shown != "timeline" else {})
+        check(query() == want, f"{what} left ?{query()}, not ?{want}")
+        check(title().count() == 0, f"{what} shows another play")
+        check(button("Share this moment").count() == 0, f"{what} offers to share a missing play")
+        check(view.page.locator("[role=alert] button").evaluate_all("(all) => all.every((b) => b.getBoundingClientRect().height >= 43.9)"), f"{what} has a small button")
+        check(button(names[shown]).get_attribute("aria-pressed") == "true", f"{what} left {names[shown]}")
+
+    def chosen(t, what, kind="final"):
+        """The page shows this play. The address alone matches while it still looks."""
+        page = view.page
+        page.wait_for_function("(t) => new URL(location).searchParams.get('t') === t", arg=t)
+        page.get_by_role("alert").first.wait_for(state="detached")
+        moment = button("Share this moment")
+        moment.wait_for(state="visible" if t else "detached")
+        check(page.get_by_text("Looking for this play").count() == 0, f"{what}, but still looks for a play")
+        if not t:
+            return
+        # A pointer left over the chart would preview another play.
+        page.mouse.move(0, 0)
+        index = next(i for i, p in enumerate(feed(kind)) if f"e{p['eventId']}" == t)
+        Chart(view, PROBABILITY).shows(index + 1, what, f"t={t}(&|$)")
+        if query().get("view") == "replay":
+            check(title().count() == 1, f"{what}, but Replay shows no play")
+
+    goals = [f"e{p['eventId']}" for p in feed("final") if p["typeDescKey"] == "goal"]
+    names = {"timeline": "Timeline", "replay": "Replay", "shots": "Shot map"}
+    link = lambda t, shown: fx.path("final", f"?t={t}" + (f"&view={shown}" if shown != "timeline" else ""))
+    for shown, name in names.items():
+        for t in ("e9999", "bogus"):
+            view.open(link(t, shown), slider)
+            kept(t, shown, f"{t} in {name}")
+            if t == "e9999":
+                view.shoot(view.page, f"missing-{shown}")
+                button("First goal").focus()
+                view.page.keyboard.press("Enter")
+                chosen(goals[0], f"First goal opens it in {name}")
+                check(query().get("view", "timeline") == shown, f"First goal left {name}")
+            else:
+                button("Full timeline").focus()
+                view.page.keyboard.press("Enter")
+                chosen(None, f"Full timeline opens from {name}")
+                check(query() == {}, f"Full timeline left ?{query()}")
+                name = "Timeline"
+            check(focused() == name, f"a choice left the focus on {focused()}, not {name}")
+            view.close()
+
+    # Changing the view, or leaving and coming back, isn't choosing a play.
+    view.open(link("e9999", "timeline"), slider)
+    for shown in ("replay", "shots", "timeline", "replay"):
+        button(names[shown]).click()
+        kept("e9999", shown, f"switching to {shown}")
+    # A narrow screen opens the schedule on its own, which is one more step back.
+    games = view.page.get_by_role("link", name=re.compile("^Games"))
+    steps = -2 if games.count() else -1
+    if steps == -2:
+        games.click()
+    view.page.locator(f"a[href*='{fx.GAMES['overtime']}']").first.click()
+    view.page.wait_for_url(f"**/{fx.GAMES['overtime']}/**")
+    slider(view.page).wait_for()
+    view.page.get_by_role("alert").first.wait_for(state="detached")
+    view.page.evaluate("(n) => history.go(n)", steps)
+    view.page.wait_for_url(f"**/{fx.GAMES['final']}/**")
+    slider(view.page).wait_for()
+    kept("e9999", "replay", "Back")
+
+    # Next goal still works, and what it shares opens on the same play.
+    button("Next goal").click()
+    chosen(goals[0], "Next goal starts at the first")
+    button("Next goal").click()
+    chosen(goals[1], "Next goal goes to the second")
+    # The fixture has no lineup. That panel shrinks when its request fails, which
+    # can move the button out from under a click.
+    view.page.get_by_text("The lineup isn’t available for this play").wait_for()
+    button("Share this moment").click()
+    shared = view.page.evaluate("shared[0]").partition("dylanskinner.dev")[2]
+    check(shared.endswith(f"?t={goals[1]}&view=replay"), f"the second goal shares {shared}")
+    view.close()
+    for shown in names:
+        view.open(shared if shown == "replay" else link(goals[1], shown), slider)
+        chosen(goals[1], f"a shared goal opens in {shown}")
+        view.close()
+    # A Replay nobody aimed at a play still starts at the first goal.
+    view.open(fx.path("final", "?view=replay"), slider)
+    chosen(goals[0], "Replay starts at the first goal")
+    view.close()
+
+    # A live feed that gains the play, loses it to a correction, fails, and is slow.
+    # The play is the last goal. Others come before and after it, so opening the
+    # first goal or the latest play instead can't pass.
+    plays = [p["eventId"] for p in feed("live")]
+    scored = [p["eventId"] for p in feed("live") if p["typeDescKey"] == "goal"]
+    late = scored[-1]
+    assert late not in (scored[0], plays[-1]), "the late play needs a goal before it and a play after it"
+    heading = "Stone puts Washington ahead"
+    server = {"lacks": {late}, "fail": False, "hold": False, "held": []}
+
+    def snapshot(route):
+        body = route.request.post_data_json or {}
+        if route.request.method != "POST" or body.get("p_game_id") != fx.GAMES["live"]:
+            return route.fallback()
+        if server["hold"]:
+            return server["held"].append(route)
+        headers = {"access-control-allow-origin": "*"}
+        if server["fail"]:
+            return route.fulfill(status=500, json={"message": "fixture"}, headers=headers)
+        result = fx.snapshot("live")
+        result["play_by_play"]["plays"] = [p for p in result["play_by_play"]["plays"] if p["eventId"] not in server["lacks"]]
+        route.fulfill(json=result, headers=headers)
+
+    view.context.route("**/rpc/nhl_game_snapshot", snapshot)
+    waiting = "It will open here if it arrives"
+    live = lambda t, shown: fx.path("live", f"?t={t}" + (f"&view={shown}" if shown != "timeline" else ""))
+
+    def press_refresh():
+        # It ignores a press while the last update is running.
+        view.page.locator("button[aria-label=Refresh][aria-disabled=false]").wait_for()
+        button("Refresh").evaluate("(e) => e.click()")
+
+    def refresh(**state):
+        server.update(state)
+        with view.page.expect_response("**/rpc/nhl_game_snapshot"):
+            press_refresh()
+
+    for shown in names:
+        server.update(lacks={late})
+        view.open(live(f"e{late}", shown), slider)
+        kept(f"e{late}", shown, f"a late play in {shown}", waiting)
+        if shown == "replay":
+            button("Next goal").focus()
+        else:
+            button("First goal").focus()
+        refresh(lacks=set())
+        chosen(f"e{late}", f"a late play opens in {shown}", "live")
+        want = "Next goal" if shown == "replay" else names[shown]
+        check(focused() == want, f"the late play moved the focus to {focused()}, not {want}")
+        refresh(lacks={late})
+        kept(f"e{late}", shown, f"a removed play in {shown}", waiting)
+        check(focused() == want, f"the removed play moved the focus to {focused()}, not {want}")
+        if shown == "replay":
+            view.shoot(view.page, "missing-live")
+            refresh(fail=True)
+            kept(f"e{late}", shown, "a failed update", "in the last available game data")
+            refresh(fail=False, lacks=set())
+            chosen(f"e{late}", "the play comes back", "live")
+            check(title().inner_text() == heading, f"the play that came back is {title().inner_text()}")
+        view.close()
+
+    # A play asked for while an update is on its way isn't called missing yet.
+    for shown in names:
+        server.update(lacks={late}, hold=False, held=[])
+        page = view.open(fx.path("live"), slider)
+        server.update(lacks=set(), hold=True)
+        press_refresh()
+        page.evaluate("(to) => { history.pushState(null, '', to); dispatchEvent(new PopStateEvent('popstate')) }", live(f"e{late}", shown))
+        page.get_by_role("status").filter(has_text="Looking for this play").wait_for()
+        check(page.get_by_role("alert").count() == 0 and query()["t"] == f"e{late}", f"{shown} calls a play missing before the update arrives")
+        check(button("Share this moment").count() == 0 and title().count() == 0, f"{shown} opens a play before the update arrives")
+        server.update(hold=False)
+        for route in server["held"]:
+            snapshot(route)
+        chosen(f"e{late}", f"the play opens in {shown} with the update", "live")
+        if shown == "replay":
+            check(title().inner_text() == heading, f"the update opened {title().inner_text()}")
+        view.close()
+
+    # Before the first play the views are off, so they can't take the focus.
+    seen = """(e) => new Promise((done) => new IntersectionObserver(([{ intersectionRatio }], watch) => {
+      watch.disconnect();
+      done(intersectionRatio > 0.9);
+    }).observe(e))"""
+    for choose in (True, False):
+        server.update(lacks=set(plays))
+        view.open(live("e9999", "replay"), lambda p: notice(waiting))
+        check(button("Replay").is_disabled(), "Replay is on without plays")
+        check(query() == {"t": "e9999", "view": "replay"}, f"an empty feed left ?{query()}")
+        button("Full timeline").focus()
+        if choose:
+            view.page.keyboard.press("Enter")
+            chosen(None, "Full timeline opens on an empty feed")
+            check(query() == {}, f"Full timeline left ?{query()} on an empty feed")
+            check(focused() == "Refresh", f"an empty feed left the focus on {focused()}, not Refresh")
+            check(button("Refresh").evaluate("(e) => e.matches(':focus-visible')"), "Refresh has the focus and no ring")
+            check(button("Refresh").evaluate(seen), "Refresh has the focus off the screen")
+            # Plays that arrive later leave it there.
+            refresh(lacks=set())
+            slider(view.page).wait_for()
+            check(focused() == "Refresh", f"the first plays moved the focus to {focused()}")
+        else:
+            # Plays arrive without the one asked for, so the notice and its focus stay.
+            refresh(lacks=set())
+            slider(view.page).wait_for()
+            kept("e9999", "replay", "the first plays", waiting)
+            check(focused() == "Full timeline", f"the first plays moved the focus to {focused()}")
+        view.close()
+
+
 # Viewport width and height, and the root font size, for a phone on its side,
 # a page zoomed far in, and a reader who has asked for larger text.
 CRAMPED = ((360, 844, 24), (320, 844, 32), (320, 256, 16), (568, 250, 16), (320, 256, 24), (320, 256, 32))
@@ -1080,7 +1292,7 @@ def commands(view):
     view.close()
 
 
-GROUPS = (probability, forecasts, shots, schedule, performance, maps, map_search, menu, commands)
+GROUPS = (probability, moments, forecasts, shots, schedule, performance, maps, map_search, menu, commands)
 
 
 def run(job):

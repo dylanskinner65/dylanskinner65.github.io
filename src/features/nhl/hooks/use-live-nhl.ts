@@ -231,6 +231,7 @@ export function useLiveNhl({
 	return {
 		firstId,
 		gameDate,
+		isGameFetching: gameQuery.isFetching,
 		gameSettled: !offline && !gameQuery.isError && !gameQuery.isFetching,
 		notFound,
 		waitingForLink,

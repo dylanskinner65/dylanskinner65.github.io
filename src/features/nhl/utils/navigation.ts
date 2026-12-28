@@ -5,6 +5,7 @@ import {
 	gamePath,
 	gameSearch,
 	isNhlDate,
+	type Moment,
 	nhlDate,
 	parseGameId,
 	parseMoment,
@@ -60,7 +61,8 @@ export function nhlRoute(
 	return {
 		params,
 		view,
-		eventId: parseMoment(params.get("t")),
+		// Null only when the link asks for no play.
+		eventId: parseMoment(params.get("t")) ?? (params.get("t") || null),
 		linked,
 		invalidDate,
 		selectedGameId: linked
@@ -109,7 +111,7 @@ export function nhlLinks(
 	function gameTarget(
 		game: Game,
 		nextView: GameView,
-		moment: number | undefined,
+		moment: Moment | undefined,
 	) {
 		return {
 			pathname: gamePath(game.game_id, game.away.abbrev, game.home.abbrev),
