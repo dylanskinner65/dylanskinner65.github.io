@@ -664,6 +664,9 @@ def moments(view):
     chosen(goals[0], "Next goal starts at the first")
     button("Next goal").click()
     chosen(goals[1], "Next goal goes to the second")
+    # The fixture has no lineup. That panel shrinks when its request fails, which
+    # can move the button out from under a click.
+    view.page.get_by_text("The lineup isn’t available for this play").wait_for()
     button("Share this moment").click()
     shared = view.page.evaluate("shared[0]").partition("dylanskinner.dev")[2]
     check(shared.endswith(f"?t={goals[1]}&view=replay"), f"the second goal shares {shared}")
