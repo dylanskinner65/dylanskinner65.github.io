@@ -66,14 +66,18 @@ export function gameSlug(away: string, home: string): string {
 
 export type GameView = "timeline" | "replay" | "shots";
 
+/** The play a link asks for. Text that isn't an event ID stays as written, so
+ * a damaged link can be reported instead of opening another play. */
+export type Moment = number | string;
+
 export function gameSearch(
 	view: GameView,
-	eventId: number | undefined,
+	moment: Moment | undefined,
 	current?: URLSearchParams,
 ) {
 	const params = new URLSearchParams(current);
-	if (eventId === undefined) params.delete("t");
-	else params.set("t", `e${eventId}`);
+	if (moment === undefined) params.delete("t");
+	else params.set("t", typeof moment === "number" ? `e${moment}` : moment);
 	if (view === "timeline") params.delete("view");
 	else params.set("view", view);
 	params.delete("hide");

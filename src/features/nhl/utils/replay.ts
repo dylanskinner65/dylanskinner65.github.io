@@ -1,16 +1,17 @@
 import type { Game, PlayEvent } from "@/features/nhl/types";
-import type { GameView } from "@/features/nhl/utils/links";
+import type { GameView, Moment } from "@/features/nhl/utils/links";
 import { playText } from "@/features/nhl/utils/play-feed";
 import { eventIndex, playChange } from "@/features/nhl/utils/timeline";
 
+/** A requested play that isn't in the feed is null in every view. Only a
+ * Replay opened without one starts somewhere of its own choosing. */
 export function momentIndex(
 	plays: PlayEvent[],
-	id: number | null,
+	id: Moment | null,
 	view: GameView,
 ) {
-	const pinned = eventIndex(plays, id);
-	if (pinned !== null || !plays.length) return pinned;
-	if (view !== "replay") return null;
+	if (id !== null) return eventIndex(plays, id);
+	if (view !== "replay" || !plays.length) return null;
 	return Math.max(
 		0,
 		plays.findIndex((play) => play.event_type === "GOAL"),

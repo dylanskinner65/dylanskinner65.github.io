@@ -5,7 +5,7 @@ Run these suites locally to check the site in Chrome and WebKit. They measure la
 | Command | Covers |
 |---|---|
 | `npm run test:figures` | `/dev/visualization`, every post in `posts.json`, and two posts without figures, for their wide maths, code and comparisons |
-| `npm run test:dashboard` | The Live NHL charts and schedule, the homepage map, the lab, the header's menu and the command palette, with the made-up data in `dashboard_fixture.py` |
+| `npm run test:dashboard` | The Live NHL charts and schedule, links to missing plays, the homepage map, the lab, the header's menu and the command palette, with the made-up data in `dashboard_fixture.py` |
 | `npm run test:navigation` | Section and figure links, Search, the blog list, slow and failed articles, and Back and Forward from each |
 
 They cover desktop and phones, light and dark, and reduced motion. The first two also cover zoom. None needs a key or reads real data. Outside localhost they only load Google Fonts.

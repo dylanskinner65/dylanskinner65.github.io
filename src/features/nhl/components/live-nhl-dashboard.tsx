@@ -26,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { GameSchedule } from "@/features/nhl/components/game-schedule";
+import { MissingPlay } from "@/features/nhl/components/missing-play";
 import { OnTheIce } from "@/features/nhl/components/on-the-ice";
 import { PlayFeed } from "@/features/nhl/components/play-feed";
 import { ArchivedForecasts, Pregame } from "@/features/nhl/components/pregame";
@@ -48,6 +49,7 @@ import {
 	type GameView,
 	gamePath,
 	isNhlDate,
+	type Moment,
 	NHL_SITE_URL,
 	nhlDate,
 } from "@/features/nhl/utils/links";
@@ -94,6 +96,7 @@ export function LiveNhlDashboard() {
 	const [expandedPeriods, setExpandedPeriods] = useState<
 		Record<number, boolean>
 	>({});
+	const views = useRef<HTMLFieldSetElement>(null);
 	const ice = useRef<HTMLDivElement>(null);
 	const [hovered, setHovered] = useState<{
 		gameId: number;
@@ -152,10 +155,22 @@ export function LiveNhlDashboard() {
 	const clickedIndex = momentIndex(plays, route.eventId, view);
 	const currentEvent =
 		clickedIndex === null ? undefined : plays[clickedIndex]?.eventId;
-	// A partial feed or a stale cache awaiting a refetch must not erase a
-	// shared event before it has had a chance to resolve.
+	// The link keeps a play that isn't in the feed until the reader chooses
+	// another. It can arrive late, or come back after a correction.
+	const missing =
+		!scheduleOnly &&
+		gameDetail !== undefined &&
+		route.eventId !== null &&
+		clickedIndex === null;
+	const request = `${selectedGameId} ${route.eventId}`;
+	// Cached plays can be behind, so wait for one answer before calling the play
+	// missing. Later polls keep that answer up instead of flickering.
+	const [checkedRequest, setCheckedRequest] = useState("");
+	if (missing && !data.isGameFetching && checkedRequest !== request)
+		setCheckedRequest(request);
 	const resolved =
 		plays.length > 0 &&
+		!missing &&
 		(gameSettled || currentEvent === (route.eventId ?? undefined));
 	useEffect(() => {
 		if (resolved && selectedGameId !== null)
@@ -182,18 +197,26 @@ export function LiveNhlDashboard() {
 			});
 		}
 	};
-	const setSelection = (index: number | null, nextView: GameView) => {
+	const openMoment = (moment: Moment | undefined, nextView: GameView) => {
 		if (!selectedGame) return;
 		setHovered(null);
-		const selected = index ?? momentIndex(plays, null, nextView);
-		const event = selected === null ? undefined : plays[selected];
-		if (event && expandedPeriods[event.period] === false)
-			setExpandedPeriods((prev) => ({ ...prev, [event.period]: true }));
-		navigate(links.gameTarget(selectedGame, nextView, event?.eventId), {
+		navigate(links.gameTarget(selectedGame, nextView, moment), {
 			replace: true,
 			preventScrollReset: true,
 			state: { ...links.state, mobileSchedule: false },
 		});
+	};
+	const setSelection = (index: number | null, nextView: GameView) => {
+		const selected = index ?? momentIndex(plays, null, nextView);
+		const event = selected === null ? undefined : plays[selected];
+		if (event && expandedPeriods[event.period] === false)
+			setExpandedPeriods((prev) => ({ ...prev, [event.period]: true }));
+		openMoment(event?.eventId, nextView);
+	};
+	// Changing the view isn't choosing another play.
+	const setView = (nextView: GameView) => {
+		if (missing && route.eventId !== null) openMoment(route.eventId, nextView);
+		else setSelection(clickedIndex, nextView);
 	};
 
 	const setClickedIndex = (index: number | null) => {
@@ -229,7 +252,8 @@ export function LiveNhlDashboard() {
 			scheduleRef.current?.contains(event.target)
 		)
 			return;
-		if (clickedIndex !== null && view !== "replay") setClickedIndex(null);
+		if ((clickedIndex !== null || missing) && view !== "replay")
+			setClickedIndex(null);
 		else if (!split && !waitingForLink) {
 			const { to, ...options } = openSchedule;
 			navigate(to, options);
@@ -466,6 +490,7 @@ export function LiveNhlDashboard() {
 				</h1>
 				{!scheduleOnly && !exception && !upcoming && (
 					<fieldset
+						ref={views}
 						disabled={!hasPlays}
 						className={cn(
 							"order-last flex w-full rounded-lg bg-muted p-1 @[41rem]/dashboard:order-none @[41rem]/dashboard:w-auto",
@@ -480,7 +505,7 @@ export function LiveNhlDashboard() {
 								key={option}
 								type="button"
 								aria-pressed={view === option && (hasPlays || isGameLoading)}
-								onClick={() => setSelection(clickedIndex, option)}
+								onClick={() => setView(option)}
 								className="min-h-11 flex-1 rounded-md px-2 sm:px-3 text-sm font-medium whitespace-nowrap text-muted-foreground enabled:hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-pressed:bg-card aria-pressed:text-foreground"
 							>
 								{option === "timeline"
@@ -638,6 +663,18 @@ export function LiveNhlDashboard() {
 									forecasts={forecasts}
 								/>
 							)}
+						{missing && selectedGame && !exception && !upcoming && (
+							<MissingPlay
+								checking={checkedRequest !== request}
+								stale={errorMsg !== null}
+								isGameLive={isGameLive}
+								plays={plays}
+								onSelectPlay={setClickedIndex}
+								onTimeline={() => setSelection(null, "timeline")}
+								returnFocus={views}
+								fallbackFocus={refreshRef}
+							/>
+						)}
 						{gameDetail && selectedGame && !exception && !upcoming && (
 							<Card
 								size="flush"
@@ -651,16 +688,18 @@ export function LiveNhlDashboard() {
 									activeIndex={activeIndex}
 									isGameLive={isGameLive}
 								/>
-								{view === "replay" && clickedIndex !== null && (
-									<Replay
-										key={`replay-${selectedGame.game_id}`}
-										game={selectedGame}
-										plays={plays}
-										index={clickedIndex}
-										activeIndex={activeIndex ?? clickedIndex}
-										onSelectPlay={setClickedIndex}
-									/>
-								)}
+								{view === "replay" &&
+									hasPlays &&
+									(missing || clickedIndex !== null) && (
+										<Replay
+											key={`replay-${selectedGame.game_id}`}
+											game={selectedGame}
+											plays={plays}
+											index={clickedIndex}
+											activeIndex={activeIndex}
+											onSelectPlay={setClickedIndex}
+										/>
+									)}
 								{view === "shots" && hasPlays && (
 									<ShotMap
 										game={selectedGame}

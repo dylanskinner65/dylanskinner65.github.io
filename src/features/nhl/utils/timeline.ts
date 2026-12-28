@@ -1,4 +1,5 @@
 import type { GameDetail, PlayEvent } from "@/features/nhl/types";
+import type { Moment } from "@/features/nhl/utils/links";
 import {
 	isResult,
 	periodLabel,
@@ -35,7 +36,7 @@ function formatChance(value: number) {
 	return `${percent}%`;
 }
 
-export function eventIndex(plays: PlayEvent[], id: number | null) {
+export function eventIndex(plays: PlayEvent[], id: Moment | null) {
 	if (id == null) return null;
 	const index = plays.findIndex((play) => play.eventId === id);
 	return index < 0 ? null : index;
