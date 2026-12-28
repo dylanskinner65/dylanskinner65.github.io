@@ -1,15 +1,24 @@
 import { useId, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { SplitBar } from "@/features/nhl/components/split-bar";
 import type { Game, Prediction } from "@/features/nhl/types";
-import { dateLabel, scheduleLabel } from "@/features/nhl/utils/dates";
 import {
+	dateLabel,
+	recordedTime,
+	scheduleLabel,
+} from "@/features/nhl/utils/dates";
+import {
+	comparisonStart,
 	type DailyForecast,
+	forecastModels,
 	forecastPlot,
 	forecastWindow,
 	matchesStart,
 } from "@/features/nhl/utils/forecasts";
-import { nhlDate } from "@/features/nhl/utils/links";
+import { nhlDate, performancePath } from "@/features/nhl/utils/links";
+import { knownVersion } from "@/features/nhl/utils/predictions";
+import { cn } from "@/lib/utils";
 import { Grid, Ticks } from "@/registry/visualization/axis";
 import { ink, pencil } from "@/registry/visualization/colors";
 import { Canvas, Drawing, Label } from "@/registry/visualization/drawing";
@@ -19,15 +28,6 @@ import {
 	plotFrame,
 } from "@/registry/visualization/scale";
 import { Scrubber } from "@/registry/visualization/scrubber";
-
-const originalStart = new Intl.DateTimeFormat("en-US", {
-	timeZone: "America/New_York",
-	month: "short",
-	day: "numeric",
-	year: "numeric",
-	hour: "numeric",
-	minute: "2-digit",
-});
 
 function percentage(value: number) {
 	return `${(100 * value).toFixed(1)}%`;
@@ -66,7 +66,156 @@ export function Chances({
 	);
 }
 
-/** One dot per forecast. The line breaks where a day has none. */
+/** When a forecast was made and by which model, with that model's scores. */
+export function Provenance({
+	model,
+	className,
+}: {
+	model: Prediction | DailyForecast;
+	className?: string;
+}) {
+	const at = recordedTime(model.predicted_at);
+	const version = knownVersion(model);
+	const stage =
+		"prediction_stage" in model && model.prediction_stage !== "in_game"
+			? model.prediction_stage
+			: undefined;
+	const kind =
+		stage === "closing" ? "Closing estimate" : stage ? "Estimate" : "Forecast";
+	return (
+		<div
+			className={cn(
+				"text-xs leading-relaxed text-muted-foreground @md:flex @md:items-end @md:justify-between @md:gap-4",
+				className,
+			)}
+		>
+			<div className="min-w-0">
+				<p>
+					{at ? (
+						<>
+							{kind} generated{" "}
+							<time dateTime={at.iso} className="whitespace-nowrap">
+								{at.text}
+							</time>
+						</>
+					) : (
+						`${kind} time not recorded`
+					)}
+				</p>
+				<p className="wrap-anywhere">
+					{version ? (
+						<>
+							Model{" "}
+							<code className="font-mono leading-none text-foreground">
+								{version}
+							</code>
+						</>
+					) : (
+						"Model version not recorded"
+					)}
+				</p>
+			</div>
+			{/* Asking here whether it has been scored would load every version's
+			    results on each game, so the performance page says. */}
+			{version ? (
+				<Link
+					to={performancePath(version, stage)}
+					className="inline-flex min-h-6 shrink-0 items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+				>
+					Check this model’s track record
+					<span className="sr-only"> ({version})</span>
+				</Link>
+			) : (
+				<p className="flex min-h-6 items-center">
+					Can’t be matched to a track record.
+				</p>
+			)}
+		</div>
+	);
+}
+
+/** A forecast's dot. Its shape names the model, and a cross has no version. */
+function Mark({
+	x,
+	y,
+	r,
+	shape,
+	on,
+}: {
+	x: number;
+	y: number;
+	r: number;
+	shape: number | null;
+	on?: boolean;
+}) {
+	const look = {
+		stroke: "currentColor",
+		strokeWidth: 2,
+		fill: on ? "currentColor" : "var(--card)",
+	};
+	if (shape === null)
+		return (
+			<path
+				d={`M${x - r} ${y - r}l${2 * r} ${2 * r}m0 ${-2 * r}l${-2 * r} ${2 * r}`}
+				stroke="currentColor"
+				strokeWidth={on ? 3 : 2}
+			/>
+		);
+	const kind = shape % 4;
+	if (kind === 0) return <circle cx={x} cy={y} r={r} {...look} />;
+	const w = r + 1;
+	return (
+		<path
+			d={
+				kind === 1
+					? `M${x} ${y - w}l${w} ${w}l${-w} ${w}l${-w} ${-w}z`
+					: kind === 2
+						? `M${x - r} ${y - r}h${2 * r}v${2 * r}h${-2 * r}z`
+						: `M${x} ${y - w}l${w} ${2 * r}h${-2 * w}z`
+			}
+			{...look}
+		/>
+	);
+}
+
+/** Names the models in the order they made these forecasts. */
+function ModelKey({ rows }: { rows: DailyForecast[] }) {
+	const { runs } = useMemo(() => forecastModels(rows), [rows]);
+	if (runs.length < 2) return null;
+	return (
+		<ul
+			aria-label="Models behind these forecasts"
+			className="mt-2 space-y-1 text-xs"
+		>
+			{runs.map(({ version, shape, first, last }) => (
+				<li key={first} className="flex items-center gap-2">
+					<svg
+						width="14"
+						height="14"
+						className="shrink-0 text-(--away)"
+						aria-hidden="true"
+					>
+						<Mark x={7} y={7} r={3.5} shape={shape} />
+					</svg>
+					<span className="min-w-0 wrap-anywhere">
+						{version ? (
+							<code className="font-mono">{version}</code>
+						) : (
+							"Version not recorded"
+						)}
+					</span>
+					<span className="ml-auto shrink-0 text-muted-foreground">
+						{scheduleLabel(first, false)}
+						{last !== first && ` – ${scheduleLabel(last, false)}`}
+					</span>
+				</li>
+			))}
+		</ul>
+	);
+}
+
+/** One mark per forecast. The line breaks where a day has none, and wherever
+ * the same recorded model didn't make both. */
 function DailyPlot({
 	frame,
 	rows,
@@ -81,9 +230,27 @@ function DailyPlot({
 }) {
 	const shade = useId();
 	const { points, segments, ticks } = useMemo(() => forecastPlot(rows), [rows]);
+	const versions = useMemo(() => forecastModels(rows).versions, [rows]);
 	const { top, bottom, x, y } = frame;
 	const value = new Map(ticks.map((tick) => [tick.y, tick.value]));
 	const heights = [...value.keys()];
+	const shape = (row: DailyForecast) => {
+		const version = knownVersion(row);
+		return version ? versions.indexOf(version) : null;
+	};
+	const radius = points.length <= 20 ? 3.5 : versions.length > 1 ? 2.5 : 1.5;
+	// A new model started somewhere between two forecasts. Name each change
+	// that has room. The key below the chart lists them all.
+	const changes: { at: number; label?: number }[] = [];
+	let free = -Infinity;
+	points.forEach((p, i) => {
+		if (!p.changed) return;
+		const at = (x(points[i - 1].x) + x(p.x)) / 2;
+		const label = Math.min(Math.max(at, 34), frame.width - 34);
+		const fits = label - 34 >= free;
+		if (fits) free = label + 34;
+		changes.push({ at, label: fits ? label : undefined });
+	});
 	return (
 		<Drawing
 			width={frame.width}
@@ -101,6 +268,16 @@ function DailyPlot({
 				formatY={(v) => `${value.get(v)}%`}
 				side="right"
 			/>
+			{changes.map(({ at, label }) => (
+				<g key={at}>
+					<path d={`M${at} ${top - 6}V${bottom}`} stroke={ink} />
+					{label !== undefined && (
+						<Label x={label} y={9} size={12} color={ink}>
+							New model
+						</Label>
+					)}
+				</g>
+			))}
 			<g className="text-(--away)">
 				<linearGradient
 					id={shade}
@@ -138,14 +315,13 @@ function DailyPlot({
 					strokeDasharray="3 3"
 				/>
 				{points.map((p, i) => (
-					<circle
+					<Mark
 						key={p.x}
-						cx={x(p.x)}
-						cy={y(p.y)}
-						r={i === index ? 5 : points.length > 20 ? 1.5 : 3.5}
-						strokeWidth="2"
-						stroke="currentColor"
-						fill={i === index ? "currentColor" : "var(--card)"}
+						x={x(p.x)}
+						y={y(p.y)}
+						r={i === index ? 5 : radius}
+						shape={shape(rows[i])}
+						on={i === index}
 					/>
 				))}
 			</g>
@@ -188,7 +364,8 @@ export function ForecastHistory({
 	const help = useId();
 	const week = useMemo(() => forecastWindow(rows, false), [rows]);
 	const visible = all ? rows : week;
-	const { points, segments } = useMemo(() => forecastPlot(visible), [visible]);
+	const { points } = useMemo(() => forecastPlot(visible), [visible]);
+	const changes = points.some((point) => point.changed);
 	const last = visible.length - 1;
 	const active = visible.findIndex(
 		(row) => row.forecast_date === (hover ?? selection),
@@ -201,7 +378,7 @@ export function ForecastHistory({
 		(row) => !matchesStart(row, game.start_time),
 	);
 	const original = differentStart
-		? originalStart.format(new Date(current.scheduled_start))
+		? recordedTime(current.scheduled_start)?.text
 		: null;
 	const day = scheduleLabel(current.forecast_date, false);
 	const headline = index === last ? estimate : undefined;
@@ -214,13 +391,16 @@ export function ForecastHistory({
 			: index !== last || differentStart || current.forecast_date !== nhlDate()
 				? `${day} forecast`
 				: "Win probability";
+	const version = knownVersion(current);
+	const start = comparisonStart(visible, index);
+	const first = visible[start ?? index];
 	const difference =
-		(current.away_win_probability - visible[0].away_win_probability) * 100;
+		(current.away_win_probability - first.away_win_probability) * 100;
 	const movement =
 		Math.abs(difference) < 0.05
 			? "0.0"
 			: `${difference > 0 ? "+" : ""}${difference.toFixed(1)}`;
-	const baseline = scheduleLabel(visible[0].forecast_date, false);
+	const baseline = scheduleLabel(first.forecast_date, false);
 
 	const nearest = (x: number) =>
 		points.reduce(
@@ -235,10 +415,11 @@ export function ForecastHistory({
 	return (
 		<section aria-label="Daily forecast">
 			<Chances game={game} model={headline ?? current} label={label} />
+			<Provenance model={headline ?? current} className="mt-2" />
 			{hasReschedule && (
 				<p className="mt-2 text-xs text-muted-foreground">
 					{original
-						? `The ${day} forecast used a different start time (${original} ET).`
+						? `The ${day} forecast used a different start time (${original}).`
 						: "Start times differ across these forecasts."}
 				</p>
 			)}
@@ -262,10 +443,22 @@ export function ForecastHistory({
 						{all ? "7 days" : "Show all"}
 					</Button>
 				)}
-				{last > 0 && (
+				{last > 0 && (start === null || (start === index && index > 0)) && (
+					<span className="text-right text-xs font-medium @md:text-sm">
+						{start === null ? "No comparison" : "Starting point"}{" "}
+						<span className="block text-xs font-normal text-muted-foreground @md:inline">
+							{start === null
+								? "version missing"
+								: points[index].changed
+									? "new model"
+									: "for this model"}
+						</span>
+					</span>
+				)}
+				{last > 0 && start !== null && (start < index || index === 0) && (
 					<span
 						className="text-right text-xs font-medium text-(--away) @md:text-sm"
-						title={`Change in percentage points since ${baseline}`}
+						title={`Change in percentage points since ${baseline}, same model`}
 					>
 						{away.abbrev} {movement} <span aria-hidden="true">pp</span>
 						<span className="sr-only">percentage points</span>{" "}
@@ -292,15 +485,17 @@ export function ForecastHistory({
 				<>
 					<p id={help} className="sr-only">
 						Use the arrow keys to move by forecast, Home for the first and End
-						for the latest. Change is measured from {baseline}.
+						for the latest. Change is measured only between forecasts in a row
+						from the same recorded model.
 					</p>
 					<div className="mt-1">
 						<Canvas>
 							{(width) => {
+								const band = changes ? 18 : 0;
 								const frame = plotFrame({
 									width,
-									height: width < 448 ? 140 : 156,
-									margin: { top: 12, right: 44, bottom: 32, left: 20 },
+									height: (width < 448 ? 140 : 156) + band,
+									margin: { top: 12 + band, right: 44, bottom: 32, left: 20 },
 									x: [0, 100],
 									y: [100, 0],
 								});
@@ -309,7 +504,7 @@ export function ForecastHistory({
 										name="Daily win probabilities"
 										count={visible.length}
 										index={index}
-										valueText={`${dateLabel(current.forecast_date)}, ${away.abbrev} ${percentage(current.away_win_probability)}, ${home.abbrev} ${percentage(current.home_win_probability)}${original ? `, forecast assumed a start of ${original} Eastern` : ""}`}
+										valueText={`${dateLabel(current.forecast_date)}, ${away.abbrev} ${percentage(current.away_win_probability)}, ${home.abbrev} ${percentage(current.home_win_probability)}, ${version ? `${points[index].changed ? "new model" : "model"} ${version}` : "model version not recorded"}${original ? `, forecast assumed a start of ${original}` : ""}`}
 										describedBy={help}
 										size={frame}
 										nearest={(point) => nearest(frame.x.invert(point.x))}
@@ -333,12 +528,27 @@ export function ForecastHistory({
 							}}
 						</Canvas>
 					</div>
-					{segments.length > 1 && (
+					<ModelKey rows={visible} />
+					{points.some((point) => point.gap) && (
 						<p className="mt-1 text-xs text-muted-foreground">
 							Gaps mark days without a forecast.
 						</p>
 					)}
+					{points.some((point) => point.split) && (
+						<p className="mt-1 text-xs text-muted-foreground">
+							Lines and changes only join forecasts from the same recorded
+							model.
+						</p>
+					)}
 				</>
+			)}
+			{/* The headline is the tracker's, so the daily one needs its own. It
+			    keeps its space while an earlier forecast is on show above. */}
+			{estimate && (
+				<Provenance
+					model={current}
+					className={cn("mt-3", !headline && "invisible")}
+				/>
 			)}
 		</section>
 	);

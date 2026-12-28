@@ -56,6 +56,23 @@ export function checkedTime(
 	};
 }
 
+const recorded = checkTime({
+	month: "short",
+	day: "numeric",
+	year: "numeric",
+});
+
+/** A stored instant with its date and zone, or null if it can't be read. */
+export function recordedTime(value: string | null) {
+	const at = Date.parse(value ?? "");
+	return Number.isFinite(at)
+		? {
+				iso: new Date(at).toISOString(),
+				text: `${recorded.format(at)} ET`,
+			}
+		: null;
+}
+
 export function nearbyDays(days: string[], day: string) {
 	return {
 		previous: days.filter((key) => key < day).at(-1),

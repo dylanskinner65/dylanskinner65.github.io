@@ -13,6 +13,8 @@ from urllib.parse import parse_qs, urlsplit
 
 HOST = "fixture.test"
 NOW = "2026-12-08T03:30:00Z"
+# Makes the newest forecasts. The performance results only cover "example".
+UNSCORED = "example-2+form1"
 AWAY = {"id": 15, "abbrev": "WSH", "name": "Washington Capitals"}
 HOME = {"id": 23, "abbrev": "VAN", "name": "Vancouver Canucks"}
 GAMES = {
@@ -157,7 +159,8 @@ def predictions(kind, feed):
 
 
 def forecasts(kind):
-    """Nine days with two missing, or one row for the finished games."""
+    """Ten days with two missing. The first has no version, and a model with no
+    scores yet makes the last two."""
     start = datetime.fromisoformat(STARTS[kind])
     last = min(start, datetime.fromisoformat(NOW)).date() - timedelta(days=0 if kind == "scheduled" else 1)
     values = [(9, 0.47), (8, 0.48), (7, 0.515), (6, 0.50), (5, 0.535), (2, 0.56), (1, 0.545), (0, 0.583)]
@@ -168,7 +171,7 @@ def forecasts(kind):
             "forecast_date": str(last - timedelta(days=ago)),
             "predicted_at": f"{last - timedelta(days=ago)}T12:00:00Z",
             "scheduled_start": STARTS[kind],
-            "model_version": "example",
+            "model_version": None if ago == 9 else UNSCORED if ago < 2 else "example",
             "away_win_probability": value,
             "home_win_probability": 1 - value,
             "feature_snapshot": {"home": team, "away": {**team, "wins": 17}},

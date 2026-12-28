@@ -5,7 +5,10 @@ import {
 	nhlDayBounds,
 	shiftNhlDate,
 } from "@/features/nhl/utils/links";
-import { usablePrediction } from "@/features/nhl/utils/predictions";
+import {
+	knownVersion,
+	usablePrediction,
+} from "@/features/nhl/utils/predictions";
 
 export interface TeamForm {
 	wins: number;
@@ -23,7 +26,7 @@ export interface DailyForecast {
 	forecast_date: string;
 	predicted_at: string;
 	scheduled_start: string;
-	model_version: string;
+	model_version: string | null;
 	home_win_probability: number;
 	away_win_probability: number;
 	feature_snapshot: { home?: TeamForm; away?: TeamForm } | null;
@@ -142,8 +145,51 @@ export function forecastWindow(rows: DailyForecast[], all: boolean) {
 	return rows.filter((row) => row.forecast_date >= start);
 }
 
+/** Whether one recorded version made both. A missing version matches nothing. */
+function sameModel(a: DailyForecast, b: DailyForecast) {
+	const version = knownVersion(a);
+	return version !== null && version === knownVersion(b);
+}
+
+/** The first of the unbroken run by one model that ends at `index`, or null
+ * if its version is missing. A change is only ever measured inside a run. */
+export function comparisonStart(rows: DailyForecast[], index: number) {
+	if (!knownVersion(rows[index])) return null;
+	let start = index;
+	while (start > 0 && sameModel(rows[start - 1], rows[start])) start--;
+	return start;
+}
+
+/** Who made the forecasts, in order. A version that comes back is listed
+ * again. `shape` counts the versions, and is null for a missing one. */
+export function forecastModels(rows: DailyForecast[]) {
+	const versions: string[] = [];
+	const runs: {
+		version: string | null;
+		shape: number | null;
+		first: string;
+		last: string;
+	}[] = [];
+	for (const row of rows) {
+		const version = knownVersion(row);
+		const run = runs.at(-1);
+		if (run && run.version === version) {
+			run.last = row.forecast_date;
+			continue;
+		}
+		if (version && !versions.includes(version)) versions.push(version);
+		runs.push({
+			version,
+			shape: version ? versions.indexOf(version) : null,
+			first: row.forecast_date,
+			last: row.forecast_date,
+		});
+	}
+	return { versions, runs };
+}
+
 // Space observations by calendar day (including DST), and start a new line
-// after a gap. The slider steps through observations only.
+// after a gap or another model. The slider steps through observations only.
 export function forecastPlot(rows: DailyForecast[]) {
 	const times = rows.map((row) => Date.parse(row.forecast_date));
 	const span = times[times.length - 1] - times[0];
@@ -161,10 +207,17 @@ export function forecastPlot(rows: DailyForecast[]) {
 		x: span ? (100 * (times[i] - times[0])) / span : 50,
 		y: y(value),
 		gap: i > 0 && times[i] - times[i - 1] > 86_400_000,
+		split: i > 0 && !sameModel(rows[i - 1], rows[i]),
+		// Only two recorded versions can show that the model changed.
+		changed:
+			i > 0 &&
+			!!knownVersion(rows[i - 1]) &&
+			!!knownVersion(rows[i]) &&
+			!sameModel(rows[i - 1], rows[i]),
 	}));
 	const segments: (typeof points)[] = [];
 	for (const point of points) {
-		if (!segments.length || point.gap) segments.push([]);
+		if (!segments.length || point.gap || point.split) segments.push([]);
 		segments[segments.length - 1].push(point);
 	}
 	return {

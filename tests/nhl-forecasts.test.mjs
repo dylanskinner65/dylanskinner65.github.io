@@ -4,6 +4,7 @@ import test from "node:test";
 import { createClient } from "@supabase/supabase-js";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router-dom";
 import { createServer } from "vite";
 
 const hook = registerHooks({
@@ -20,7 +21,9 @@ const { loadForecasts, loadGame } = await import(
 	"../src/features/nhl/api/games.ts"
 );
 const {
+	comparisonStart,
 	dailyForecasts,
+	forecastModels,
 	forecastPlot,
 	forecastWindow,
 	matchesStart,
@@ -30,6 +33,11 @@ const {
 	hasFullWindow,
 	rollingWins,
 } = await import("../src/features/nhl/utils/forecasts.ts");
+const { recordedTime } = await import("../src/features/nhl/utils/dates.ts");
+const { performancePath } = await import("../src/features/nhl/utils/links.ts");
+const { knownVersion } = await import(
+	"../src/features/nhl/utils/predictions.ts"
+);
 hook.deregister();
 
 const id = 2026020485;
@@ -130,6 +138,80 @@ test("the week is seven calendar days ending on the newest observation, with gap
 		ticks.map((t) => t.value),
 		[100, 50, 40],
 	);
+});
+
+test("lines and comparisons never cross to another or an unrecorded model", () => {
+	const by = (day, model_version) => ({ ...row(day), model_version });
+	const rows = dailyForecasts(
+		[
+			by(1, "a"),
+			by(2, "a"),
+			by(3, "b"),
+			by(4, "b"),
+			by(5, null),
+			by(6, " "),
+			by(7, "unknown"),
+			by(8, "b"),
+			by(9, "a"),
+			by(11, "a"),
+		],
+		id,
+	);
+	assert.equal(rows.length, 10, "a missing version keeps its forecast");
+	const { points, segments } = forecastPlot(rows);
+	assert.deepEqual(
+		segments.map((s) => s.length),
+		[2, 2, 1, 1, 1, 1, 1, 1],
+	);
+	// Only two recorded, different versions are called a change.
+	assert.deepEqual(
+		points.flatMap((p, i) => (p.changed ? [i] : [])),
+		[2, 8],
+	);
+	assert.equal(points[9].gap && !points[9].split, true);
+	assert.deepEqual(
+		rows.map((_, i) => comparisonStart(rows, i)),
+		[0, 0, 2, 2, null, null, null, 7, 8, 8],
+	);
+	// A version that returns is a new run with its old mark.
+	const { runs, versions } = forecastModels(rows);
+	assert.deepEqual(versions, ["a", "b"]);
+	assert.deepEqual(
+		runs.map((r) => [r.version, r.shape, r.first.slice(-2), r.last.slice(-2)]),
+		[
+			["a", 0, "01", "02"],
+			["b", 1, "03", "04"],
+			[null, null, "05", "07"],
+			["b", 1, "08", "08"],
+			["a", 0, "09", "11"],
+		],
+	);
+	// The range on show sets the baseline, not a forecast outside it.
+	const week = forecastWindow(rows, false);
+	assert.equal(comparisonStart(week, week.length - 1), week.length - 2);
+});
+
+test("a forecast's time has a date and zone, and its link the exact version", () => {
+	const shown = (at) => recordedTime(at)?.text.replace(/\s/g, " ");
+	assert.equal(shown("2026-12-08T10:36:12Z"), "Dec 8, 2026, 5:36 AM ET");
+	assert.equal(shown("2026-10-08T10:36:12+00:00"), "Oct 8, 2026, 6:36 AM ET");
+	assert.equal(shown("2026-12-08T03:30:00Z"), "Dec 7, 2026, 10:30 PM ET");
+	assert.equal(recordedTime(null), null);
+	assert.equal(recordedTime("soon"), null);
+	const version = "v1.0.0+form1";
+	assert.equal(knownVersion({ model_version: version }), version);
+	for (const model_version of [null, undefined, "", " ", "Unknown", "legacy"])
+		assert.equal(knownVersion({ model_version }), null);
+	const daily = new URL(performancePath(version), "https://fixture.test");
+	assert.equal(daily.searchParams.get("version"), version);
+	assert.equal(daily.searchParams.get("forecast_version"), version);
+	assert.equal(daily.hash, "#before-puck-drop");
+	const closing = new URL(
+		performancePath(version, "closing"),
+		"https://fixture.test",
+	);
+	assert.equal(closing.searchParams.get("checkpoint"), "closing");
+	assert.equal(closing.hash, "");
 });
 
 test("one point stays one point, and a stale prior week can still be expanded", () => {
@@ -368,15 +450,19 @@ test("a postponed game's old estimates cannot reappear in the headline or market
 	function render(data, pregame = old, odds = null) {
 		return renderToStaticMarkup(
 			createElement(
-				ThemeProvider,
+				MemoryRouter,
 				null,
-				createElement(Pregame, {
-					day: "2026-12-14",
-					game,
-					detail: { pregame, closing },
-					odds,
-					forecasts: { data },
-				}),
+				createElement(
+					ThemeProvider,
+					null,
+					createElement(Pregame, {
+						day: "2026-12-14",
+						game,
+						detail: { pregame, closing },
+						odds,
+						forecasts: { data },
+					}),
+				),
 			),
 		);
 	}
@@ -402,6 +488,44 @@ test("a postponed game's old estimates cannot reappear in the headline or market
 		);
 	}
 	assert.match(render([moved]), /Dec 1 forecast/);
+
+	// The headline and the daily forecast can come from different models, so
+	// each names its own time, version and report.
+	const text = (html) => html.replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
+	const morning = {
+		...moved,
+		forecast_date: "2026-12-14",
+		predicted_at: "2026-12-14T12:00:00Z",
+		scheduled_start: game.start_time,
+		model_version: "v1+form1",
+	};
+	const tracker = {
+		...old,
+		predicted_at: "2026-12-14T15:30:00Z",
+		model_version: "v1+form1stale",
+	};
+	const both = render([morning], tracker);
+	assert.match(
+		text(both),
+		/Estimate generated Dec 14, 2026, 10:30 AM ET ?Model v1\+form1stale/,
+	);
+	assert.match(
+		text(both),
+		/Forecast generated Dec 14, 2026, 7:00 AM ET ?Model v1\+form1Check/,
+	);
+	assert.match(
+		both,
+		/href="[^"]*version=v1%2Bform1stale[^"]*checkpoint=pregame"/,
+	);
+	assert.match(
+		both,
+		/href="[^"]*forecast_version=v1%2Bform1#before-puck-drop"/,
+	);
+	// A row with no version has nothing to link to.
+	const bare = render([{ ...morning, model_version: null }], null);
+	assert.match(text(bare), /Model version not recorded/);
+	assert.match(text(bare), /Can’t be matched to a track record/);
+	assert.doesNotMatch(bare, /live-nhl\/performance/);
 });
 
 test("a schedule delta reranks odds by Eastern day through the final result", async () => {

@@ -421,6 +421,22 @@ def forecasts(view):
     count = int(chart.el.get_attribute("aria-valuemax"))
     view.labels(chart.el.locator("svg"), "week")
     view.shoot(region, "forecast-week")
+    # The time, the model and the change follow the selected forecast.
+    said = lambda: re.sub(r"\s+", " ", region.inner_text())
+    old, new = "example", fx.UNSCORED
+    check("Dec 8, 2026, 7:00 AM ET" in said() and "since Dec 7" in said(), f"the latest forecast says {said()}")
+    check(chart.el.locator("svg text", has_text="New model").count() == 1, "the chart doesn't mark one new model")
+    # Reading through the forecasts must not move the chart under the pointer.
+    top = lambda: round(chart.el.bounding_box()["y"] - region.bounding_box()["y"])
+    level = top()
+    key = region.get_by_role("list", name="Models behind these forecasts").locator("code").all_inner_texts()
+    check(key == [old, new], f"the key names {key}")
+    chart.press("ArrowLeft")
+    check("Starting point new model" in said(), f"the first forecast by a new model says {said()}")
+    check(top() == level, f"the chart moves by {top() - level}px at a new model")
+    check(f"new model {new}" in chart.el.get_attribute("aria-valuetext"), "the slider doesn't say the model is new")
+    chart.press("ArrowLeft")
+    check("Dec 6, 2026, 7:00 AM ET" in said() and "since Dec 2" in said(), f"the last forecast by the old model says {said()}")
     chart.press("Home")
     check(chart.now == 1, "Home didn't go to the first forecast")
     chart.press("ArrowRight")
@@ -443,7 +459,43 @@ def forecasts(view):
     view.labels(chart.el.locator("svg"), "all forecasts")
     chart.press("ArrowLeft")
     view.shoot(region, "forecast-all")
+    level = top()
+    chart.press("Home")
+    check(top() == level, f"the chart moves by {top() - level}px without a version")
+    check("No comparison" in said() and "Model version not recorded" in said(), f"a forecast with no version says {said()}")
+    check(region.get_by_role("link").count() == 0, "a forecast with no version links to scores")
+    track_record(view, chart, region)
     view.close()
+
+
+def track_record(view, chart, region):
+    """Each forecast leads to its own model's scores, or to none."""
+    check, page = view.check, view.page
+    reports = [u for u in view.scripts if "performance" in u.rsplit("/", 1)[-1]]
+    check(not [u for u in reports if fx.HOST in u], "the game page loads every model's scores")
+    for key, version, scored in (("ArrowRight", "example", True), ("End", fx.UNSCORED, False)):
+        chart.press(key)
+        link = region.get_by_role("link", name="track record")
+        link.tap() if view.touch else link.click()
+        page.wait_for_url("**/live-nhl/performance?*")
+        report = page.get_by_role("region", name="Accuracy as game day approaches")
+        chosen = report.get_by_label("Forecast model version")
+        chosen.wait_for()
+        view.settle()
+        check(chosen.input_value() == version, f"the report shows {chosen.input_value()}, not {version}")
+        check(report.get_by_role("table").count() == (2 if scored else 0), f"{version} has {report.get_by_role('table').count()} tables")
+        empty = report.get_by_text(f"No scored games for {version} yet")
+        check(empty.count() == (not scored), f"the report is wrong about whether {version} has scores")
+        top = page.get_by_text("No scored games for this version")
+        check(top.count() == (not scored), f"the checkpoints are wrong about whether {version} has scores")
+        there = report.evaluate("(e) => [e.getBoundingClientRect().top, e.contains(document.activeElement)]")
+        check(0 <= there[0] < page.viewport_size["height"] / 2 and there[1], f"the link leaves the report at {there}")
+        view.shoot(report, f"track-record-{'scored' if scored else 'unscored'}")
+        page.go_back()
+        chart.el.wait_for()
+        view.settle()
+        if scored:
+            page.get_by_role("button", name="Show all daily forecasts").click()
 
 
 def shots(view):

@@ -44,6 +44,7 @@ function Results({ rows }: { rows: PerformanceRow[] }) {
 		selected,
 		trend,
 		invalid,
+		unscored,
 	} = selectResults(rows, params);
 
 	function changeFilter(changes: Record<string, string>) {
@@ -59,17 +60,29 @@ function Results({ rows }: { rows: PerformanceRow[] }) {
 		setParams(next);
 	}
 
+	// The report below has its own version, so leave that alone.
+	function showAvailable() {
+		const next = new URLSearchParams(params);
+		for (const key of ["version", "checkpoint", "month"]) next.delete(key);
+		setParams(next);
+	}
+
 	if (invalid)
 		return (
 			<Empty>
 				<EmptyHeader>
-					<EmptyTitle>Selection unavailable</EmptyTitle>
-					<EmptyDescription>
-						This link includes a version, month or checkpoint outside the
-						published results.
+					<EmptyTitle>
+						{unscored
+							? "No scored games for this version"
+							: "Selection unavailable"}
+					</EmptyTitle>
+					<EmptyDescription className="wrap-anywhere">
+						{unscored
+							? `The published checkpoint results don’t include ${version}. Results refresh nightly as games finish.`
+							: "This link includes a version, month or checkpoint outside the published results."}
 					</EmptyDescription>
 				</EmptyHeader>
-				<Button variant="outline" onClick={() => setParams({})}>
+				<Button variant="outline" onClick={showAvailable}>
 					Show available results
 				</Button>
 			</Empty>

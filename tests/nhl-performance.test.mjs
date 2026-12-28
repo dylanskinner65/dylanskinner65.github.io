@@ -244,6 +244,25 @@ test("recorded forecasts keep the calendar order, gaps, model versions and disti
 	assert.equal(selectForecasts([]).selected, undefined);
 });
 
+test("an unscored version is named and never swapped for another", () => {
+	const asked = selectForecasts(forecasts, "v2+form1", "7d");
+	assert.equal(asked.version, "v2+form1");
+	assert.equal(asked.unscored, true);
+	assert.equal(asked.selected, undefined);
+	assert.ok(asked.series.every((item) => !item.row));
+	assert.deepEqual(asked.versions, ["v1.10", "v1.9"]);
+	assert.equal(selectForecasts(forecasts).unscored, false);
+	assert.equal(selectForecasts(forecasts, "v1.9").unscored, false);
+	assert.equal(selectForecasts([]).unscored, false);
+
+	const checkpoints = select("version=v2%2Bform1&checkpoint=closing");
+	assert.equal(checkpoints.version, "v2+form1");
+	assert.equal(checkpoints.unscored && checkpoints.invalid, true);
+	assert.equal(checkpoints.selected, undefined);
+	assert.equal(select("version=v1.9").unscored, false);
+	assert.equal(select("month=2026-13").unscored, false);
+});
+
 test("daily matches outrank fallback labels, even with many pregame and closing pairs", () => {
 	const form = "v1.0.0+form1";
 	const stale = "v1.0.0+form1stale";

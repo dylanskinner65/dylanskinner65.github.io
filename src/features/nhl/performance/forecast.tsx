@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -88,13 +89,41 @@ function ForecastCalibration({
 }
 
 function ForecastResults({ rows }: { rows: ForecastRow[] }) {
-	const [requestedVersion, setVersion] = useState<string>();
+	const [params] = useSearchParams();
+	const [chosenVersion, setVersion] = useState<string>();
+	const requestedVersion =
+		chosenVersion ?? params.get("forecast_version") ?? undefined;
 	const [horizon, setHorizon] = useState<Horizon>();
-	const { versions, version, series, selected } = selectForecasts(
+	const { versions, version, series, selected, unscored } = selectForecasts(
 		rows,
 		requestedVersion,
 		horizon,
 	);
+	const versionSelect = (
+		<label className="grid w-full min-w-0 gap-1.5 text-sm sm:w-auto">
+			Forecast model version
+			<select
+				className={selectStyle}
+				value={version}
+				onChange={(event) => setVersion(event.target.value)}
+			>
+				{unscored && <option value={version}>{version} (no data)</option>}
+				{versions.map((v) => (
+					<option key={v}>{v}</option>
+				))}
+			</select>
+		</label>
+	);
+	if (unscored && versions.length)
+		return (
+			<div className="space-y-4">
+				<p className="max-w-[64ch] text-sm wrap-anywhere" role="status">
+					No scored games for {version} yet. A game counts once it finishes with
+					a recorded forecast and a matching scheduled start.
+				</p>
+				<div className="sm:w-fit">{versionSelect}</div>
+			</div>
+		);
 	if (!selected?.row)
 		return (
 			<p className="max-w-[64ch] text-sm text-muted-foreground" role="status">
@@ -130,18 +159,7 @@ function ForecastResults({ rows }: { rows: ForecastRow[] }) {
 						</p>
 					)}
 				</div>
-				<label className="grid w-full min-w-0 gap-1.5 text-sm sm:w-auto">
-					Forecast model version
-					<select
-						className={selectStyle}
-						value={version}
-						onChange={(event) => setVersion(event.target.value)}
-					>
-						{versions.map((v) => (
-							<option key={v}>{v}</option>
-						))}
-					</select>
-				</label>
+				{versionSelect}
 			</div>
 			<div className="grid gap-10 lg:grid-cols-[1.15fr_1fr] lg:gap-12">
 				<div className="min-w-0">
@@ -266,6 +284,7 @@ export function ForecastReport({
 		staleTime: 5 * 60_000,
 		retry: false,
 	});
+	const title = useRef<HTMLHeadingElement>(null);
 	// On direct links, the lazy route and the report above this anchor
 	// can both finish after the browser has tried to follow the fragment.
 	useEffect(() => {
@@ -275,6 +294,8 @@ export function ForecastReport({
 			window.location.hash === "#before-puck-drop"
 		) {
 			document.getElementById("before-puck-drop")?.scrollIntoView();
+			// Keep the next Tab with what the reader now sees.
+			title.current?.focus({ preventScroll: true });
 		}
 	}, [checkpointsPending, isPending]);
 	const missing =
@@ -288,7 +309,12 @@ export function ForecastReport({
 			aria-labelledby="forecast-title"
 		>
 			<div className="space-y-2">
-				<h2 id="forecast-title" className="text-2xl italic">
+				<h2
+					ref={title}
+					id="forecast-title"
+					tabIndex={-1}
+					className="text-2xl italic"
+				>
 					Accuracy as game day approaches
 				</h2>
 				<p className="max-w-[64ch] text-sm leading-relaxed">

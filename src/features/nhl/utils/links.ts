@@ -64,6 +64,21 @@ export function gameSlug(away: string, home: string): string {
 	return `${away}-${home}`.toLowerCase();
 }
 
+/**
+ * The track record of one exact version. The performance page has two reports,
+ * each with its own version, and says so if either hasn't scored this one.
+ * A daily forecast is scored by days before the game. The tracker's estimates
+ * are scored at a checkpoint.
+ */
+export function performancePath(
+	version: string,
+	checkpoint?: "pregame" | "closing",
+): string {
+	const params = new URLSearchParams({ version, forecast_version: version });
+	if (checkpoint) params.set("checkpoint", checkpoint);
+	return `/live-nhl/performance?${params}${checkpoint ? "" : "#before-puck-drop"}`;
+}
+
 export type GameView = "timeline" | "replay" | "shots";
 
 /** The play a link asks for. Text that isn't an event ID stays as written, so
