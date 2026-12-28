@@ -224,7 +224,7 @@ Gently rounded: 8px (`--radius`) is the base. Inputs and buttons use 6px, cards 
 
 ## Components
 
-System components live in two places: `src/components/ui/` (shadcn primitives with the house variants below) and `src/registry/` (house components: `Prose`, `RowList`, `PageHeader`, `Compare`, `CodeTabs`, `CopyButton`, `MarkdownText`, and the figure components under Figures below). Pages use these and choose a variant; they don't restyle them. [Enforcement](#enforcement) says what checks that, and [Adding a shared piece](#adding-a-shared-piece) says how to make a new one.
+System components live in two places: `src/components/ui/` (shadcn primitives with the house variants below) and `src/registry/` (house components: `Prose`, `RowList`, `PageHeader`, `Compare`, `Code`, `CodeTabs`, `CopyButton`, `SidewaysScroll`, `MarkdownText`, and the figure components under Figures below). Pages use these and choose a variant; they don't restyle them. [Enforcement](#enforcement) says what checks that, and [Adding a shared piece](#adding-a-shared-piece) says how to make a new one.
 
 ### Buttons
 - **Shape:** 6px radius, 36px tall (32px small, 40px large).
@@ -276,12 +276,13 @@ Hovering a row tints it with Wash and lights the related dots on the map. These 
 ### Prose (signature)
 Markdown posts with KaTeX maths:
 - Display equations are centred and scroll sideways on phones instead of overflowing.
+- Anything wide that scrolls inside the page goes in `SidewaysScroll`, as equations and code already do. While part of it is hidden, it is a tab stop with a spoken name, and a bar in its bottom padding marks each edge with more behind it. The bar never sits behind the text. Once it all fits, it has none of these. Don't use a bare `overflow-x-auto`: Safari's keyboard can't reach it.
 - All maths, inline and display, uses the text colour, like a textbook. Maths is never periwinkle.
 - The indicator function is `\indicator`, a double-struck 1: `$\indicator_{B_i}(x)$`. Never write it as `\mathbb{I}`, `\mathbf{1}` or a plain `I`; those stay ordinary letters and numbers for everything else. It takes subscripts, superscripts and accents, and matches the size and colour of the maths around it, including an outer `\textcolor`.
 - House notation lives in `src/registry/rehype-math.ts`. A new Markdown renderer uses `rehypeMath`, not `rehype-katex`, so the macros work everywhere.
-- Code blocks use mono at 0.85em on Wash.
+- Code blocks use `Code`: mono at 0.85rem on the card. Its colours are in `src/registry/syntax-theme.ts`, and every one reaches 4.5:1 in both themes.
 - A long docstring can start folded with `:::code-tabs{docstring="fold"}`. The copy button still copies it.
-- Comparisons use the `flush` card. Interactive figures sit on the page between two rules; see Figures.
+- Comparisons use the `flush` card. A − or + marks each side as well as the card's tint: on the heading over code, on each item in a list. Headings are in ink. Interactive figures sit on the page between two rules; see Figures.
 - The thesis callout uses a periwinkle left rule.
 
 ### Figures (signature)
@@ -436,7 +437,7 @@ Each part of the system is checked in the cheapest place that can see it. A dash
 | **Type and labels** | Sizes off the scale or under 12px, all-caps, raw SVG `<text>`, `foreignObject` | – | Maths labels in figures and words in the main NHL charts are at least 12px and stay inside. Maths labels are painted beside their marks, zoomed too | Whether the words are clear and there are few enough of them |
 | **Space and surfaces** | Raw `px`, `rem` or `em` spacing, shadows, blur | – | At normal zoom, the page is never wider than the screen | Hierarchy, balance, a row or a card |
 | **Components** | A restyled `Card`, `CardTitle`, `Badge` or `Button`, a filled button made by hand, a second version of a shared primitive | A button that looks like an outline `Button`, a local component with a shared one's name | – | Whether it needs a variant, a new piece or neither |
-| **Focus and keyboard** | A one-off focus ring, `focus:` for `focus-visible:`, a slider made by hand | A focus outline removed with nothing in its place | Every figure with controls is operated, and every post by keyboard and by pointer. Section and figure links, Search and the blog list keep the scroll and the focus together, on Back and Forward too | Focus order, and what a screen reader says |
+| **Focus and keyboard** | A one-off focus ring, `focus:` for `focus-visible:`, a slider made by hand | A focus outline removed with nothing in its place | Every figure with controls is operated, and every post by keyboard and by pointer. Section and figure links, Search and the blog list keep the scroll and the focus together, on Back and Forward too. Wide maths and code can be reached and scrolled by keyboard, and add no tab stop when they fit | Focus order, and what a screen reader says |
 | **Touch** | A figure control under 44px | Any other button or select under 32px | Figure controls are at least 44px tall. In Chrome, a swipe past a plot doesn't change it | How it feels on a real phone |
 | **Motion** | One-off keyframes, movement on hover, loops that ignore reduced motion, animation libraries, a 3D view kept by hand, a context that shares motion between figures | `element.animate()` | With reduced motion, no CSS animation runs in a figure. A drawing that turns stops for reduced motion, off screen and in a background tab, and never moves another | Whether the motion explains anything |
 | **Maths and data** | KaTeX imported directly | – | The numbers each post's checks expect | The formula, the derivation, the source and the caption |

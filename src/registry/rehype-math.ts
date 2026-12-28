@@ -68,3 +68,16 @@ export function rehypeMath() {
 		});
 	};
 }
+
+/** Renames each display equation, so that Prose can render it as a component. */
+export function rehypeDisplayMath() {
+	return (tree: Tree) => {
+		visit(tree, "element", (node) => {
+			const { className } = node.properties;
+			if (Array.isArray(className) && className.includes("katex-display")) {
+				node.tagName = "math-display";
+				return SKIP;
+			}
+		});
+	};
+}

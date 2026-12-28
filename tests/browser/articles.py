@@ -13,12 +13,14 @@ from PIL import Image
 from playwright.sync_api import TimeoutError
 
 from figures import (
+    BLOCKS,
     CONTROLS,
     FRAMES,
     LABELS,
     MODES,
     OVER,
     POSTS,
+    WIDE,
     Checks,
     Hand,
     at,
@@ -28,6 +30,7 @@ from figures import (
     rotation,
     settle,
     shoot,
+    sideways,
     sketches,
     steady,
     swipe,
@@ -165,6 +168,7 @@ class Post:
                 self.figure(n).screenshot(
                     path=str(Path(self.shots) / f"{self.slug}-fig{n}-changed-{self.mode}-{self.name}.png")
                 )
+        sideways(self.page, self.check)
         if not self.zoomed:
             sketches(self.page, self.check)
         used(self.page, self.check, self.touch, self.count)
@@ -1155,6 +1159,10 @@ def convex(browser, name, base, mode, shots):
     post = Post(browser, name, base, mode, shots, "convex-linear-opt-cvxpy")
     check = post.check
     post.start({1: 9, 2: 9, 3: 8, 5: 9, 6: 9, 7: 5, 8: 9})
+    if mode in ("phone", "small-phone"):
+        # Seven at 390px. post.end() reaches both ends of each from the keyboard.
+        wide = [tag for _, tag in post.page.evaluate(WIDE, BLOCKS) if tag == "pre"]
+        check(len(wide) >= 7, f"only {len(wide)} of the wide code blocks were found")
 
     for route in ["Direct", "Through C"]:
         post.tap(post.button(1, f"Send one unit · {route}"))
