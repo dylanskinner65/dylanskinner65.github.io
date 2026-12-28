@@ -36,6 +36,17 @@ ACTIVE = """() => {
 }"""
 
 
+# The address of the link after the focus, or null when nothing has focus or a
+# field or button comes first.
+NEXT = """() => {
+  const from = document.activeElement;
+  if (from === document.body) return null;
+  const next = [...document.querySelectorAll('a[href], button, input, [tabindex="0"]')].find(
+    (el) => from.compareDocumentPosition(el) & 4 && !el.disabled && el.tabIndex >= 0 && el.offsetParent);
+  return next.getAttribute('href');
+}"""
+
+
 # Every place the page is drawn at from the next click on.
 TRAVEL = """() => {
   addEventListener('click', () => {
@@ -126,8 +137,23 @@ class Reader:
         self.check(now["text"] == "Python Example" and now["seen"], f"{when} has focus on {now}")
 
     def shoot(self, what):
-        if self.shots:
-            self.page.screenshot(path=str(Path(self.shots) / f"{self.file}-{what}.png"))
+        """Save what the reader sees, without moving them.
+
+        WebKit loads a stylesheet for each screenshot. It then scrolls back to
+        the fragment in the address and drops the focus, so take that out of
+        the address for the moment.
+        """
+        if not self.shots:
+            return
+        place = "[scrollY, document.activeElement === window.shotFrom]"
+        self.page.evaluate("window.shotFrom = document.activeElement")
+        y = self.page.evaluate("scrollY")
+        url = self.page.evaluate("location.href")
+        self.page.evaluate("history.replaceState(history.state, '', location.pathname + location.search)")
+        self.page.screenshot(path=str(Path(self.shots) / f"{self.file}-{what}.png"))
+        self.page.evaluate("(url) => history.replaceState(history.state, '', url)", url)
+        now = self.page.evaluate(place)
+        self.check(now == [y, True], f"the {what} screenshot moved the page from {y} to {now}")
 
 
 def section(r):
@@ -185,16 +211,26 @@ def slow(r):
 
     def hold(leave=link):
         """Go to the article with its text held back. Returns how to let it through."""
-        waiting = []
+        waiting, held = [], True
+
+        def keep(route):
+            if held:
+                waiting.append(route)
+            else:
+                route.continue_()
+
         go = leave()
-        page.route(ARTICLE, waiting.append)
+        page.route(ARTICLE, keep)
         go()
         page.get_by_text("Loading article").wait_for(state="attached", timeout=60000)
 
         def release():
-            page.unroute(ARTICLE)
+            # Removing the route first would let these through by itself.
+            nonlocal held
+            held = False
             for route in waiting:
                 route.continue_()
+            page.unroute(ARTICLE)
 
         return release
 
@@ -328,6 +364,34 @@ def search(r):
     check(page.evaluate("scrollY") == 40, f"typing scrolled to {page.evaluate('scrollY')}")
 
 
+def suggested(r):
+    """A suggested search replaces the one that found nothing, and Back returns to it."""
+    page, check = r.page, r.check
+    links = "nav[aria-label='Suggested searches'] a"
+    r.open("/search?q=zzqxv", links)
+    link = page.locator(links).nth(1)
+    href, name = link.get_attribute("href"), link.inner_text()
+    y = r.follow(link, "main li a")
+    check(page.url == r.base + href, f"the suggestion opened {page.url}")
+    check(page.get_by_role("searchbox").input_value() == name, f"the field doesn't say {name}")
+    now = r.active()
+    check(now["y"] == 0 and now["seen"], f"the suggested search has focus on {now}")
+    check(page.locator("main [role=status]").evaluate("el => el === document.activeElement"), f"focus is on {now}")
+    first = page.locator("main li a").first.get_attribute("href")
+    now = r.tab()
+    check(now["href"] == first and now["seen"], f"Tab after a suggestion went to {now}, not {first}")
+
+    row = page.locator("main li a").nth(3)
+    result = row.get_attribute("href")
+    at = r.follow(row, "article h1")
+    r.back("main li a")
+    r.returned(at, result, "Back to the suggested search")
+    r.back(links)
+    check(page.get_by_role("searchbox").input_value() == "zzqxv", "Back lost the query that found nothing")
+    r.returned(y, href, "Back to the suggestions")
+    r.shoot("back")
+
+
 def again(r):
     """Choosing the page that is already open starts it from the top."""
     page, check = r.page, r.check
@@ -356,9 +420,12 @@ def again(r):
         now = r.active()
         check(now["y"] == 0, f"{what} starts at {now['y']}")
         check(now["seen"] or now["tag"] == "BODY", f"{what} has focus on {now}")
-        # Focus left on the old row would show only now.
+        # Focus left on the old row would show only now. On a narrow screen the
+        # next link can be below the fold.
+        following = page.evaluate(NEXT)
         now = r.tab()
-        check(now["y"] < 200 and now["seen"], f"Tab in {what} went to {now}")
+        near = now["href"] == following if following else now["y"] < 200
+        check(near and now["seen"], f"Tab in {what} went to {now}, not {following}")
 
     r.open("/search?q=learning", "main li a")
     page.locator("main li a").last.focus()
@@ -424,6 +491,9 @@ def archive(r):
     href, following = row.get_attribute("href"), rows.nth(9).get_attribute("href")
     y = r.follow(row, "article h1")
     check(page.evaluate("scrollY") == 0, "a post doesn't open at its title")
+    # The next link can be below the fold on a narrow screen.
+    now = r.tab()
+    check(now["tag"] == "A" and now["seen"], f"Tab in a new post went to {now}")
     r.back("main li a")
     r.returned(y, href, "Back")
     r.shoot("back")
@@ -500,7 +570,7 @@ def wider(r):
     page.set_viewport_size(size)
 
 
-TRIPS = (section, slow, figure, search, again, archive, latest, wider)
+TRIPS = (section, slow, figure, search, suggested, again, archive, latest, wider)
 
 
 def run(job):

@@ -83,21 +83,31 @@ const HOLD = 2000;
 let stop = () => {};
 /** Starts the current move again, while what it needs hasn't loaded. */
 let retry: (() => void) | null = null;
-/** Where the current move left the scroll and the focus. */
+/** Where the current move left the scroll and the focus, and the page's height
+ * at the time. */
 let left = Number.NaN;
+let height = 0;
 let held: Element | null = null;
 
-/** Whether something other than a move, or a page getting shorter, scrolled. */
+function noteScroll() {
+	left = window.scrollY;
+	height = document.documentElement.scrollHeight;
+}
+
+/**
+ * Whether the reader has scrolled, rather than a move or the page itself. A
+ * figure that is drawn again can make the page shorter for a moment, which
+ * pulls the scroll up and leaves it there once the page has grown back.
+ */
 function hasScrolled() {
-	const { scrollY, innerHeight } = window;
-	const end = document.documentElement.scrollHeight - innerHeight;
-	const shortened = scrollY < left && scrollY >= end - 1;
-	return Math.abs(scrollY - left) > 1 && !shortened;
+	const pulledUp =
+		window.scrollY < left && document.documentElement.scrollHeight !== height;
+	return Math.abs(window.scrollY - left) > 1 && !pulledUp;
 }
 
 function onScroll() {
 	if (hasScrolled()) stopMoving();
-	else left = window.scrollY;
+	else noteScroll();
 }
 
 function finish() {
@@ -112,8 +122,10 @@ export function stopMoving() {
 	finish();
 }
 
+const isWaiting = () => retry !== null;
+
 /** True while a move waits for content, when the position isn't the reader's. */
-export const isMoving = () => retry !== null && !hasScrolled();
+export const isMoving = () => isWaiting() && !hasScrolled();
 
 /**
  * An article's text can arrive long after a move stopped watching for it, or
@@ -170,7 +182,7 @@ function move(place: () => number, again: () => void) {
 			window.clearTimeout(timer);
 			timer = window.setTimeout(end, hold);
 		}
-		left = window.scrollY;
+		noteScroll();
 		cancelAnimationFrame(frame);
 		if (!hold) return;
 		// A smooth scroll is still on its way. Note where it stops.
@@ -180,7 +192,7 @@ function move(place: () => number, again: () => void) {
 		const rest = () => {
 			// A smooth scroll can take a few frames to set off.
 			same = window.scrollY === left ? same + 1 : 0;
-			left = window.scrollY;
+			noteScroll();
 			if (same < 5) {
 				frame = requestAnimationFrame(rest);
 				return;
@@ -203,7 +215,7 @@ function move(place: () => number, again: () => void) {
 	timer = window.setTimeout(end, WAIT);
 	run();
 	observer.observe(document.body);
-	if (retry)
+	if (isWaiting())
 		mutations.observe(document.body, { childList: true, subtree: true });
 }
 
@@ -221,8 +233,9 @@ export function moveToTop() {
 /**
  * The search box closes after the page has changed. It then gives the focus
  * back to what had it before, which can be far down a page that is still the
- * same. Wait for that and not for a key, since any key can be pressed while
- * the box fades out. Focus on something the reader can see is left alone.
+ * same. A key pressed while the box fades out doesn't end the wait, but once
+ * it has gone, a key means the reader is moving the focus. Focus on something
+ * the reader can see is left alone.
  */
 function fixReturnedFocus() {
 	const closing = document.querySelector("[role=dialog]");
@@ -248,12 +261,17 @@ function fixReturnedFocus() {
 			else focusVisible("", false);
 		});
 	};
+	const pressed = () => {
+		if (!closing?.isConnected) end();
+	};
 	const end = () => {
 		document.removeEventListener("focusin", focused);
+		document.removeEventListener("keydown", pressed, true);
 		cancelAnimationFrame(frame);
 	};
 	stop = end;
 	document.addEventListener("focusin", focused);
+	document.addEventListener("keydown", pressed, true);
 }
 
 /** Scrolls to a fragment and focuses it, so the next Tab continues from there. */
