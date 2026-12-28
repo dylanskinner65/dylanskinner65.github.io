@@ -1,5 +1,5 @@
 import { Menu, Search } from "lucide-react";
-import { Suspense } from "react";
+import { type FocusEvent, Suspense } from "react";
 import { Outlet, Link as RouterLink, useLocation } from "react-router-dom";
 import {
 	CommandPalette,
@@ -70,6 +70,16 @@ function useIsActive() {
 	const { pathname } = useLocation();
 	return (to: string) =>
 		pathname === to || (to !== "/" && pathname.startsWith(`${to}/`));
+}
+
+/**
+ * Radix doesn't scroll when it wraps the focus from the last stop to the first.
+ * A press is left alone, as moving the link under it would lose the click.
+ */
+function showFocused({ target }: FocusEvent<HTMLElement>) {
+	if (target.matches(":focus-visible")) {
+		target.scrollIntoView({ block: "nearest" });
+	}
 }
 
 export function MainLayout() {
@@ -168,36 +178,46 @@ export function MainLayout() {
 									<Menu />
 								</Button>
 							</SheetTrigger>
-							<SheetContent side="right" className="w-64 max-w-11/12">
-								<SheetHeader className="shrink-0 pr-14">
-									<SheetTitle className="font-serif text-xl italic">
-										Dylan Skinner
-									</SheetTitle>
-								</SheetHeader>
-								<nav className="flex min-h-0 flex-col gap-1 overflow-y-auto overscroll-contain px-4 py-1">
-									{NAV.map((item) => (
-										<SheetClose key={item.to} asChild>
-											<Button
-												asChild
-												variant={isActive(item.to) ? "secondary" : "ghost"}
-												className="justify-start"
-											>
-												<RouterLink
-													to={item.to}
-													aria-current={isActive(item.to) ? "page" : undefined}
+							<SheetContent
+								side="right"
+								className="w-64 max-w-11/12"
+								onFocus={showFocused}
+							>
+								{/* The title scrolls with the links, so that both fit on a short
+								    screen. The scroll padding keeps a focused link clear of Close. */}
+								<div className="flex min-h-0 scroll-pt-15 scroll-pb-4 flex-col gap-4 overflow-y-auto overscroll-contain pb-4">
+									<SheetHeader className="pr-14">
+										<SheetTitle className="font-serif text-xl italic">
+											Dylan Skinner
+										</SheetTitle>
+									</SheetHeader>
+									<nav className="flex flex-col gap-1 px-4">
+										{NAV.map((item) => (
+											<SheetClose key={item.to} asChild>
+												<Button
+													asChild
+													variant={isActive(item.to) ? "secondary" : "ghost"}
+													className="justify-start"
 												>
-													{item.label}
-													{item.live && <LiveDot />}
-												</RouterLink>
-											</Button>
-										</SheetClose>
-									))}
-									<Button asChild variant="ghost" className="justify-start">
-										<a href={RESUME} target="_blank" rel="noreferrer">
-											Resume
-										</a>
-									</Button>
-								</nav>
+													<RouterLink
+														to={item.to}
+														aria-current={
+															isActive(item.to) ? "page" : undefined
+														}
+													>
+														{item.label}
+														{item.live && <LiveDot />}
+													</RouterLink>
+												</Button>
+											</SheetClose>
+										))}
+										<Button asChild variant="ghost" className="justify-start">
+											<a href={RESUME} target="_blank" rel="noreferrer">
+												Resume
+											</a>
+										</Button>
+									</nav>
+								</div>
 							</SheetContent>
 						</Sheet>
 					</div>

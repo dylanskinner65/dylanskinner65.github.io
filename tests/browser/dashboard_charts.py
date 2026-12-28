@@ -555,7 +555,7 @@ def maps(view):
 
 # Viewport width and height, and the root font size, for a phone on its side,
 # a page zoomed far in, and a reader who has asked for larger text.
-CRAMPED = ((360, 844, 24), (320, 844, 32), (320, 256, 16), (568, 250, 16), (320, 256, 24))
+CRAMPED = ((360, 844, 24), (320, 844, 32), (320, 256, 16), (568, 250, 16), (320, 256, 24), (320, 256, 32))
 # What the focus is on, how much of it is inside the screen and every box that
 # clips it, and whether it is really the thing painted there.
 FOCUSED = """() => {
@@ -567,9 +567,12 @@ FOCUSED = """() => {
     [left, top, right, bottom] = [Math.max(left, c.left), Math.max(top, c.top), Math.min(right, c.right), Math.min(bottom, c.bottom)];
   }
   const hit = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+  // Close stays put while the links scroll, so it could cover one.
+  const close = document.querySelector('[role=dialog] [aria-label=Close]')?.getBoundingClientRect();
+  const covered = close && el.ariaLabel !== 'Close' && b.left < close.right && b.right > close.left && b.top < close.bottom - 0.5 && b.bottom > close.top;
   return {
     name: el.ariaLabel ?? el.textContent.trim(), size: [b.width, b.height],
-    seen: b.left >= left - 0.5 && b.top >= top - 0.5 && b.right <= right + 0.5 && b.bottom <= bottom + 0.5 && el.contains(hit),
+    seen: b.left >= left - 0.5 && b.top >= top - 0.5 && b.right <= right + 0.5 && b.bottom <= bottom + 0.5 && el.contains(hit) && !covered,
   };
 }"""
 
@@ -584,6 +587,11 @@ def menu(view):
     links = ["Index", "Blog", "Projects", "Talks", "Live NHL", "Resume"]
     press = lambda el: el.tap() if view.touch else el.click()
 
+    def resized():
+        """Buttons take a moment to change size with the text."""
+        view.settle()
+        page.wait_for_function("() => !document.querySelector('header').getAnimations({ subtree: true }).length")
+
     def restored():
         """The focus comes back in a timer, just after the menu has gone."""
         try:
@@ -596,7 +604,7 @@ def menu(view):
         at = f"at {width}x{height} with {text}px text"
         page.set_viewport_size({"width": width, "height": height})
         page.evaluate("(px) => { document.documentElement.style.fontSize = px + 'px'; scrollTo(0, 0) }", text)
-        view.settle()
+        resized()
         outside = page.locator("header :is(a, button)").evaluate_all("""(all) => all.filter((el) => {
           const b = el.getBoundingClientRect();
           return b.width && (b.left < 0 || b.right > innerWidth);
@@ -611,10 +619,12 @@ def menu(view):
         page.wait_for_function("(el) => !el.getAnimations().length", arg=dialog.element_handle())
         box = dialog.bounding_box()
         check(box["x"] >= 0 and box["x"] + box["width"] <= width + 0.5, f"the menu leaves the screen {at}")
-        for want in ["Close", *links]:
+        # Radix moves the focus between the last stop and the first itself, so
+        # go round twice.
+        for lap, want in [(n, name) for n in (1, 2) for name in ("Close", *links)]:
             now = page.evaluate(FOCUSED)
-            check(now["name"] == want, f"the focus is on {now['name']}, not {want}, {at}")
-            check(now["seen"], f"{want} has the focus out of sight {at}")
+            check(now["name"] == want, f"the focus is on {now['name']}, not {want}, on lap {lap} {at}")
+            check(now["seen"], f"{want} has the focus out of sight on lap {lap} {at}")
             if want == "Close":
                 check(min(now["size"]) >= 44, f"Close is {now['size']}px {at}")
             page.keyboard.press("Tab")
@@ -635,7 +645,7 @@ def menu(view):
         check(restored(), f"Close lost the focus {at}")
     page.evaluate("document.documentElement.style.fontSize = ''")
     page.set_viewport_size({"width": 1280, "height": 844})
-    view.settle()
+    resized()
     check(not opener.is_visible(), "the desktop header has a menu button")
     rows = page.locator("header :is(a, button):visible").evaluate_all(
         "(all) => all.map((el) => { const b = el.getBoundingClientRect(); return b.y + b.height / 2 })")

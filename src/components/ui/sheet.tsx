@@ -75,16 +75,19 @@ function SheetContent({
 			>
 				{children}
 				{showCloseButton && (
-					<SheetPrimitive.Close asChild>
-						<Button
-							variant="ghost"
-							size="icon-lg"
-							className="absolute top-2 right-2 size-11"
-							aria-label="Close"
-						>
-							<XIcon />
-						</Button>
-					</SheetPrimitive.Close>
+					// Opaque, as the content can scroll underneath.
+					<div className="absolute top-2 right-2 rounded-md bg-inherit">
+						<SheetPrimitive.Close asChild>
+							<Button
+								variant="ghost"
+								size="icon-lg"
+								className="size-11"
+								aria-label="Close"
+							>
+								<XIcon />
+							</Button>
+						</SheetPrimitive.Close>
+					</div>
 				)}
 			</SheetPrimitive.Content>
 		</SheetPortal>
