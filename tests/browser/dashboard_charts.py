@@ -2,15 +2,15 @@
 # requires-python = ">=3.11"
 # dependencies = ["pillow==13.0.0", "playwright==1.66.1"]
 # ///
-"""Checks the Live NHL charts and the writing map in real browsers.
+"""Checks the Live NHL charts, the writing map and the command palette in real browsers.
 
     uv run tests/browser/dashboard_charts.py
 
 It builds the site against a made-up API host, serves the build, and answers
 every API call from dashboard_fixture.py, so it needs no keys and writes
 nothing. It covers completed, overtime, live and scheduled games, forecasts,
-the shot map, calibration, the homepage map and the lab, in Chrome and WebKit,
-on desktop, on phones and zoomed.
+the shot map, calibration, the homepage map, the lab and the command palette,
+in Chrome and WebKit, on desktop, on phones and zoomed.
 
   --browser chrome     run one browser
   --url URL            use a server for a build with the same API host
@@ -552,7 +552,129 @@ def maps(view):
         view.close()
 
 
-GROUPS = (probability, forecasts, shots, performance, maps)
+def commands(view):
+    """The palette answers to Ctrl or Command K and its named commands only."""
+    check = view.check
+    view.browser_zoom()
+    # Record copies instead of touching the real clipboard.
+    view.context.add_init_script("""(() => {
+      window.copied = [];
+      const writeText = async (text) => { window.copied.push(text); };
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText } });
+    })()""")
+    # Here, as a Live NHL page has no use for KaTeX and so shows if the palette loads it.
+    page = view.open("/live-nhl/performance", lambda p: p.locator("figure svg[role=img]").first)
+    page.on("dialog", lambda dialog: dialog.accept())
+    press = page.keyboard.press
+    palette = page.get_by_role("dialog", name="Command palette")
+    menu = page.get_by_role("dialog", name="Dylan Skinner")
+    themes = page.get_by_role("menu")
+    field = palette.get_by_role("combobox")
+    search = page.get_by_role("button", name="Search", exact=True)
+    state = "() => [document.documentElement.dataset.theme, window.copied]"
+    first = page.evaluate(state)[0]
+
+    def tap(target):
+        target.tap() if view.touch else target.click()
+
+    def letters(where):
+        # One at a time, as a second T would undo the first.
+        for key in ("e", "t", "E", "T"):
+            press(key)
+            view.settle()
+            got = page.evaluate(state)
+            check(got == [first, []], f"{key} {where} left {got}")
+
+    def closed(layer, opener, what):
+        layer.wait_for(state="detached")
+        view.settle()
+        check(opener.evaluate("(e) => e === document.activeElement"), f"{what} doesn't give focus back")
+
+    letters("on the page")
+    theme = page.get_by_role("button", name="Theme", exact=True)
+    layers = [(theme, themes, "the theme menu")]
+    if page.viewport_size["width"] < 1280:
+        layers.append((page.get_by_role("button", name="Open menu"), menu, "the site menu"))
+    for opener, layer, name in layers:
+        opener.focus()
+        press("Enter")
+        layer.wait_for()
+        letters(f"in {name}")
+        press("Control+k")
+        page.wait_for_timeout(300)
+        check(palette.count() == 0 and layer.is_visible(), f"Ctrl K reaches past {name}")
+        press("Escape")
+        closed(layer, opener, name)
+
+    for keys in ("Control+k", "Meta+k"):
+        search.focus()
+        press(keys)
+        palette.wait_for()
+        view.settle()
+        check(field.evaluate("(e) => e === document.activeElement"), f"{keys} doesn't focus the field")
+        letters("in the palette")
+        check(field.input_value() == "etET", f"the palette's field holds {field.input_value()!r}")
+        press(keys)
+        closed(palette, search, f"{keys} again")
+
+    # Every key the palette shows has to work.
+    tap(search)
+    palette.wait_for()
+    hints = palette.locator("[data-slot=kbd]").all_text_contents()
+    check(set(hints) == {"↑", "↓", "↵", "Esc"}, f"the palette shows keys {hints}")
+
+    # A title's maths is plain text, which the header can show without KaTeX.
+    field.fill("feature")
+    hit = palette.get_by_role("option", name="Feature Selection Using L¹ Regularization and Stepwise Feature Removal")
+    hit.wait_for()
+    titles = palette.get_by_role("option").all_text_contents()
+    check(not [t for t in titles if re.search(r"[$\\^{}]", t)], f"raw maths in {titles}")
+    end = hit.locator("span").first.evaluate("""(e) => {
+      const range = document.createRange(), at = e.textContent.indexOf('¹');
+      range.setStart(e.firstChild, at);
+      range.setEnd(e.firstChild, at + 1);
+      return e.getBoundingClientRect().right - range.getBoundingClientRect().right;
+    }""")
+    check(end > 20, f"L¹ ends {end:.0f}px before its title is cut off")
+    check(not [u for u in view.scripts if "katex" in u.lower()], "the palette loads KaTeX")
+    page.wait_for_timeout(300)
+    view.shoot(page, "palette")
+    press("Escape")
+    closed(palette, search, "Escape")
+
+    # The two commands still work by name, with the keyboard and by pointer.
+    dark = first == "dark"
+    for name, want in (
+        ("Copy email", [first, ["DylanSkinner65@gmail.com"]]),
+        (f"Toggle {'light' if dark else 'dark'} mode", ["light" if dark else "dark", ["DylanSkinner65@gmail.com"]]),
+    ):
+        search.focus()
+        press("Control+k")
+        field.fill(name)
+        action = palette.get_by_role("option", name=name, exact=True)
+        action.wait_for()
+        # A search result or "Search everything" comes first.
+        for _ in range(12):
+            if action.get_attribute("aria-selected") == "true":
+                break
+            press("ArrowDown")
+            view.settle()
+        press("Enter")
+        closed(palette, search, name)
+        got = page.evaluate(state)
+        check(got == want, f"{name} by keyboard left {got}")
+    tap(search)
+    tap(palette.get_by_role("option", name=f"Toggle {'dark' if dark else 'light'} mode", exact=True))
+    closed(palette, search, "Toggle by pointer")
+    tap(search)
+    tap(palette.get_by_role("option", name="Copy email", exact=True))
+    closed(palette, search, "Copy email by pointer")
+    got = page.evaluate(state)
+    check(got == [first, ["DylanSkinner65@gmail.com"] * 2], f"the commands by pointer left {got}")
+    view.close()
+
+
+GROUPS = (probability, forecasts, shots, performance, maps, commands)
 
 
 def run(job):
