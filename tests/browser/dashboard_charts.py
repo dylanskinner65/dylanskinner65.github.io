@@ -9,8 +9,8 @@
 It builds the site against a made-up API host, serves the build, and answers
 every API call from dashboard_fixture.py, so it needs no keys and writes
 nothing. It covers completed, overtime, live and scheduled games, forecasts,
-the shot map, calibration, the homepage map and the lab, in Chrome and WebKit,
-on desktop, on phones and zoomed.
+the shot map, calibration, the homepage map, the lab and the header's menu, in
+Chrome and WebKit, on desktop, on phones and zoomed.
 
   --browser chrome     run one browser
   --url URL            use a server for a build with the same API host
@@ -31,7 +31,7 @@ from pathlib import Path
 
 import dashboard_fixture as fx
 from figures import Checks, Hand, launch, ready, report, steady, stopped, workers
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import TimeoutError, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
 PORT = 5655
@@ -82,6 +82,7 @@ class View:
 
     def __init__(self, browser, name, base, mode, shots, group):
         self.width, self.touch, theme, self.zoom, motion = MODES[mode]
+        self.still = motion == "reduce"
         self.browser, self.mode, self.base, self.shots = name, mode, base, shots
         self.check = Checks(f"{name} {mode} {group}", shots)
         self.size = {"width": self.width, "height": 844}
@@ -552,7 +553,107 @@ def maps(view):
         view.close()
 
 
-GROUPS = (probability, forecasts, shots, performance, maps)
+# Viewport width and height, and the root font size, for a phone on its side,
+# a page zoomed far in, and a reader who has asked for larger text.
+CRAMPED = ((360, 844, 24), (320, 844, 32), (320, 256, 16), (568, 250, 16), (320, 256, 24), (320, 256, 32))
+# What the focus is on, how much of it is inside the screen and every box that
+# clips it, and whether it is really the thing painted there.
+FOCUSED = """() => {
+  const el = document.activeElement, b = el.getBoundingClientRect();
+  let [left, top, right, bottom] = [0, 0, innerWidth, innerHeight];
+  for (let up = el.parentElement; up; up = up.parentElement) {
+    if (getComputedStyle(up).overflowY === 'visible') continue;
+    const c = up.getBoundingClientRect();
+    [left, top, right, bottom] = [Math.max(left, c.left), Math.max(top, c.top), Math.min(right, c.right), Math.min(bottom, c.bottom)];
+  }
+  const hit = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+  // Close stays put while the links scroll, so it could cover one.
+  const close = document.querySelector('[role=dialog] [aria-label=Close]')?.getBoundingClientRect();
+  const covered = close && el.ariaLabel !== 'Close' && b.left < close.right && b.right > close.left && b.top < close.bottom - 0.5 && b.bottom > close.top;
+  return {
+    name: el.ariaLabel ?? el.textContent.trim(), size: [b.width, b.height],
+    seen: b.left >= left - 0.5 && b.top >= top - 0.5 && b.right <= right + 0.5 && b.bottom <= bottom + 0.5 && el.contains(hit) && !covered,
+  };
+}"""
+
+
+def menu(view):
+    """The header's menu, on screens where it once ran off the edge."""
+    check = view.check
+    view.browser_zoom()
+    page = view.open("/blog", lambda p: p.get_by_role("heading", level=1))
+    opener = page.get_by_role("button", name="Open menu")
+    dialog = page.get_by_role("dialog", name="Dylan Skinner")
+    links = ["Index", "Blog", "Projects", "Talks", "Live NHL", "Resume"]
+    press = lambda el: el.tap() if view.touch else el.click()
+
+    def resized():
+        """Buttons take a moment to change size with the text."""
+        view.settle()
+        page.wait_for_function("() => !document.querySelector('header').getAnimations({ subtree: true }).length")
+
+    def restored():
+        """The focus comes back in a timer, just after the menu has gone."""
+        try:
+            page.wait_for_function("(el) => el === document.activeElement", arg=opener.element_handle(), timeout=1000)
+            return True
+        except TimeoutError:
+            return False
+
+    for width, height, text in CRAMPED:
+        at = f"at {width}x{height} with {text}px text"
+        page.set_viewport_size({"width": width, "height": height})
+        page.evaluate("(px) => { document.documentElement.style.fontSize = px + 'px'; scrollTo(0, 0) }", text)
+        resized()
+        outside = page.locator("header :is(a, button)").evaluate_all("""(all) => all.filter((el) => {
+          const b = el.getBoundingClientRect();
+          return b.width && (b.left < 0 || b.right > innerWidth);
+        }).map((el) => el.ariaLabel ?? el.textContent)""")
+        check(not outside, f"{outside} leave the header {at}")
+        if outside:
+            continue
+        press(opener)
+        dialog.wait_for()
+        moving = dialog.evaluate("(el) => el.getAnimations().length")
+        check(not (moving and view.still), f"the menu slides in with reduced motion {at}")
+        page.wait_for_function("(el) => !el.getAnimations().length", arg=dialog.element_handle())
+        box = dialog.bounding_box()
+        check(box["x"] >= 0 and box["x"] + box["width"] <= width + 0.5, f"the menu leaves the screen {at}")
+        # Radix moves the focus between the last stop and the first itself, so
+        # go round twice.
+        for lap, want in [(n, name) for n in (1, 2) for name in ("Close", *links)]:
+            now = page.evaluate(FOCUSED)
+            check(now["name"] == want, f"the focus is on {now['name']}, not {want}, on lap {lap} {at}")
+            check(now["seen"], f"{want} has the focus out of sight on lap {lap} {at}")
+            if want == "Close":
+                check(min(now["size"]) >= 44, f"Close is {now['size']}px {at}")
+            page.keyboard.press("Tab")
+            view.settle()
+        check(page.evaluate(FOCUSED)["name"] == "Close", f"Tab left the menu {at}")
+        page.keyboard.press("Shift+Tab")
+        view.settle()
+        now = page.evaluate(FOCUSED)
+        check(now["name"] == "Resume" and now["seen"], f"Shift+Tab reached {now} {at}")
+        if view.shots:
+            page.screenshot(path=f"{view.shots}/menu-{width}x{height}-{text}px-{view.mode}-{view.browser}.png")
+        page.keyboard.press("Escape")
+        dialog.wait_for(state="detached")
+        check(restored(), f"Escape lost the focus {at}")
+        press(opener)
+        press(dialog.get_by_role("button", name="Close"))
+        dialog.wait_for(state="detached")
+        check(restored(), f"Close lost the focus {at}")
+    page.evaluate("document.documentElement.style.fontSize = ''")
+    page.set_viewport_size({"width": 1280, "height": 844})
+    resized()
+    check(not opener.is_visible(), "the desktop header has a menu button")
+    rows = page.locator("header :is(a, button):visible").evaluate_all(
+        "(all) => all.map((el) => { const b = el.getBoundingClientRect(); return b.y + b.height / 2 })")
+    check(len(rows) == 9 and max(rows) - min(rows) < 4, f"the desktop header is on several rows, {rows}")
+    view.close()
+
+
+GROUPS = (probability, forecasts, shots, performance, maps, menu)
 
 
 def run(job):
