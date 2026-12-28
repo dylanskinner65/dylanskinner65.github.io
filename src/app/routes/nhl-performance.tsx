@@ -44,6 +44,7 @@ function Results({ rows }: { rows: PerformanceRow[] }) {
 		selected,
 		trend,
 		invalid,
+		unscored,
 	} = selectResults(rows, params);
 
 	function changeFilter(changes: Record<string, string>) {
@@ -59,17 +60,29 @@ function Results({ rows }: { rows: PerformanceRow[] }) {
 		setParams(next);
 	}
 
+	// The report below has its own version, so leave that alone.
+	function showAvailable() {
+		const next = new URLSearchParams(params);
+		for (const key of ["version", "checkpoint", "month"]) next.delete(key);
+		setParams(next);
+	}
+
 	if (invalid)
 		return (
 			<Empty>
 				<EmptyHeader>
-					<EmptyTitle>Selection unavailable</EmptyTitle>
-					<EmptyDescription>
-						This link includes a version, month or checkpoint outside the
-						published results.
+					<EmptyTitle>
+						{unscored
+							? "No checkpoint results for this version"
+							: "Selection unavailable"}
+					</EmptyTitle>
+					<EmptyDescription className="wrap-anywhere">
+						{unscored
+							? `This report has no published results for ${version}. The game-day report below counts games separately.`
+							: "This link includes a version, month or checkpoint outside the published results."}
 					</EmptyDescription>
 				</EmptyHeader>
-				<Button variant="outline" onClick={() => setParams({})}>
+				<Button variant="outline" onClick={showAvailable}>
 					Show available results
 				</Button>
 			</Empty>
@@ -155,9 +168,9 @@ function Results({ rows }: { rows: PerformanceRow[] }) {
 				<Empty>
 					<EmptyHeader>
 						<EmptyTitle>No eligible games</EmptyTitle>
-						<EmptyDescription>
-							No verified predictions match this selection. Try another
-							checkpoint, month or model version.
+						<EmptyDescription className="wrap-anywhere">
+							No verified predictions from {version} match this checkpoint and
+							month. Try another checkpoint, month or model version.
 						</EmptyDescription>
 					</EmptyHeader>
 					{firstAvailable && (
@@ -202,6 +215,8 @@ function CheckpointReport({
 	query: UseQueryResult<PerformanceRow[]>;
 }) {
 	const { data, isPending, isError, refetch, isFetching, error } = query;
+	const [params] = useSearchParams();
+	const asked = params.get("version")?.trim();
 	if (isPending)
 		return (
 			<div className="space-y-4" aria-busy="true">
@@ -249,8 +264,10 @@ function CheckpointReport({
 				) : (
 					<Empty>
 						<EmptyHeader>
-							<EmptyTitle>No verified results yet</EmptyTitle>
+							<EmptyTitle>No checkpoint results yet</EmptyTitle>
 							<EmptyDescription>
+								{asked &&
+									`This report has nothing for ${asked} or any other version. `}
 								Results appear after the nightly update finds a finished game
 								with a verified live prediction.
 							</EmptyDescription>

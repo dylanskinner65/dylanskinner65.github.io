@@ -43,6 +43,18 @@ export function selectOdds(rows: GameOdds[], detail?: GameDetail) {
 	);
 }
 
+// Rows from before versions were tracked. None of these names one model, so
+// two of them never show that the same model made both forecasts.
+const UNNAMED = /^(unknown|unversioned|legacy|none|null|undefined|n\/?a)?$/i;
+
+/** The exact version recorded with a forecast, or null if none was. */
+export function knownVersion(row: Pick<Prediction, "model_version">) {
+	const version = row.model_version;
+	return typeof version === "string" && !UNNAMED.test(version.trim())
+		? version
+		: null;
+}
+
 export function usablePrediction(
 	row: Pick<
 		Prediction,
@@ -55,7 +67,7 @@ export function usablePrediction(
 	const { home_win_probability: home, away_win_probability: away } = row;
 	return (
 		(row.prediction_source == null || row.prediction_source === "live") &&
-		!/mock|placeholder|fallback|backfill/i.test(row.model_version) &&
+		!/mock|placeholder|fallback|backfill/i.test(row.model_version ?? "") &&
 		[home, away].every(
 			(prob) => Number.isFinite(prob) && prob >= 0 && prob <= 1,
 		) &&

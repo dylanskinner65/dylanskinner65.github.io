@@ -3,6 +3,8 @@ import { Card } from "@/components/ui/card";
 import {
 	Chances,
 	ForecastHistory,
+	ModelKey,
+	Provenance,
 } from "@/features/nhl/components/forecast-history";
 import { PregameComparison } from "@/features/nhl/components/scoreboard";
 import { TeamLogo } from "@/features/nhl/components/team-logo";
@@ -225,15 +227,19 @@ export function Pregame({
 				<ForecastHistory rows={rows} game={game} estimate={estimate} />
 			) : (
 				estimate && (
-					<Chances
-						game={game}
-						model={estimate}
-						label={
-							estimate.prediction_stage === "closing"
-								? "Closing estimate"
-								: "Pregame estimate"
-						}
-					/>
+					<>
+						<Chances
+							game={game}
+							model={estimate}
+							label={
+								estimate.prediction_stage === "closing"
+									? "Closing estimate"
+									: "Pregame estimate"
+							}
+						/>
+						<Provenance model={estimate} className="mt-2" />
+						<ModelKey rows={[]} estimate={estimate} />
+					</>
 				)
 			)}
 			{latest &&

@@ -52,7 +52,8 @@ export interface Prediction {
 	event_id?: number | null;
 	prediction_source?: string | null;
 	odds_id?: number | null;
-	model_version: string;
+	/** Older rows can be missing it. Read it through `knownVersion`. */
+	model_version: string | null;
 }
 
 export interface PlayEvent {

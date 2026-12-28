@@ -8,11 +8,15 @@ are invented. Nothing here talks to a database.
 import json
 import math
 import random
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qs, urlsplit
 
 HOST = "fixture.test"
 NOW = "2026-12-08T03:30:00Z"
+# Makes the newest forecasts. The performance results only cover "example".
+UNSCORED = "example-2+form1"
+# Each has scores in only one of the two performance reports.
+CHECKPOINTS_ONLY, DAILY_ONLY = "checkpoints-only", "daily-only"
 AWAY = {"id": 15, "abbrev": "WSH", "name": "Washington Capitals"}
 HOME = {"id": 23, "abbrev": "VAN", "name": "Vancouver Canucks"}
 GAMES = {
@@ -157,7 +161,9 @@ def predictions(kind, feed):
 
 
 def forecasts(kind):
-    """Nine days with two missing, or one row for the finished games."""
+    """Ten days with two missing. The first has no version, and a model with no
+    scores yet makes the last two. The first two had an earlier start. One row
+    writes the start with another offset."""
     start = datetime.fromisoformat(STARTS[kind])
     last = min(start, datetime.fromisoformat(NOW)).date() - timedelta(days=0 if kind == "scheduled" else 1)
     values = [(9, 0.47), (8, 0.48), (7, 0.515), (6, 0.50), (5, 0.535), (2, 0.56), (1, 0.545), (0, 0.583)]
@@ -167,8 +173,8 @@ def forecasts(kind):
             "game_id": GAMES[kind],
             "forecast_date": str(last - timedelta(days=ago)),
             "predicted_at": f"{last - timedelta(days=ago)}T12:00:00Z",
-            "scheduled_start": STARTS[kind],
-            "model_version": "example",
+            "scheduled_start": (start - timedelta(days=1)).isoformat() if ago > 7 and kind == "scheduled" else start.astimezone(timezone(timedelta(hours=-5))).isoformat() if ago == 6 else STARTS[kind],
+            "model_version": None if ago == 9 else UNSCORED if ago < 2 else "example",
             "away_win_probability": value,
             "home_win_probability": 1 - value,
             "feature_snapshot": {"home": team, "away": {**team, "wins": 17}},
@@ -267,7 +273,7 @@ def performance():
                     "calibration": calibration(sizes),
                 }
             )
-    return rows
+    return rows + [r | {"model_version": CHECKPOINTS_ONLY} for r in rows if r["month"] == "all"]
 
 
 def horizons():
@@ -290,7 +296,9 @@ def horizons():
                 "paired_closing_calibration": calibration(half) if paired else None,
             }
         )
-    return rows
+    alone = {"paired_model": None, "paired_closing": None, "paired_model_calibration": None, "paired_closing_calibration": None}
+    # The page doesn't know this horizon yet, so it has nothing to show for it.
+    return rows + [rows[4] | alone | {"model_version": DAILY_ONLY}, rows[4] | alone | {"model_version": CHECKPOINTS_ONLY, "horizon": "2d"}]
 
 
 def answer(route):

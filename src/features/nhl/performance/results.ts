@@ -106,6 +106,8 @@ export function selectResults(rows: PerformanceRow[], params: URLSearchParams) {
 		checkpoint,
 		month,
 		months,
+		/** The link names a version with no published results. */
+		unscored: !!params.get("version")?.trim() && !versions.includes(version),
 		invalid:
 			!versions.includes(version) ||
 			(params.has("checkpoint") &&
@@ -261,10 +263,9 @@ export function selectForecasts(
 	horizon?: Horizon,
 ) {
 	const versions = forecastVersions(rows);
-	const version =
-		requestedVersion && versions.includes(requestedVersion)
-			? requestedVersion
-			: versions[0];
+	// Only a reader who hasn't asked for a version gets the default. Another
+	// version's scores must never stand in for the one they asked for.
+	const version = requestedVersion || versions[0];
 	const series = horizons.map(({ id, label }) => ({
 		id,
 		label,
@@ -276,7 +277,13 @@ export function selectForecasts(
 		series.find((item) => item.id === horizon && item.row) ??
 		series.find((item) => item.row?.paired_model && item.id !== "closing") ??
 		series.find((item) => item.row);
-	return { versions, version, series, selected };
+	return {
+		versions,
+		version,
+		series,
+		selected,
+		unscored: !!version && !versions.includes(version),
+	};
 }
 
 function knownHorizon(value: string): value is Horizon {

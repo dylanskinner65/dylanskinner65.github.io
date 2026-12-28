@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -88,165 +89,196 @@ function ForecastCalibration({
 }
 
 function ForecastResults({ rows }: { rows: ForecastRow[] }) {
-	const [requestedVersion, setVersion] = useState<string>();
+	const [params] = useSearchParams();
+	const { hash } = useLocation();
+	const navigate = useNavigate();
+	const requestedVersion = params.get("forecast_version") ?? undefined;
 	const [horizon, setHorizon] = useState<Horizon>();
-	const { versions, version, series, selected } = selectForecasts(
+	const { versions, version, series, selected, unscored } = selectForecasts(
 		rows,
 		requestedVersion,
 		horizon,
 	);
-	if (!selected?.row)
+	// The address holds the choice, so a reload, a shared link and Back all keep
+	// it. setSearchParams would drop the fragment that leads to this report.
+	function choose(next: string) {
+		const search = new URLSearchParams(params);
+		search.set("forecast_version", next);
+		navigate({ search: search.toString(), hash });
+	}
+	const versionSelect = versions.length > 0 && (
+		<label className="grid w-full min-w-0 gap-1.5 text-sm sm:w-auto">
+			Forecast model version
+			<select
+				className={selectStyle}
+				value={version}
+				onChange={(event) => choose(event.target.value)}
+			>
+				{unscored && (
+					<option value={version}>{version} (not in this report)</option>
+				)}
+				{versions.map((v) => (
+					<option key={v}>{v}</option>
+				))}
+			</select>
+		</label>
+	);
+	if (!version)
 		return (
 			<p className="max-w-[64ch] text-sm text-muted-foreground" role="status">
 				No verified forecasts to score yet. Results appear as games finish with
 				a recorded forecast and a matching scheduled start.
 			</p>
 		);
-	const { row, label } = selected;
+	const row = selected?.row;
+	const label = selected?.label ?? "";
 	return (
 		<>
 			<div className="flex flex-wrap items-end justify-between gap-4">
-				<div className="space-y-2">
-					<p className="max-w-[64ch] text-sm leading-relaxed">
-						Choose a forecast to compare it with closing on the same games. I
-						count days by Eastern calendar date and include all recorded months
-						for the version selected here.
-					</p>
-					{row.updated_at && (
-						<p className="text-xs text-muted-foreground">
-							Forecast history updated{" "}
-							<time dateTime={row.updated_at} className="font-mono">
-								{new Date(row.updated_at).toLocaleString("en-US", {
-									timeZone: "UTC",
-									month: "short",
-									day: "numeric",
-									year: "numeric",
-									hour: "2-digit",
-									minute: "2-digit",
-									hourCycle: "h23",
-								})}
-							</time>{" "}
-							UTC
-						</p>
-					)}
-				</div>
-				<label className="grid w-full min-w-0 gap-1.5 text-sm sm:w-auto">
-					Forecast model version
-					<select
-						className={selectStyle}
-						value={version}
-						onChange={(event) => setVersion(event.target.value)}
-					>
-						{versions.map((v) => (
-							<option key={v}>{v}</option>
-						))}
-					</select>
-				</label>
-			</div>
-			<div className="grid gap-10 lg:grid-cols-[1.15fr_1fr] lg:gap-12">
-				<div className="min-w-0">
-					<h3 className="text-xl italic">All eligible games</h3>
-					<fieldset className="min-w-0">
-						<legend className="sr-only">
-							Forecast time for comparison and calibration
-						</legend>
-						<Table
-							aria-label={`Recorded accuracy and probability scores for ${version}`}
-						>
-							<ScoreHeader />
-							<TableBody>
-								{series.map(({ id, label, row }) => (
-									<TableRow
-										key={id}
-										data-state={id === selected.id ? "selected" : undefined}
-									>
-										<TableHead
-											scope="row"
-											className="py-2 pr-1 pl-0 font-normal max-sm:text-xs"
-										>
-											{row ? (
-												<label className="block cursor-pointer py-1">
-													<span className="flex items-center gap-1.5">
-														<input
-															type="radio"
-															name="forecast-horizon"
-															checked={id === selected.id}
-															onChange={() => setHorizon(id)}
-															aria-label={label}
-															className="size-4 accent-primary focus-visible:outline-ring dark:scheme-dark"
-														/>
-														{label}
-													</span>
-													<Sample n={row.model.n} compact />
-												</label>
-											) : (
-												label
-											)}
-										</TableHead>
-										{row ? (
-											<ScoreCells scores={row.model} model />
-										) : (
-											<TableCell
-												className="px-1 text-xs text-muted-foreground"
-												colSpan={3}
-											>
-												No eligible games yet
-											</TableCell>
-										)}
-									</TableRow>
-								))}
-							</TableBody>
-						</Table>
-					</fieldset>
-					<p className="mt-3 max-w-[64ch] text-xs leading-relaxed text-muted-foreground">
-						Accuracy runs from 0% to 100%, with a tick at 50%. Lines show 95%
-						Wilson intervals. Higher accuracy and lower Brier scores and log
-						loss are better. Samples below 30 games are limited.
-					</p>
-					<p className="mt-3 max-w-[64ch] text-sm leading-relaxed">
-						I use only forecasts saved at the time. A missed day leaves a gap,
-						so each row can cover different games. Pregame is the first daily
-						setup prediction.
-					</p>
-				</div>
-				<div className="min-w-0 space-y-8">
+				{row ? (
 					<div className="space-y-2">
-						<p className="sr-only" role="status">
-							{version}, {label}. {row.model.n} eligible{" "}
-							{row.model.n === 1 ? "game" : "games"}.
-							{row.horizon !== "closing" &&
-								(row.paired_model
-									? ` ${row.paired_model.n} matched with closing.`
-									: " No closing matches.")}
+						<p className="max-w-[64ch] text-sm leading-relaxed">
+							Choose a forecast to compare it with closing on the same games. I
+							count days by Eastern calendar date and include all recorded
+							months for the version selected here.
 						</p>
-						{row.horizon === "closing" ? (
-							<p className="text-sm">
-								Closing is the reference forecast for comparisons with earlier
-								predictions from {version}.
-							</p>
-						) : row.paired_model && row.paired_closing ? (
-							<>
-								<ScoresTable
-									model={row.paired_model}
-									reference={row.paired_closing}
-									modelLabel={label}
-									label="Closing"
-									title={`${label} vs. closing`}
-								/>
-								<p className="max-w-[64ch] text-xs leading-relaxed text-muted-foreground">
-									Both rows use {version} on the same games.
-								</p>
-							</>
-						) : (
-							<p className="text-sm">
-								{label} · No matching closing forecasts for these games from{" "}
-								{version}.
+						{row.updated_at && (
+							<p className="text-xs text-muted-foreground">
+								Forecast history updated{" "}
+								<time dateTime={row.updated_at} className="font-mono">
+									{new Date(row.updated_at).toLocaleString("en-US", {
+										timeZone: "UTC",
+										month: "short",
+										day: "numeric",
+										year: "numeric",
+										hour: "2-digit",
+										minute: "2-digit",
+										hourCycle: "h23",
+									})}
+								</time>{" "}
+								UTC
 							</p>
 						)}
 					</div>
-					<ForecastCalibration row={row} label={label} />
-				</div>
+				) : (
+					<p
+						className="max-w-[64ch] text-sm leading-relaxed wrap-anywhere"
+						role="status"
+					>
+						This report has no results for {version}. It only covers forecasts
+						at set times before a game. Each is scored after the game ends, if
+						the scheduled start still matches the one saved with the forecast.
+						The checkpoint report above counts games separately.
+					</p>
+				)}
+				{versionSelect}
 			</div>
+			{selected && row && (
+				<div className="grid gap-10 lg:grid-cols-[1.15fr_1fr] lg:gap-12">
+					<div className="min-w-0">
+						<h3 className="text-xl italic">All eligible games</h3>
+						<fieldset className="min-w-0">
+							<legend className="sr-only">
+								Forecast time for comparison and calibration
+							</legend>
+							<Table
+								aria-label={`Recorded accuracy and probability scores for ${version}`}
+							>
+								<ScoreHeader />
+								<TableBody>
+									{series.map(({ id, label, row }) => (
+										<TableRow
+											key={id}
+											data-state={id === selected.id ? "selected" : undefined}
+										>
+											<TableHead
+												scope="row"
+												className="py-2 pr-1 pl-0 font-normal max-sm:text-xs"
+											>
+												{row ? (
+													<label className="block cursor-pointer py-1">
+														<span className="flex items-center gap-1.5">
+															<input
+																type="radio"
+																name="forecast-horizon"
+																checked={id === selected.id}
+																onChange={() => setHorizon(id)}
+																aria-label={label}
+																className="size-4 accent-primary focus-visible:outline-ring dark:scheme-dark"
+															/>
+															{label}
+														</span>
+														<Sample n={row.model.n} compact />
+													</label>
+												) : (
+													label
+												)}
+											</TableHead>
+											{row ? (
+												<ScoreCells scores={row.model} model />
+											) : (
+												<TableCell
+													className="px-1 text-xs text-muted-foreground"
+													colSpan={3}
+												>
+													No eligible games yet
+												</TableCell>
+											)}
+										</TableRow>
+									))}
+								</TableBody>
+							</Table>
+						</fieldset>
+						<p className="mt-3 max-w-[64ch] text-xs leading-relaxed text-muted-foreground">
+							Accuracy runs from 0% to 100%, with a tick at 50%. Lines show 95%
+							Wilson intervals. Higher accuracy and lower Brier scores and log
+							loss are better. Samples below 30 games are limited.
+						</p>
+						<p className="mt-3 max-w-[64ch] text-sm leading-relaxed">
+							I use only forecasts saved at the time. A missed day leaves a gap,
+							so each row can cover different games. Pregame is the first daily
+							setup prediction.
+						</p>
+					</div>
+					<div className="min-w-0 space-y-8">
+						<div className="space-y-2">
+							<p className="sr-only" role="status">
+								{version}, {label}. {row.model.n} eligible{" "}
+								{row.model.n === 1 ? "game" : "games"}.
+								{row.horizon !== "closing" &&
+									(row.paired_model
+										? ` ${row.paired_model.n} matched with closing.`
+										: " No closing matches.")}
+							</p>
+							{row.horizon === "closing" ? (
+								<p className="text-sm">
+									Closing is the reference forecast for comparisons with earlier
+									predictions from {version}.
+								</p>
+							) : row.paired_model && row.paired_closing ? (
+								<>
+									<ScoresTable
+										model={row.paired_model}
+										reference={row.paired_closing}
+										modelLabel={label}
+										label="Closing"
+										title={`${label} vs. closing`}
+									/>
+									<p className="max-w-[64ch] text-xs leading-relaxed text-muted-foreground">
+										Both rows use {version} on the same games.
+									</p>
+								</>
+							) : (
+								<p className="text-sm">
+									{label} · No matching closing forecasts for these games from{" "}
+									{version}.
+								</p>
+							)}
+						</div>
+						<ForecastCalibration row={row} label={label} />
+					</div>
+				</div>
+			)}
 		</>
 	);
 }
@@ -266,6 +298,7 @@ export function ForecastReport({
 		staleTime: 5 * 60_000,
 		retry: false,
 	});
+	const title = useRef<HTMLHeadingElement>(null);
 	// On direct links, the lazy route and the report above this anchor
 	// can both finish after the browser has tried to follow the fragment.
 	useEffect(() => {
@@ -275,6 +308,8 @@ export function ForecastReport({
 			window.location.hash === "#before-puck-drop"
 		) {
 			document.getElementById("before-puck-drop")?.scrollIntoView();
+			// Keep the next Tab with what the reader now sees.
+			title.current?.focus({ preventScroll: true });
 		}
 	}, [checkpointsPending, isPending]);
 	const missing =
@@ -288,7 +323,12 @@ export function ForecastReport({
 			aria-labelledby="forecast-title"
 		>
 			<div className="space-y-2">
-				<h2 id="forecast-title" className="text-2xl italic">
+				<h2
+					ref={title}
+					id="forecast-title"
+					tabIndex={-1}
+					className="text-2xl italic"
+				>
 					Accuracy as game day approaches
 				</h2>
 				<p className="max-w-[64ch] text-sm leading-relaxed">
