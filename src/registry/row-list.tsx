@@ -48,15 +48,9 @@ export function RowList({ entries }: { entries: RowEntry[] }) {
 			const row = document.getElementById(location.state.returnRow);
 			row?.focus({ preventScroll: true });
 			row?.scrollIntoView({ block: "center" });
-		} else if (navigation === "PUSH") {
+		} else if (navigation === "PUSH" && changedPage) {
 			// After paging, keyboard navigation should continue at the new rows.
-			if (changedPage) firstRow.current.focus({ preventScroll: true });
-			window.scrollTo({
-				top: 0,
-				behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-					? "instant"
-					: "smooth",
-			});
+			firstRow.current.focus({ preventScroll: true });
 		}
 	}, [navigation, location]);
 
