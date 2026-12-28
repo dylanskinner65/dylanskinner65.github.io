@@ -15,7 +15,7 @@ export function Projects() {
 	const page = projectPages.pageNumber(params.get("page"));
 
 	return (
-		<div className="space-y-10">
+		<div className="@container/rows space-y-10">
 			<PageHeader
 				eyebrow={`${projectPages.total} projects`}
 				title="Projects."

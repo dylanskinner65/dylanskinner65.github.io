@@ -852,8 +852,9 @@ BOUNDS = """() => {
     over: document.documentElement.scrollWidth - innerWidth,
     outside: parts.filter((el) => [el.getBoundingClientRect(), ...words(el)].some((b) => b.left < -0.5 || b.right > innerWidth + 0.5))
       .map((el) => name(el) || 'a drawing'),
-    // Words wider than the column they were given.
-    spilt: [note, ...links, ...texts].filter((el) => words(el).some((b) => b.left < box(el).left - 0.5 || b.right > box(el).right + 0.5)).map(name),
+    // Words wider than the column they were given. The title and the date share one.
+    spilt: [...[note, ...links, ...texts].map((el) => [el, el]), ...rows.flatMap(({ title, date }) => [[title, title.parentElement], [date, title.parentElement]])]
+      .filter(([el, column]) => words(el).some((b) => b.left < box(column).left - 0.5 || b.right > box(column).right + 0.5)).map(([el]) => name(el)),
     covered: drawn.filter(({ title, date, about, extra, art }) => meet([title, date, about, ...extra].flatMap(words), [box(art)]))
       .map((row) => name(row.title)),
     dated: rows.filter(({ title, date }) => meet(words(title), words(date))).map((row) => name(row.title)),
@@ -861,9 +862,13 @@ BOUNDS = """() => {
     datedBeside: rows.filter(({ title, date }) => box(date).left >= box(title).right - 0.5 && box(date).top < box(title).bottom).length,
     footerMeets: links.filter((link, i) => meet([box(link)], [...words(note), ...links.slice(i + 1).map(box)])).map(name),
     rows: rows.length, drawn: drawn.length,
-    beside: drawn.filter(({ title, art }) => {
-      const a = art.getBoundingClientRect(), b = title.parentElement.getBoundingClientRect();
-      return a.left >= b.right && a.top < b.bottom && a.bottom > b.top;
+    // On phones the drawing is centred beside the title and date, above the
+    // description. From 640px it is centred beside all three.
+    beside: drawn.filter(({ title, about, art }) => {
+      const a = box(art), b = box(title.parentElement), wide = innerWidth >= 640;
+      const [top, bottom] = [Math.min(a.top, b.top), wide ? box(about).bottom : Math.max(a.bottom, b.bottom)];
+      return a.left >= b.right && Math.abs(middle(art) - (top + bottom) / 2) < 2
+        && (wide ? a.left >= box(about).right : box(about).top >= a.bottom);
     }).length,
     pager: pager.map(name), links: links.map(name),
     counterLines: pager.length ? new Set(words(pager[1]).map((b) => Math.round(b.top))).size : 1,

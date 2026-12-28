@@ -31,6 +31,11 @@ export interface RowEntry {
  * The house list format (DESIGN.md "Rows") uses a serif title, a mono date,
  * a short description, then optional context and a result
  * tag. Used for posts, projects, talks and search results.
+ *
+ * The page's outer element needs `@container/rows`, since large text can leave
+ * little room on a wide screen. It can't go on the list: WebKit lays out a new
+ * container empty at first, so as search results change the page would get
+ * shorter for a moment and lose its scroll.
  */
 export function RowList({ entries }: { entries: RowEntry[] }) {
 	const location = useLocation();
@@ -58,9 +63,7 @@ export function RowList({ entries }: { entries: RowEntry[] }) {
 		// biome-ignore lint/a11y/noRedundantRoles: Preserve list announcements in Safari when bullets are hidden.
 		<ul role="list" className="divide-y">
 			{entries.map((e, i) => (
-				// The row's own width decides what sits side by side, since large text
-				// can leave little room on a wide screen.
-				<li key={e.key} className="@container">
+				<li key={e.key}>
 					<RouterLink
 						ref={i === 0 ? firstRow : undefined}
 						to={e.to}
@@ -68,11 +71,11 @@ export function RowList({ entries }: { entries: RowEntry[] }) {
 						className={cn(
 							"group -mx-2 rounded-md px-2 py-4 sm:-mx-4 outline-none transition-colors hover:bg-muted/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:px-4",
 							e.illustration
-								? "block @3xs:grid @3xs:grid-cols-[minmax(0,1fr)_auto] gap-x-3 sm:gap-x-6"
+								? "block @3xs/rows:grid @3xs/rows:grid-cols-[minmax(0,1fr)_auto] gap-x-3 sm:gap-x-6"
 								: "block",
 						)}
 					>
-						<div className="flex flex-col gap-1 sm:@md:flex-row sm:@md:items-baseline sm:@md:justify-between sm:@md:gap-4">
+						<div className="flex flex-col gap-1 sm:@md/rows:flex-row sm:@md/rows:items-baseline sm:@md/rows:justify-between sm:@md/rows:gap-4">
 							<h2 className="min-w-0 wrap-break-word font-serif text-xl italic leading-snug group-hover:text-primary sm:text-2xl">
 								<MarkdownText content={e.title} />
 							</h2>
@@ -81,15 +84,15 @@ export function RowList({ entries }: { entries: RowEntry[] }) {
 							</time>
 						</div>
 						{e.illustration && (
-							<div className="mt-2 self-center @3xs:mt-0 sm:@md:row-span-2">
+							<div className="mt-2 self-center @3xs/rows:mt-0 sm:@md/rows:row-span-2">
 								{e.illustration}
 							</div>
 						)}
-						<p className="col-span-full mt-1.5 max-w-[64ch] wrap-break-word text-base leading-relaxed text-muted-foreground sm:@md:col-auto">
+						<p className="col-span-full mt-1.5 max-w-[64ch] wrap-break-word text-base leading-relaxed text-muted-foreground sm:@md/rows:col-auto">
 							<MarkdownText content={e.description} />
 						</p>
 						{(e.meta || e.result) && (
-							<div className="col-span-full mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted-foreground sm:@md:col-auto">
+							<div className="col-span-full mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted-foreground sm:@md/rows:col-auto">
 								{e.result && (
 									<Badge variant="result" className="shrink whitespace-normal">
 										{e.result}
