@@ -1084,6 +1084,13 @@ def linear(browser, name, base, mode, shots):
 
 def sketches(page, check):
     """The sketches at the top lead to their figures."""
+    # React gives an element new props whenever it is rendered again. A jump has
+    # to wait for that, so it must leave the article's text and code alone. This
+    # catches the work itself, which a fast machine hides from the pause below.
+    text = page.locator(".prose :is(p, pre):not(figure *, nav *)")
+    props = "el[Object.keys(el).find((key) => key.startsWith('__reactProps$'))]"
+    count = text.evaluate_all(f"(all) => {{ window.drawn = all.map((el) => [el, {props}]); return drawn.filter(([, props]) => props).length }}")
+    check(count > 0, "no article text to watch during the jumps")
     for link in page.locator("nav[aria-label='Interactive figures'] a").all():
         link.scroll_into_view_if_needed()
         link.click()
@@ -1091,6 +1098,9 @@ def sketches(page, check):
         target = page.locator(link.get_attribute("href"))
         top = target.evaluate("el => el.getBoundingClientRect().top")
         check(-1 <= top <= 60, f"{link.get_attribute('href')} is {top:.0f}px down after a jump")
+    settle(page)
+    again = page.evaluate(f"drawn.filter(([el, props]) => {props} !== props).length")
+    check(again == 0, f"the jumps rendered {again} of {count} paragraphs and code blocks again")
 
 
 def workers(most):

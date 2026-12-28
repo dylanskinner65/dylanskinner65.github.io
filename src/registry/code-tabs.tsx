@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { memo, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTheme } from "@/components/theme-provider";
 import { Card } from "@/components/ui/card";
@@ -42,7 +42,6 @@ export function CodeTabs({
 	foldDocstring = false,
 }: CodeTabsProps) {
 	const [searchParams, setSearchParams] = useSearchParams();
-	const { resolvedTheme } = useTheme();
 
 	// The active language lives in the URL, so a link can pick the tab
 	const requested = searchParams.get(paramKey) || DEFAULT_LANG;
@@ -67,6 +66,35 @@ export function CodeTabs({
 
 	if (!activeBlock) return null;
 
+	return (
+		<TabbedCode
+			blocks={blocks}
+			activeBlock={activeBlock}
+			onSelect={selectLang}
+			wrap={wrap}
+			notebook={notebook}
+			foldDocstring={foldDocstring}
+		/>
+	);
+}
+
+/**
+ * Kept apart from the address, which changes with every link to a section.
+ * Highlighting all the code in a post again would hold up the jump.
+ */
+const TabbedCode = memo(function TabbedCode({
+	blocks,
+	activeBlock,
+	onSelect,
+	wrap,
+	notebook,
+	foldDocstring,
+}: Required<Omit<CodeTabsProps, "paramKey">> & {
+	activeBlock: CodeBlock;
+	onSelect: (lang: string) => void;
+}) {
+	const { resolvedTheme } = useTheme();
+
 	const renderer = (code: string) => {
 		if (notebook) return renderNotebook;
 		const lines = foldDocstring && docstringLines(code);
@@ -79,11 +107,7 @@ export function CodeTabs({
 
 	return (
 		<Card size="flush" className="not-prose my-12">
-			<Tabs
-				value={activeBlock.lang}
-				onValueChange={selectLang}
-				className="gap-0"
-			>
+			<Tabs value={activeBlock.lang} onValueChange={onSelect} className="gap-0">
 				<div className="flex items-center justify-between gap-2 border-b bg-muted/50 p-1.5">
 					<TabsList className="bg-transparent">
 						{blocks.map((block) => (
@@ -157,4 +181,4 @@ export function CodeTabs({
 			</Tabs>
 		</Card>
 	);
-}
+});
